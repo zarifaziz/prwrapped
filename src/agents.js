@@ -18,7 +18,11 @@ function count(text, re) {
   return (text.match(re) || []).length;
 }
 
+// Claude Code's own commands, left out so the list shows the user's custom skills and commands.
+const BUILTIN = new Set("add-dir agents artifacts btw bug clear compact config context cost doctor effort exit export fast feedback help hooks ide init keybindings login logout loop mcp memory model output-style permissions plugin plugins privacy-settings rate-limit-options release-notes reload-plugins resume review rewind schedule security-review status statusline tasks terminal-setup theme todos upgrade usage vim workflows".split(" "));
+
 export function summarisePrompts(entries, year) {
+  const commands = new Map();
   const words = Object.fromEntries(PROMPT_WORDS.map((w) => [w.key, 0]));
   const repeats = new Map();
   const hours = Array(24).fill(0);
@@ -27,6 +31,8 @@ export function summarisePrompts(entries, year) {
     const t = new Date(e.timestamp);
     if (t.getFullYear() !== year || typeof e.display !== "string") continue;
     const text = e.display;
+    const cmd = text.match(/^\/([a-z][\w:.-]*)(\s|$)/);
+    if (cmd && !BUILTIN.has(cmd[1])) commands.set(cmd[1], (commands.get(cmd[1]) || 0) + 1);
     if (text.startsWith("/")) continue;
     total++;
     hours[t.getHours()]++;
@@ -37,7 +43,11 @@ export function summarisePrompts(entries, year) {
     if (norm.length > 0 && norm.length <= 30 && !norm.includes("[image")) repeats.set(norm, (repeats.get(norm) || 0) + 1);
   }
   const topRepeat = [...repeats.entries()].sort((a, b) => b[1] - a[1])[0] || null;
-  return { total, images, longest, words, hours, topRepeat: topRepeat && { text: topRepeat[0], count: topRepeat[1] } };
+  return {
+    total, images, longest, words, hours,
+    topRepeat: topRepeat && { text: topRepeat[0], count: topRepeat[1] },
+    commands: [...commands.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6),
+  };
 }
 
 const ABSOLUTELY = /You(?:'|’)re absolutely right/g;
@@ -47,6 +57,7 @@ async function scanTranscript(file, acc) {
   for await (const line of rl) {
     if (!line.includes('"type":"assistant"')) continue;
     acc.absolutelyRight += count(line, ABSOLUTELY);
+    for (const m of line.matchAll(/"name":"Skill","input":\{"skill":"([^"]+)"/g)) acc.skills[m[1]] = (acc.skills[m[1]] || 0) + 1;
     for (const m of line.matchAll(/"type":"tool_use","id":"[^"]+","name":"([^"]+)"/g)) {
       acc.toolCalls++;
       acc.tools[m[1]] = (acc.tools[m[1]] || 0) + 1;
@@ -78,7 +89,7 @@ export async function scanAgents(year, onProgress = () => {}) {
     }).filter(Boolean);
     const firstSeen = entries.reduce((m, e) => Math.min(m, e.timestamp || Infinity), Infinity);
     const files = listJsonl(join(home, ".claude", "projects"), since);
-    const acc = { absolutelyRight: 0, toolCalls: 0, tools: {} };
+    const acc = { absolutelyRight: 0, toolCalls: 0, tools: {}, skills: {} };
     let done = 0;
     for (const f of files) {
       await scanTranscript(f, acc);
@@ -93,6 +104,7 @@ export async function scanAgents(year, onProgress = () => {}) {
       absolutelyRight: acc.absolutelyRight,
       toolCalls: acc.toolCalls,
       topTools,
+      skills: Object.entries(acc.skills).sort((a, b) => b[1] - a[1]).slice(0, 6),
     };
   }
 

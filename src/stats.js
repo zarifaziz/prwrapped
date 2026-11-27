@@ -103,7 +103,16 @@ function repoLabel(pr) {
   return { name: pr.repository.nameWithOwner, private: pr.repository.isPrivate };
 }
 
-export function buildStory({ viewer, prs, reviewedCount = 0, agents = {}, year, timeZone = "UTC" }) {
+// Mon to Fri from 1 Jan up to today (or 31 Dec for a past year). Public holidays are not excluded.
+export function workdaysSoFar(year, now) {
+  const end = Math.min(Date.UTC(year, 11, 31), Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  let n = 0;
+  for (let d = Date.UTC(year, 0, 1); d <= end; d += 86400000) { const w = new Date(d).getUTCDay(); if (w > 0 && w < 6) n++; }
+  return n;
+}
+
+export function buildStory({ viewer, prs, reviewedCount = 0, agents = {}, year, timeZone = "UTC", now = new Date() }) {
+  const workdays = workdaysSoFar(year, now);
   const merged = prs.filter((p) => p.mergedAt);
   const closed = prs.filter((p) => !p.mergedAt && p.state === "CLOSED");
 
@@ -197,6 +206,7 @@ export function buildStory({ viewer, prs, reviewedCount = 0, agents = {}, year, 
       mergeRate: prs.length ? Math.round((merged.length / prs.length) * 100) : 0,
       additions: prs.reduce((n, p) => n + p.additions, 0), deletions: prs.reduce((n, p) => n + p.deletions, 0),
       reviewed: reviewedCount, repos: repos.length,
+      workdays, perWorkday: workdays ? Math.round((prs.length / workdays) * 10) / 10 : 0,
     },
     calendar: { daily, best: { date: new Date(start + bestIdx * 86400000).toISOString().slice(0, 10), n: daily[bestIdx] }, streak, activeDays },
     clock: { hours, weekdays, weekend, ...clock },

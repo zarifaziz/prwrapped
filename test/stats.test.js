@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildStory, classify, slopScore } from "../src/stats.js";
+import { buildStory, classify, slopScore, workdaysSoFar } from "../src/stats.js";
 import { summarisePrompts } from "../src/agents.js";
 
 const repo = (name, isPrivate = false) => ({ nameWithOwner: name, isPrivate });
@@ -31,8 +31,8 @@ test("buildStory summarises a tiny year exactly", () => {
     pr({ title: "feat: dark mode", headRefName: "codex/dark-mode", createdAt: "2026-03-03T09:00:00Z", mergedAt: "2026-03-05T09:00:00Z", additions: 900, deletions: 100, changedFiles: 12, repository: repo("work/secret", true) }),
     pr({ number: 7, title: "Revert \"feat: dark mode\"", createdAt: "2026-03-07T10:00:00Z", mergedAt: null, state: "CLOSED" }),
   ];
-  const s = buildStory({ viewer: { login: "me", name: "Me" }, prs, reviewedCount: 4, year: 2026, timeZone: "UTC" });
-  assert.deepEqual(s.totals, { opened: 3, merged: 2, closedUnmerged: 1, open: 0, mergeRate: 67, additions: 920, deletions: 104, reviewed: 4, repos: 2 });
+  const s = buildStory({ viewer: { login: "me", name: "Me" }, prs, reviewedCount: 4, year: 2026, timeZone: "UTC", now: new Date("2026-01-09T12:00:00Z") });
+  assert.deepEqual(s.totals, { opened: 3, merged: 2, closedUnmerged: 1, open: 0, mergeRate: 67, additions: 920, deletions: 104, reviewed: 4, repos: 2, workdays: 7, perWorkday: 0.4 });
   assert.deepEqual({ best: s.calendar.best, streak: s.calendar.streak, activeDays: s.calendar.activeDays }, { best: { date: "2026-03-03", n: 1 }, streak: 1, activeDays: 2 });
   assert.deepEqual(s.types, [{ type: "fix", n: 1, pct: 33 }, { type: "feat", n: 1, pct: 33 }, { type: "revert", n: 1, pct: 33 }]);
   assert.equal(s.persona.name, "The Fixer");
@@ -55,6 +55,7 @@ test("summarisePrompts counts words, skips slash commands and other years", () =
     { display: "continue", timestamp: at("2026-02-01T10:05:00") },
     { display: "Continue.", timestamp: at("2026-02-01T11:00:00") },
     { display: "/clear", timestamp: at("2026-02-01T11:01:00") },
+    { display: "/keep-shipping", timestamp: at("2026-02-01T11:02:00") },
     { display: "please fix [Image #1]", timestamp: at("2026-02-01T23:00:00") },
     { display: "bro", timestamp: at("2025-12-31T10:00:00") },
   ], 2026);
@@ -62,5 +63,13 @@ test("summarisePrompts counts words, skips slash commands and other years", () =
     total: 4, images: 1, longest: 22, hours: undefined,
     words: { bro: 1, wtf: 0, please: 1, thanks: 0, swears: 0, continue: 2 },
     topRepeat: { text: "continue", count: 2 },
+    commands: [["keep-shipping", 1]],
   });
+});
+
+test("workdaysSoFar counts Mon to Fri up to today, or the whole of a past year", () => {
+  assert.deepEqual(
+    [workdaysSoFar(2026, new Date("2026-03-31T09:00:00Z")), workdaysSoFar(2026, new Date("2026-11-27T09:00:00Z")), workdaysSoFar(2025, new Date("2026-11-27T09:00:00Z"))],
+    [64, 237, 261],
+  );
 });
