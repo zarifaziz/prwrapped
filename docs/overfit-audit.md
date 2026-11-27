@@ -1,0 +1,33 @@
+# Overfit audit (27 Nov 2026), pending Zarif's review
+
+Shipyear was built and tuned against one person's data (Zarif: 806 PRs, Claude Code heavy, a metarepo, his own PR-description skill). Each item below lists what is fitted to him, how it breaks for a typical user, and the proposed generalization. **Decision** is blank until Zarif reviews.
+
+## High risk: wrong or embarrassing for many users
+
+| # | Where | What is fitted to Zarif | How it breaks for others | Proposed fix | Decision |
+|---|---|---|---|---|---|
+| 1 | Slop slide, `TELLS` in `src/stats.js` | Tells were picked from his descriptions: bold phrases, ticked `- [x]` boxes, `→` arrows. These come from his own `make-pr-descriptions` skill template. | Teams with a PR template full of checkboxes and bold headings (very common) score "Clanker" while writing every word themselves. Someone who hand-types `->` gets 0 arrows. The verdict thresholds (4 and 15 tells per 1,000 words) were set from one person's data. | Count only text the user wrote: strip anything that also appears in the repo's PR template (`.github/pull_request_template.md`), and strip any line repeated across 30% or more of the user's PRs. Rank tells by how unusual they are compared with a human baseline, not by raw count. Set thresholds from a small labelled sample (for example 50 public PRs from before 2023 versus 50 agent PRs), not from Zarif. | |
+| 2 | Agent presence, `src/presence.js` | The metarepo "umbrella" rule credits every repo inside a parent repo, because Zarif runs agents from a metarepo root. | For anyone who opens Claude Code in `~/code` (a git repo of dotfiles or notes), every repo under it gets "agent in the loop". That inflates the headline stat, the one people quote. | Keep the umbrella rule only when the session's own logs show it touched that sub-repo (file paths or `cd` targets in the transcript), or cap the umbrella credit and show it as "probably". | |
+| 3 | Agent presence window | 8 hours before a PR opens counts as "in the loop". | Someone who uses Claude Code all day for one repo and hand-writes PRs in another is fine. Someone who chats with Claude about one thing and opens an unrelated PR in the same repo an hour later gets counted. | Require session activity on the PR's branch (Claude Code transcripts record `gitBranch`; Codex records cwd and branch) when that data exists, and fall back to the time window only for older PRs. Show the two rules as separate numbers. | |
+| 4 | Prompt words, `PROMPT_WORDS` in `src/agents.js` | "bro", "wtf", "please", "thanks", swears and "continue" are Zarif's vocabulary. English only. | A user who never says "bro" gets a thin chat slide. Non-English users get nothing. | Find the user's own most-distinctive words (frequency against a general English baseline), keeping please, thanks and swears as fixed categories. Add translations of the fixed categories for the top 5 languages. | |
+| 5 | Biggest PR | Raw additions. Zarif's was +441k lines, a take-home with data files. | For most people the biggest PR is a lockfile, a vendored folder or a generated client. "Someone had to review that" is then false. | Fetch the per-file list for the top 10 PRs by size and drop lockfiles, `vendor/`, `dist/`, generated, snapshot and data files before ranking. Say "biggest hand-written PR". | |
+| 6 | Persona classification, `classify()` | Keyword and conventional-commit rules fitted to his titles (which often start with `fix:`). | Titles like "Update foo.ts" or ticket ids ("PEE-123") fall into "other", so many users become "The Wildcard". | Combine the title, branch prefix (`fix/`, `feat/`) and changed-file types (tests, docs, CI files). Fall back to the PR body's first line. Require at least 25% for a persona, otherwise pick a "balanced" persona with its own joke. | |
+
+## Medium risk: works, but feels empty or off for many users
+
+| # | Where | Fitted to Zarif | Breaks how | Proposed fix | Decision |
+|---|---|---|---|---|---|
+| 7 | Claude-only slides | The chat slide, the skills slide and "You're absolutely right" read Claude Code only. | Codex, OpenCode, Pi and Amp users lose the three funniest slides. | Adapter per harness (see handoff). Generalize the phrases to each agent's sycophancy tic. | |
+| 8 | Skill packs, `PACKS` in `src/publishers.js` | Hand-picked: mattpocock/skills, obra/superpowers, anthropics/skills, plus marker lists. | Every other popular pack shows as "yours". | Read pack metadata where it exists (the plugin marketplace JSON, `skills-lock` files from `npx skills`, a SKILL.md `author` field) before falling back to the hard-coded list. Let pack authors self-register via PR. | |
+| 9 | Built-in slash commands, `BUILTIN` in `src/agents.js` | Claude Code's command list at version 2.1.x. | New built-ins in later versions show up as "your commands". | Exclude any command with no matching skill or command file on disk, instead of using a deny-list. | |
+| 10 | Bot naming, `KNOWN_BOTS` in `src/stats.js` | Includes `claude` and `vercel` because Zarif's repos run them. | Fine for most people, but the list will go stale. | Name a bot when it appears on any public PR, or when it is a public GitHub App (look it up by slug). Otherwise call it "a custom bot". | |
+| 11 | Working days | Monday to Friday and the machine's time zone. | Wrong for Friday/Saturday weekends (much of the Middle East). Public holidays are ignored. | Infer the user's weekend from their own activity pattern (the two lowest days), or read the locale. Say "per working day (Mon to Fri)" when unsure. | |
+| 12 | Volume-flattering copy | Copy such as "3.4 every working day", "Agent Whisperer" and the treemap assumes hundreds of PRs. | A 20-PR year reads as sad: empty walls, a treemap with one tile. | Scale-aware copy and layouts: below roughly 50 PRs, switch to roast mode (see below), shrink the walls, and use a "one repo, total commitment" variant. | |
+| 13 | Prompt history window | `~/.claude/history.jsonl` on Zarif's machine starts 20 May. Transcripts cover 30 days. | Stats silently cover different time windows per user. | Detect each source's real coverage and print it on the slide ("since 20 May"). Skip a stat when coverage is under about 3 months. | |
+| 14 | GitHub search | `author:<login> is:pr` only. | PRs a bot or agent account opened for the user (Devin, Copilot coding agent) are missed, which undercounts agents. | Also search `involves:` for known agent bot accounts and count PRs they opened where the user reviewed or merged. | |
+
+## Low risk
+
+- Clock punchlines (8 buckets) and persona lines are fine as long as they cover every bucket.
+- The intro poster, wallpaper and graveyard images are generic.
+- The speedometer scale (1 min to 2 months) suits most people.

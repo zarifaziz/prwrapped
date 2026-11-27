@@ -108,7 +108,7 @@ async function main() {
   // Function replacements, so "$&" or "$'" inside a PR title can't expand into the page.
   // Retro backdrops (generated once with an image model, shipped in the package) inlined as data URIs.
   const assets = {};
-  for (const name of ["intro-bg", "clock-bg", "grave-bg"]) assets[name] = `data:image/jpeg;base64,${readFileSync(join(here, "..", "src", "assets", `${name}.jpg`)).toString("base64")}`;
+  for (const name of ["intro-bg", "clock-bg", "grave-bg", "agents-bg", "bots-bg", "speed-bg", "skills-bg"]) assets[name] = `data:image/jpeg;base64,${readFileSync(join(here, "..", "src", "assets", `${name}.jpg`)).toString("base64")}`;
   const html = template.replace("/*__VENDOR__*/", () => vendor).replace("/*__ASSETS__*/{}", () => JSON.stringify(assets)).replace("/*__DATA__*/null", () => json);
   const file = join(outDir, "index.html");
   writeFileSync(file, html);
