@@ -2,6 +2,9 @@
 // Pure: no I/O, so tests can pin the exact output.
 import { agentInLoop } from "./presence.js";
 
+// Public bots and apps worth naming. Any other [bot] login still counts, but shows as "a custom bot",
+// since custom bots on private repos often carry the company's name.
+const KNOWN_BOTS = /^(coderabbitai|copilot|copilot-pull-request-reviewer|github-actions|sonarcloud|codecov|vercel|netlify|graphite-app|cursor|claude|devin-ai-integration|sourcery-ai|greptile-apps|ellipsis-dev|qodo-merge-pro|renovate|dependabot|chatgpt-codex-connector|gemini-code-assist|linear)(\[bot\])?$/i;
 const BOT_LOGINS = /(\[bot\]$|^(coderabbitai|copilot|copilot-pull-request-reviewer|github-actions|sonarcloud|codecov|vercel|netlify|graphite-app|cursor|claude|devin-ai-integration|sourcery-ai|greptile-apps|ellipsis-dev|qodo-merge-pro|renovate|dependabot)$)/i;
 
 export const AGENT_FINGERPRINTS = [
@@ -210,13 +213,13 @@ export function buildStory({ viewer, prs, reviewedCount = 0, agents = {}, presen
   const descWords = prs.reduce((n, p) => n + (p.body ? p.body.split(/\s+/).length : 0), 0);
 
   // Bots and arguments.
-  const botCounts = {};
+  const botCounts = Object.create(null);
   let botComments = 0, humanComments = 0;
   for (const p of prs) {
     for (const c of [...(p.comments?.nodes || []), ...(p.reviews?.nodes || [])]) {
       const login = c.author?.login || "ghost";
       if (login === viewer.login) continue;
-      if (BOT_LOGINS.test(login)) { botComments++; const k = login.replace(/\[bot\]$/, ""); botCounts[k] = (botCounts[k] || 0) + 1; }
+      if (BOT_LOGINS.test(login)) { botComments++; const k = KNOWN_BOTS.test(login) ? login.replace(/\[bot\]$/, "") : "a custom bot"; botCounts[k] = (botCounts[k] || 0) + 1; }
       else humanComments++;
     }
   }

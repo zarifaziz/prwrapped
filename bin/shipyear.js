@@ -46,7 +46,7 @@ async function avatarDataUri(url) {
 const publicCache = new Map();
 async function isPublicRepo(token, id) {
   if (!publicCache.has(id)) {
-    const res = await fetch(`https://api.github.com/repos/${id}`, { headers: { Authorization: `bearer ${token}`, "User-Agent": "shipyear" } }).catch(() => null);
+    const res = await fetch(`https://api.github.com/repos/${id}`, { headers: { Authorization: `bearer ${token}`, "User-Agent": "shipyear" }, signal: AbortSignal.timeout(15000) }).catch(() => null);
     publicCache.set(id, Boolean(res && res.ok && (await res.json()).private === false));
   }
   return publicCache.get(id);
@@ -85,7 +85,14 @@ async function main() {
   // Recomputed on every run (it only reads local files), so re-renders from --from-json pick it up too.
   if (!flag("--no-agents") && !raw.presence) raw.presence = readAgentEvents(year);
   const built = buildStory({ ...raw, year, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone });
-  const story = flag("--include-private") ? built : redactPrivate(built);
+  const story = flag("--include-private") ? built : { ...redactPrivate(built), redacted: true };
+  // Keep only what the slides show. Tool names (MCP servers), custom commands and raw skill lists stay out of the page.
+  const cl = story.agents.local?.claude, cx = story.agents.local?.codex;
+  story.agents.local = {
+    claude: cl && { subagentRuns: cl.subagentRuns, absolutelyRight: cl.absolutelyRight, skillBoard: cl.skillBoard,
+      prompts: { total: cl.prompts.total, images: cl.prompts.images, words: cl.prompts.words, topRepeat: cl.prompts.topRepeat } },
+    codex: cx && { sessions: cx.sessions, subagents: cx.subagents },
+  };
   story.viewer.avatar = await avatarDataUri(raw.viewer.avatarUrl);
   for (const p of story.agents.local?.claude?.skillBoard?.publishers || []) {
     if (!p.mine && p.owner) p.avatar = await avatarDataUri(`https://github.com/${p.owner}.png`);

@@ -80,10 +80,20 @@ export function listJsonl(dir, sinceMs) {
   return out;
 }
 
+// Reads up to the first newline (capped at 8 MB) without loading the whole file.
 export function firstLine(file) {
-  const fd = openSync(file, "r");
-  try { const buf = Buffer.alloc(65536); const n = readSync(fd, buf, 0, buf.length, 0); return buf.subarray(0, n).toString("utf8").split("\n", 1)[0]; }
-  finally { closeSync(fd); }
+  const fd = openSync(file, "r"), chunks = [], buf = Buffer.alloc(65536);
+  try {
+    for (let pos = 0; pos < 8 * 1024 * 1024; ) {
+      const n = readSync(fd, buf, 0, buf.length, pos);
+      if (!n) break;
+      const nl = buf.subarray(0, n).indexOf(10);
+      chunks.push(Buffer.from(buf.subarray(0, nl === -1 ? n : nl)));
+      if (nl !== -1) break;
+      pos += n;
+    }
+    return Buffer.concat(chunks).toString("utf8");
+  } finally { closeSync(fd); }
 }
 
 export async function scanAgents(year, onProgress = () => {}, { login = "" } = {}) {
@@ -101,7 +111,7 @@ export async function scanAgents(year, onProgress = () => {}, { login = "" } = {
     const acc = { absolutelyRight: 0, toolCalls: 0, tools: Object.create(null), skills: Object.create(null) };
     let done = 0;
     for (const f of files) {
-      await scanTranscript(f, acc);
+      try { await scanTranscript(f, acc); } catch {}
       onProgress(++done, files.length);
     }
     const topTools = Object.entries(acc.tools).sort((a, b) => b[1] - a[1]).slice(0, 5);
@@ -153,7 +163,7 @@ export function buildSkillBoard(skillCalls, typed, { login, folders }) {
 }
 
 export function summariseSkills(all) {
-  const pubs = {};
+  const pubs = Object.create(null);
   for (const s of all) { const p = (pubs[s.publisher.id] ||= { ...s.publisher, skills: 0, uses: 0 }); p.skills++; p.uses += s.uses; }
   return { top: all.slice(0, 7), publishers: Object.values(pubs).sort((a, b) => b.uses - a.uses).slice(0, 4) };
 }

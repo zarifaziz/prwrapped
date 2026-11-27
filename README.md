@@ -42,25 +42,27 @@ shipyear runs on strangers' machines and reads personal logs, so it is built to 
 **What it reads, all locally:**
 
 - Your PRs for the year from the GitHub API: titles, descriptions, sizes, dates, commit messages, and who commented. It does not fetch comment text.
-- `~/.claude/history.jsonl`, for prompt counts and the folder and time of each prompt.
+- `~/.claude/history.jsonl`: the text, folder and time of each prompt. Prompts are counted for words like "please"; the one prompt you typed most often (up to 30 characters) appears on the chat slide. No other prompt text leaves this file.
 - `~/.claude/projects/**/*.jsonl` (Claude Code transcripts), streamed line by line and matched only for tool names, skill names and the phrase "You're absolutely right".
-- `~/.codex/sessions/<year>`, only the first line of each file (time, folder and subagent name).
-- `git remote get-url origin` on folders from those logs, to link prompts to repos and skills to their publishers.
+- `~/.codex/sessions/<year>` and the year before, only the first line of each file (time, folder and subagent name).
+- `git remote get-url origin` and `git rev-parse --show-toplevel` on folders from those logs, to link prompts to repos and skills to their publishers. For a repo that holds other repos (a metarepo), it also looks two folder levels down for the repos inside. It never looks in your home folder itself, or in Documents, Desktop, Downloads, Library or other folders macOS guards.
 
 **Where data goes:**
 
 | Destination | What is sent |
 | --- | --- |
 | `api.github.com` | GraphQL queries with your token, and one check per third-party skill repo to see if it is public |
-| `github.com`, `avatars.githubusercontent.com` | requests for your avatar and skill publishers' avatars |
+| `github.com`, `avatars.githubusercontent.com` | requests for your avatar and skill publishers' avatars (also on `--from-json` re-renders) |
 | `fonts.googleapis.com`, `fonts.gstatic.com` | font requests when the story page opens |
-| Nowhere else | the page's Content-Security-Policy blocks every other connection |
+| `x.com` | only when you press Open X post: the share text, in the URL of the new tab |
+
+The story page's Content-Security-Policy blocks scripts, fetches, images and form posts to any other host.
 
 **What it writes:** `~/.shipyear/<year>/index.html` (the story) and `raw.local.json` (data for re-rendering, owner-only permissions). The folder holds a `.gitignore` of `*`. That folder sits outside your repos, so nothing ends up in a commit.
 
-**Private repos stay private.** Before the story is written, titles, URLs and names from private repos are removed, so `index.html` is safe to share. Skills that live in private repos are credited to "you", never to a private org name. Pass `--include-private` to keep private details in your own copy.
+**Private repos stay private.** Before the story is written, titles, URLs and names from private repos are removed, and so are tool names, custom command names and raw skill lists from your agent logs, so `index.html` is safe to share. Skills from private repos or unknown plugins are credited to "you", and custom bots show as "a custom bot", never by a private org name. Pass `--include-private` to keep private repo details in your own copy.
 
-**Supply chain:** there are no runtime npm dependencies. The image exporter, [html-to-image](https://github.com/bubkoo/html-to-image) 1.11.11 (MIT), is vendored into `src/vendor/`, so no remote script runs on a page holding your data. Its SHA-256 is `0181b9a4ea3351540751b2e72b6baecb5c2297093fcb0bd2af94fc531cb0fbda`. Every subprocess runs `git` or `gh` with an argument array, never a shell.
+**Supply chain:** there are no runtime npm dependencies. The image exporter, [html-to-image](https://github.com/bubkoo/html-to-image) 1.11.11 (MIT), is vendored into `src/vendor/`, so no remote script runs on a page holding your data. Its SHA-256 is `0181b9a4ea3351540751b2e72b6baecb5c2297093fcb0bd2af94fc531cb0fbda`. Every subprocess (`git`, `gh`, and `open`, `xdg-open` or `explorer` to open the story) runs with an argument array, never a shell, and git calls time out after 5 seconds.
 
 Found a problem? Please open a private security advisory on GitHub rather than a public issue.
 

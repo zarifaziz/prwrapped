@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com data:; img-src data: blob:; connect-src https://fonts.googleapis.com https://fonts.gstatic.com data: blob:; form-action 'none'; base-uri 'none'">
 <title>Shipyear</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;700&display=swap">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com data:; img-src data: blob:; connect-src https://fonts.googleapis.com https://fonts.gstatic.com data: blob:">
 <script>/*__VENDOR__*/</script>
 <style>
 /* Layout: a 4:5 card (uncropped on X, LinkedIn and Instagram feed). Every slide is a full-bleed scene with one big
@@ -252,10 +252,9 @@ const dur = (h) => h * 60 < 1 ? "<1 min" : h < 1 ? `${Math.round(h * 60)} min` :
 const count = (n) => `<span data-count="${Number(n) || 0}">${fmt(Number(n) || 0)}</span>`;
 const rnd = (i) => { const x = Math.sin(i * 9301.7 + 49297.3) * 233280; return x - Math.floor(x); };
 let hidePrivate = true;
-const isHidden = (repo) => repo && repo.private && hidePrivate;
+// A redacted story has no private details to reveal, so it always shows private repos as hidden.
+const isHidden = (repo) => repo && repo.private && (hidePrivate || D.redacted);
 const LOCK = `<svg viewBox="0 0 16 16" width="11" height="11" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.5" fill="currentColor"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>`;
-const repoName = (repo) => isHidden(repo) ? "a private repo" : repo.name.split("/")[1];
-const T = (text, repo) => isHidden(repo) ? `<span class="lock">${LOCK}Private repo</span>` : esc(text);
 const t = D.totals, A = D.agents, CL = A.local?.claude, CX = A.local?.codex;
 const NAMES = { fix: "Hotfix", feat: "Feature Drop", refactor: "Clean Sweep", test: "Test Barrage", docs: "Docs Dump", chore: "Dependency Bump", revert: "Undo", other: "Wild Card" };
 const PLURAL = { fix: "fixes", feat: "features", refactor: "refactors", test: "tests", docs: "docs", chore: "chores", revert: "reverts", other: "unclassifiable" };
@@ -510,7 +509,7 @@ add({ id: "opened", bg: "var(--ink)", fg: "var(--cream)",
   } });
 
 // PERSONA trading card
-add({ id: "persona", bg: "var(--pink)", fg: "var(--ink)",
+if (D.types.length) add({ id: "persona", bg: "var(--pink)", fg: "var(--ink)",
   x: () => `I got ${D.persona.name}, ${agentTag} edition. ${D.types[0].pct}% of my PRs this year were ${PLURAL[D.types[0].type]}.`,
   html: () => {
   const moves = D.types.filter((x) => x.type !== "other").slice(0, 3);
@@ -639,7 +638,7 @@ add({ id: "clock", bg: "var(--ink)", fg: "var(--cream)",
 } });
 
 // REPOS
-add({ id: "repos", bg: "var(--cream)", fg: "var(--ink)",
+if (D.repos.length) add({ id: "repos", bg: "var(--cream)", fg: "var(--ink)",
   x: () => `I shipped to ${t.repos} repos in ${D.year}. ${fmt(D.repos[0].n)} PRs went to ${isHidden(D.repos[0]) ? "one private repo" : D.repos[0].name.split("/")[1]} alone.`,
   html: () => `
   <div class="copy t"><p class="k in">Where you shipped</p><p class="h lg in" style="--d:1">${fmt(D.repos[0].n)} PRs went to ${isHidden(D.repos[0]) ? "one private repo" : esc(D.repos[0].name.split("/")[1])}.</p>
@@ -774,6 +773,7 @@ const priv = document.getElementById("priv");
 const privLabel = () => (priv.textContent = hidePrivate ? "Private: hidden" : "Private: shown");
 priv.onclick = () => { hidePrivate = !hidePrivate; privLabel(); render(cur, "50%", "50%", false); };
 privLabel();
+if (D.redacted) priv.hidden = true;
 
 function toast(msg) { const el = document.getElementById("toast"); el.textContent = msg; el.classList.add("show"); setTimeout(() => el.classList.remove("show"), 2600); }
 async function snapshot() {

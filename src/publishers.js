@@ -2,7 +2,7 @@
 import { existsSync, realpathSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { homedir } from "node:os";
-import { join, dirname } from "node:path";
+import { join, dirname, relative, isAbsolute } from "node:path";
 
 // Popular skill packs. A pack is only credited when one of its marker skills sits in the same
 // skills folder, because generic names like "handoff" or "research" exist in many packs.
@@ -16,12 +16,21 @@ export const PACKS = [
 ];
 const PLUGINS = { superpowers: PACKS[1], "frontend-design": PACKS[2], "document-skills": PACKS[2], "example-skills": PACKS[2], "anthropic-skills": PACKS[2] };
 
+// True for folders inside home that are not ones macOS guards with privacy prompts.
+export function safeFolder(p) {
+  if (typeof p !== "string" || !isAbsolute(p)) return false;
+  const rel = relative(homedir(), p);
+  if (!rel || rel.startsWith("..") || isAbsolute(rel)) return false;
+  return !rel.split(/[\\/]/).some((part) => ["Library", "Documents", "Desktop", "Downloads", "Pictures", "Movies", "Music", "Applications"].includes(part));
+}
+
 function gitRemote(dir) {
   let p = dir;
-  while (p && p !== "/" && !existsSync(join(p, ".git"))) p = dirname(p);
-  if (!p || p === "/") return null;
+  // Stop at home: never climb into a home-level dotfiles repo or above it.
+  while (safeFolder(p) && !existsSync(join(p, ".git"))) p = dirname(p);
+  if (!safeFolder(p)) return null;
   try {
-    const url = execFileSync("git", ["-C", p, "remote", "get-url", "origin"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+    const url = execFileSync("git", ["-C", p, "remote", "get-url", "origin"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: 5000 }).trim();
     const m = url.match(/github\.com[:/](.+?)(\.git)?$/);
     return m ? m[1] : null;
   } catch {
@@ -34,7 +43,8 @@ export function classifySkill(name, { siblings = [], repo = null, login = "" } =
   const [plugin, bare] = name.includes(":") ? name.split(":") : [null, name];
   if (plugin) {
     const pack = PLUGINS[plugin];
-    return pack ? { id: pack.id, owner: pack.owner, mine: false } : { id: plugin, owner: null, mine: false };
+    // Unknown plugins may come from a private marketplace, so their name is never shown.
+    return pack ? { id: pack.id, owner: pack.owner, mine: false } : { id: "you", owner: login, mine: true };
   }
   for (const pack of PACKS) {
     if (pack.members.includes(bare) && pack.markers.some((m) => m === bare || siblings.includes(m))) return { id: pack.id, owner: pack.owner, mine: false };
@@ -48,7 +58,8 @@ export function classifySkill(name, { siblings = [], repo = null, login = "" } =
 
 export function publisherOf(name, { login, folders = [] }) {
   const bare = name.split(":").pop();
-  const roots = [join(homedir(), ".claude", "skills"), join(homedir(), ".agents", "skills"), ...folders.flatMap((f) => [join(f, ".claude", "skills"), join(f, ".agents", "skills")])];
+  if (!/^[\w.-]+$/.test(bare) || bare.includes("..")) return classifySkill(name, { login });
+  const roots = [join(homedir(), ".claude", "skills"), join(homedir(), ".agents", "skills"), ...folders.filter(safeFolder).flatMap((f) => [join(f, ".claude", "skills"), join(f, ".agents", "skills")])];
   for (const root of roots) {
     const dir = join(root, bare);
     if (!existsSync(dir)) continue;

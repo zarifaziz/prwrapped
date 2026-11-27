@@ -94,12 +94,14 @@ test("classifySkill credits plugins, packs (only next to a marker skill), then t
   assert.deepEqual(
     [
       classifySkill("superpowers:brainstorming", { login: "me" }),
+      classifySkill("acme-internal:deploy", { login: "me" }),
       classifySkill("handoff", { siblings: ["ask-matt"], login: "me" }),
       classifySkill("handoff", { siblings: [], repo: "me/agent-scripts", login: "me" }),
       classifySkill("lint-fix", { repo: "acme/tools", login: "me" }),
     ],
     [
       { id: "obra/superpowers", owner: "obra", mine: false },
+      { id: "you", owner: "me", mine: true },
       { id: "mattpocock/skills", owner: "mattpocock", mine: false },
       { id: "you", owner: "me", mine: true },
       { id: "acme/tools", owner: "acme", mine: false },
@@ -116,4 +118,10 @@ test("redactPrivate removes titles, urls and names of private repos and keeps pu
   assert.deepEqual(s.biggest, { title: null, additions: 999, deletions: 2, files: 1, repo: { name: "private", private: true }, url: null, quote: null });
   assert.deepEqual(s.repos, [{ name: "private", private: true, n: 1 }, { name: "me/app", private: false, n: 1 }]);
   assert.equal(JSON.stringify(s).includes("acme") || JSON.stringify(s).includes("secret"), false);
+});
+
+test("bots are named only when well known; custom bots stay anonymous", () => {
+  const prs = [pr({ comments: { totalCount: 3, nodes: [{ author: { login: "coderabbitai[bot]" } }, { author: { login: "acme-review[bot]" } }, { author: { login: "acme-review[bot]" } }] } })];
+  const s = buildStory({ viewer: { login: "me" }, prs, year: 2026, now: new Date("2026-04-05T00:00:00Z") });
+  assert.deepEqual(s.bots.top, [{ login: "a custom bot", n: 2 }, { login: "coderabbitai", n: 1 }]);
 });

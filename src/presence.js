@@ -7,12 +7,13 @@ import { listJsonl, firstLine } from "./agents.js";
 import { execFileSync } from "node:child_process";
 import { homedir } from "node:os";
 import { join, dirname } from "node:path";
+import { safeFolder } from "./publishers.js";
 
 export const PRESENCE_WINDOW_MS = 8 * 3600 * 1000;
 
 function remoteOf(path) {
   try {
-    const url = execFileSync("git", ["-C", path, "remote", "get-url", "origin"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+    const url = execFileSync("git", ["-C", path, "remote", "get-url", "origin"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: 5000 }).trim();
     const m = url.match(/github\.com[:/](.+?)(\.git)?$/);
     return m ? m[1].toLowerCase() : null;
   } catch {
@@ -21,7 +22,7 @@ function remoteOf(path) {
 }
 
 function topLevel(path) {
-  try { return execFileSync("git", ["-C", path, "rev-parse", "--show-toplevel"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim(); } catch { return null; }
+  try { return execFileSync("git", ["-C", path, "rev-parse", "--show-toplevel"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: 5000 }).trim(); } catch { return null; }
 }
 
 // Folders that macOS guards with privacy prompts, or that are never code.
@@ -45,12 +46,11 @@ const cache = new Map();
 // A repo that holds other repos (a metarepo) also counts for every repo inside it.
 export function reposForFolder(folder) {
   if (cache.has(folder)) return cache.get(folder);
-  const home = homedir();
+  if (typeof folder !== "string") return [];
   let p = folder;
-  while (p && p !== "/" && !existsSync(p)) p = dirname(p);
+  while (safeFolder(p) && !existsSync(p)) p = dirname(p);
   // Never treat the home folder (or anything above it) as a repo of repos, even if it is a dotfiles repo.
-  const usable = p && p.startsWith(home + "/") && !p.split("/").slice(3).some((part) => SKIP.has(part));
-  const own = usable ? remoteOf(p) : null;
+  const own = safeFolder(p) ? remoteOf(p) : null;
   const repos = own ? [own, ...(topLevel(p) === p ? nestedRepos(p, 2) : [])] : [];
   const result = [...new Set(repos)];
   cache.set(folder, result);
