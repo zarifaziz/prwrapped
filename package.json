@@ -1,0 +1,11 @@
+{
+  "name": "shipyear",
+  "version": "0.1.0",
+  "description": "Your year in pull requests, as a story you can share. Runs locally, reads GitHub and your coding-agent logs.",
+  "type": "module",
+  "bin": { "shipyear": "bin/shipyear.js" },
+  "files": ["bin", "src"],
+  "engines": { "node": ">=18" },
+  "scripts": { "test": "node --test" },
+  "license": "MIT"
+}
