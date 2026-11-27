@@ -5,348 +5,704 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Shipyear</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;700&display=swap">
+<script src="https://cdn.jsdelivr.net/npm/html-to-image@1.11.11/dist/html-to-image.js"></script>
 <style>
-/* Layout: a 9:16 story card centred on a dark dock, one full-bleed colour per slide, manifest labels like a shipping container. */
+/* Layout: a 4:5 card (uncropped on X, LinkedIn and Instagram feed). Every slide is a full-bleed scene with one big
+   generative graphic, a punchline, and a signature footer so any single slide works as a post. Shipping-yard world. */
 :root{
-  --dock:#0B0D14; --ink:#11142A; --cream:#F2ECDD; --orange:#FF5B1F; --cobalt:#2747FF; --pink:#FF9BC2; --butter:#FFD84D;
+  --dock:#07080E; --ink:#11142A; --cream:#F2ECDD; --orange:#FF5B1F; --cobalt:#2747FF; --pink:#FF9BC2; --butter:#FFD84D; --mint:#7CE0A3; --red:#FF4D5E; --lilac:#E9E3FF;
   --display:"Bricolage Grotesque",ui-sans-serif,system-ui,sans-serif;
   --body:"Inter",ui-sans-serif,system-ui,sans-serif;
   --mono:"JetBrains Mono",ui-monospace,Menlo,monospace;
   color-scheme:dark;
 }
 *{box-sizing:border-box}
-p{margin:0}
+[hidden]{display:none!important}
+p,h1,h2,h3{margin:0}
 html,body{height:100%;margin:0}
-body{background:var(--dock);color:var(--cream);font-family:var(--body);display:grid;place-items:center;overflow:hidden;-webkit-user-select:none;user-select:none}
-.player{position:relative;height:min(94vh,960px);aspect-ratio:9/16;max-width:100vw;border-radius:22px;overflow:hidden;background:var(--ink);box-shadow:0 40px 120px -40px #000}
-@media (max-width:560px){.player{height:100%;width:100%;border-radius:0;aspect-ratio:auto}}
-.bars{position:absolute;z-index:5;top:14px;left:14px;right:14px;display:flex;gap:4px}
-.bars i{flex:1;height:3px;border-radius:2px;background:rgba(255,255,255,.28);overflow:hidden}
+body{background:radial-gradient(1200px 800px at 50% 30%,#151a3a,var(--dock));color:var(--cream);font-family:var(--body);display:grid;place-items:center;overflow:hidden;-webkit-user-select:none;user-select:none}
+.player{position:relative;height:min(92vh,900px);aspect-ratio:4/5;max-width:96vw;border-radius:22px;overflow:hidden;background:var(--ink);box-shadow:0 50px 140px -40px #000,0 0 0 1px rgba(255,255,255,.07)}
+@media (max-width:560px){.player{height:auto;width:100vw;border-radius:0}}
+.bars{position:absolute;z-index:12;top:10px;left:12px;right:12px;display:flex;gap:4px}
+.bars i{flex:1;height:3px;border-radius:2px;background:rgba(255,255,255,.3);overflow:hidden;mix-blend-mode:difference}
 .bars i b{display:block;height:100%;width:0;background:#fff}
-.top{position:absolute;z-index:5;top:26px;left:16px;right:16px;display:flex;justify-content:space-between;align-items:center;font-family:var(--mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase;mix-blend-mode:difference;color:#fff}
-.tap{position:absolute;inset:0;z-index:3;display:grid;grid-template-columns:30% 70%}
+.ctrl{position:absolute;z-index:14;top:20px;right:12px;display:flex;gap:6px}
+.ctrl button{font-family:var(--mono);font-size:9px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;padding:6px 10px;border-radius:999px;cursor:pointer;border:1px solid rgba(255,255,255,.5);background:rgba(10,12,24,.55);color:#fff;backdrop-filter:blur(6px)}
+.ctrl button.hot{background:#fff;color:var(--ink);border-color:#fff}
+.ctrl button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.tap{position:absolute;inset:0;z-index:10;display:grid;grid-template-columns:30% 70%}
 .tap button{all:unset;cursor:pointer}
 .tap button:focus-visible{outline:2px solid #fff;outline-offset:-6px}
-.chip{position:absolute;z-index:6;bottom:14px;left:14px;font-family:var(--mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;padding:6px 10px;border-radius:999px;border:1px solid currentColor;background:transparent;color:inherit;cursor:pointer;opacity:.75}
-.chip:hover{opacity:1}
-.manifest{position:absolute;z-index:4;bottom:18px;right:16px;font-family:var(--mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;opacity:.6}
+.actions{position:absolute;z-index:14;left:24px;right:24px;bottom:58px;display:flex;flex-wrap:wrap;gap:8px}
+.actions button{font:700 14px var(--body);padding:12px 18px;border-radius:999px;border:0;cursor:pointer;background:var(--ink);color:var(--cream)}
+.actions button.alt{background:var(--cream);color:var(--ink)}
+.toast{position:absolute;z-index:15;left:50%;top:56px;translate:-50% 0;background:#fff;color:var(--ink);font:600 13px var(--body);padding:8px 14px;border-radius:999px;opacity:0;transition:opacity .3s}
+.toast.show{opacity:1}
 
-.slide{position:absolute;inset:0;padding:70px 26px 54px;display:flex;flex-direction:column;gap:12px;background:var(--bg);color:var(--fg);opacity:0;pointer-events:none;transition:opacity .35s}
-.slide.on{opacity:1;pointer-events:auto}
-.slide .end{margin-top:auto}
-.k{font-family:var(--mono);font-size:11px;letter-spacing:.16em;text-transform:uppercase;opacity:.75}
-.h{font-family:var(--display);font-weight:800;letter-spacing:-.03em;line-height:.92;text-wrap:balance}
-.xl{font-size:clamp(52px,13cqh,128px)}
-.lg{font-size:clamp(32px,6cqh,58px)}
-.md{font-size:clamp(22px,3.8cqh,36px)}
-.p{font-size:clamp(14px,1.9cqh,18px);line-height:1.4;max-width:30ch}
-.p b{font-weight:600}
-.player{container-type:size}
-.quote{font-family:var(--display);font-weight:500;font-size:clamp(17px,2.5cqh,23px);line-height:1.2;letter-spacing:-.01em}
-.quote mark{background:var(--orange);color:var(--ink);padding:0 .12em;border-radius:3px}
-.redact{background:currentColor;border-radius:3px;opacity:.85;color:inherit}
-.row{display:flex;justify-content:space-between;align-items:baseline;gap:12px;border-top:1.5px solid currentColor;padding-top:8px}
-.row span:last-child{font-family:var(--mono);font-weight:700}
-.meter{height:12px;border-radius:6px;background:rgba(0,0,0,.15);overflow:hidden}
-.meter b{display:block;height:100%;background:currentColor;width:0;transition:width 1.4s cubic-bezier(.2,.8,.2,1) .3s}
-.on .meter b{width:var(--w)}
+.stage{position:absolute;inset:0;container-type:size}
+.slide{position:absolute;inset:0;background:var(--bg);color:var(--fg);overflow:hidden}
+.slide.enter{clip-path:circle(0 at var(--x) var(--y));animation:reveal .75s cubic-bezier(.7,0,.2,1) forwards}
+@keyframes reveal{to{clip-path:circle(150% at var(--x) var(--y))}}
+.grain{position:absolute;inset:0;z-index:6;pointer-events:none;opacity:.14;mix-blend-mode:overlay;
+  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>")}
+.fill{position:absolute;inset:0;width:100%;height:100%}
+.copy{position:absolute;left:6cqw;right:6cqw;display:flex;flex-direction:column;gap:1.1cqh;z-index:2}
+.copy.t{top:8cqh}.copy.b{bottom:9.5cqh}
+.k{font-family:var(--mono);font-size:clamp(9px,1.5cqw,12px);letter-spacing:.18em;text-transform:uppercase;opacity:.8}
+.h{font-family:var(--display);font-weight:800;letter-spacing:-.035em;line-height:.9;text-wrap:balance}
+.mega{font-size:16cqw}
+.xl{font-size:11cqw}
+.lg{font-size:7cqw}
+.md{font-size:4.4cqw}
+.p{font-size:clamp(12px,2.5cqw,19px);line-height:1.38;max-width:40ch}
+.p b{font-weight:700}
+.mono{font-family:var(--mono)}
+.punch{display:inline-block;align-self:flex-start;background:var(--butter);color:var(--ink);font-family:var(--display);font-weight:800;font-size:clamp(13px,2.9cqw,22px);letter-spacing:-.01em;padding:.35em .6em;border-radius:8px;rotate:-2deg;box-shadow:0 4px 0 var(--ink)}
+/* signature footer: part of every exported image */
+.sig{position:absolute;left:6cqw;right:6cqw;bottom:3.2cqh;z-index:7;display:flex;justify-content:space-between;align-items:center;font-family:var(--mono);font-size:clamp(9px,1.6cqw,12px);font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+.sig span{display:flex;align-items:center;gap:8px}
+.sig img{width:clamp(18px,3.4cqw,26px);height:clamp(18px,3.4cqw,26px);border-radius:50%;border:2px solid currentColor;object-fit:cover}
+.sig em{font-style:normal;padding:4px 8px;border-radius:6px;border:1.5px solid currentColor}
 
-/* entrance */
-.slide .in{opacity:0;transform:translateY(24px)}
-.slide.on .in{animation:rise .7s cubic-bezier(.2,.8,.2,1) forwards;animation-delay:calc(var(--d,0) * 120ms + 80ms)}
+/* entrance helpers */
+.in{opacity:0;transform:translateY(22px)}
+.on .in{animation:rise .8s cubic-bezier(.2,.9,.2,1) forwards;animation-delay:calc(var(--d,0) * 110ms + 250ms)}
 @keyframes rise{to{opacity:1;transform:none}}
-.stack{display:flex;gap:6px;align-items:flex-end;height:120px}
-.stack i{flex:1;background:var(--fg);border-radius:3px;transform:translateY(-140%);opacity:0}
-.on .stack i{animation:drop .6s cubic-bezier(.3,1.4,.5,1) forwards;animation-delay:calc(var(--d) * 70ms)}
-@keyframes drop{to{transform:none;opacity:1}}
-canvas{display:block;width:100%}
-.btns{display:flex;flex-wrap:wrap;gap:8px;position:relative;z-index:7}
-.btn{font:600 14px var(--body);padding:12px 16px;border-radius:999px;border:0;cursor:pointer;background:var(--ink);color:var(--cream)}
-.btn.alt{background:transparent;color:var(--ink);border:1.5px solid var(--ink)}
-.btn:focus-visible{outline:3px solid var(--cream);outline-offset:2px}
-@media (prefers-reduced-motion:reduce){.slide .in,.on .stack i{animation:none;opacity:1;transform:none}.meter b{transition:none}}
+.pop{opacity:0;transform:scale(.4)}
+.on .pop{animation:pop .7s cubic-bezier(.3,1.6,.5,1) forwards;animation-delay:calc(var(--d,0) * 90ms + 250ms)}
+@keyframes pop{to{opacity:1;transform:none}}
+.spin{animation:spin 22s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes float{50%{transform:translateY(-10px)}}
+
+/* intro */
+.badge{position:absolute;left:50%;top:36%;width:52cqw;aspect-ratio:1;translate:-50% -50%}
+.badge svg{position:absolute;inset:0;width:100%;height:100%}
+.badge .av{position:absolute;inset:17%;border-radius:50%;overflow:hidden;background:var(--cream);box-shadow:0 0 0 5px var(--ink),0 0 0 10px var(--orange),0 0 0 15px var(--ink)}
+.badge .av img{width:100%;height:100%;object-fit:cover;display:block}
+.stamp{position:absolute;right:-6%;top:-2%;width:30%;aspect-ratio:1;border-radius:50%;background:var(--butter);color:var(--ink);display:grid;place-items:center;text-align:center;font-family:var(--display);font-weight:800;font-size:4.2cqw;line-height:.85;transform:rotate(12deg);box-shadow:0 6px 0 var(--ink)}
+.stamp small{display:block;font-family:var(--mono);font-size:.38em;letter-spacing:.1em;margin-top:4px}
+
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-family:var(--mono);font-size:clamp(9px,1.6cqw,12px);letter-spacing:.06em;text-transform:uppercase}
+.legend i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+
+/* trading card */
+.cardwrap{position:absolute;left:31%;top:57%;width:46cqw;aspect-ratio:5/7.1;translate:-50% -50%;perspective:1200px}
+.tcard{position:absolute;inset:0;transform-style:preserve-3d;transform:rotateY(180deg) scale(.7);transition:transform 1.2s cubic-bezier(.2,.9,.2,1)}
+.on .tcard{transform:rotateY(var(--ry,0deg)) rotateX(var(--rx,0deg))}
+.face{position:absolute;inset:0;border-radius:14px;backface-visibility:hidden;overflow:hidden}
+.front{background:var(--cream);color:var(--ink);border:6px solid var(--ink);display:flex;flex-direction:column;padding:8px;gap:5px;box-shadow:0 30px 60px -20px rgba(17,20,42,.6)}
+.front::after{content:"";position:absolute;inset:0;pointer-events:none;mix-blend-mode:color-dodge;opacity:.5;
+  background:linear-gradient(115deg,transparent 20%,rgba(255,155,194,.8) 32%,rgba(255,216,77,.8) 40%,rgba(124,224,163,.8) 48%,rgba(39,71,255,.7) 56%,transparent 68%);background-size:300% 300%;animation:holo 4s ease-in-out infinite}
+@keyframes holo{0%{background-position:100% 0}50%{background-position:0 100%}100%{background-position:100% 0}}
+.back{transform:rotateY(180deg);background:repeating-linear-gradient(45deg,var(--orange) 0 14px,#ff7a45 14px 28px);border:6px solid var(--ink);display:grid;place-items:center}
+.back span{font-family:var(--display);font-weight:800;font-size:5cqw;color:var(--ink);background:var(--cream);padding:6px 12px;border-radius:10px;transform:rotate(-8deg)}
+.cbar{display:flex;justify-content:space-between;font-family:var(--mono);font-size:clamp(7px,1.25cqw,10px);font-weight:700;letter-spacing:.1em;text-transform:uppercase}
+.art{position:relative;flex:1;border:3px solid var(--ink);border-radius:7px;overflow:hidden;background:radial-gradient(circle at 50% 45%,var(--butter),var(--orange) 70%)}
+.art::before{content:"";position:absolute;inset:0;background-image:radial-gradient(rgba(17,20,42,.25) 1.5px,transparent 1.6px);background-size:8px 8px}
+.art img{position:absolute;left:50%;top:50%;height:78%;aspect-ratio:1;translate:-50% -50%;border-radius:50%;border:3px solid var(--ink);object-fit:cover;background:var(--cream)}
+.cname{font-family:var(--display);font-weight:800;font-size:4.4cqw;letter-spacing:-.03em;line-height:.9}
+.ctype{font-family:var(--mono);font-size:clamp(7px,1.3cqw,10px);font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--orange)}
+.move{display:grid;grid-template-columns:1fr auto;gap:2px 8px;font-size:clamp(9px,1.7cqw,13px);align-items:center;border-top:1.5px solid var(--ink);padding-top:4px}
+.move b{font-weight:700}
+.move .bar{grid-column:1/-1;height:4px;border-radius:3px;background:rgba(17,20,42,.12);overflow:hidden}
+.move .bar i{display:block;height:100%;background:var(--ink);width:0;transition:width 1.2s cubic-bezier(.2,.9,.2,1) 1.1s}
+.on .move .bar i{width:var(--w)}
+.flavor{font-style:italic;font-size:clamp(9px,1.5cqw,12px);line-height:1.3;border-top:1.5px solid var(--ink);padding-top:4px}
+.cstats{display:flex;justify-content:space-between;font-family:var(--mono);font-size:clamp(8px,1.4cqw,11px);font-weight:700;background:var(--ink);color:var(--cream);margin:0 -8px -8px;padding:6px 8px}
+.side{position:absolute;right:6cqw;top:26cqh;width:36cqw;display:flex;flex-direction:column;gap:2cqh;z-index:2}
+.side .stat{border-top:2px solid var(--ink);padding-top:6px}
+.side .stat .h{font-size:8cqw}
+
+/* gauge */
+.needle{transform-origin:200px 200px;transform:rotate(-90deg);transition:transform 2.2s cubic-bezier(.3,1.5,.4,1) .5s}
+.laps{display:grid;gap:6px}
+.lap{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:baseline;border-top:2px solid var(--ink);padding-top:6px}
+.lap .mono{font-size:clamp(9px,1.5cqw,11px);letter-spacing:.12em;text-transform:uppercase}
+.lap .h{font-size:5cqw}
+.lap span:nth-child(2){font-size:clamp(11px,1.9cqw,14px);opacity:.75;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* treemap */
+.tile{position:absolute;border-radius:7px;padding:9px;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden;color:var(--ink);transform:scale(0);transform-origin:bottom left}
+.on .tile{animation:grow .7s cubic-bezier(.3,1.4,.5,1) forwards;animation-delay:calc(var(--d) * 90ms + 300ms)}
+@keyframes grow{to{transform:none}}
+.tile::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,rgba(0,0,0,.09) 0 3px,transparent 3px 11px)}
+.tile b{position:relative;font-family:var(--display);font-weight:800;font-size:clamp(16px,5.5cqw,44px);letter-spacing:-.03em;line-height:.9}
+.tile span{position:relative;font-family:var(--mono);font-size:clamp(9px,1.6cqw,12px);font-weight:700;overflow-wrap:anywhere;line-height:1.2}
+
+/* orbit */
+.orbit{position:absolute;right:12cqw;top:54%;width:44cqw;aspect-ratio:1;translate:0 -50%}
+.orbit .ring{position:absolute;inset:0;width:100%;height:100%}
+.orbit .av{position:absolute;inset:27%;border-radius:50%;overflow:hidden;border:4px solid var(--cream)}
+.orbit .av img{width:100%;height:100%;object-fit:cover}
+.sat{position:absolute;inset:0;animation:spin 16s linear infinite}
+.sat.two{animation-duration:23s;animation-direction:reverse}
+.sat div{position:absolute;left:50%;top:-4%;translate:-50% 0;animation:spin 16s linear infinite reverse;background:var(--cream);color:var(--ink);border-radius:999px;padding:5px 10px;font-family:var(--mono);font-size:clamp(9px,1.6cqw,12px);font-weight:700;white-space:nowrap;box-shadow:0 5px 0 rgba(0,0,0,.35)}
+.sat.two div{top:auto;bottom:-4%;animation-duration:23s;animation-direction:normal;background:var(--butter)}
+
+/* chat */
+.chat{position:absolute;left:6cqw;right:6cqw;top:26cqh;bottom:10cqh;display:flex;flex-direction:column;justify-content:flex-end;gap:1.3cqh}
+.bub{max-width:76%;padding:.5em .85em;border-radius:20px;font-size:clamp(14px,3.6cqw,27px);line-height:1.2;position:relative;opacity:0;transform:translateY(16px) scale(.9)}
+.on .bub{animation:bub .5s cubic-bezier(.3,1.5,.5,1) forwards;animation-delay:calc(var(--d) * 420ms + 300ms)}
+@keyframes bub{to{opacity:1;transform:none}}
+.bub.me{align-self:flex-end;background:var(--ink);color:var(--cream);border-bottom-right-radius:6px}
+.bub.ai{align-self:flex-start;background:var(--orange);color:var(--ink);border-bottom-left-radius:6px}
+.bub small{display:block;font-family:var(--mono);font-size:.45em;letter-spacing:.08em;text-transform:uppercase;opacity:.7;margin-top:3px}
+.bub .x{position:absolute;top:-.6em;right:-.5em;background:var(--butter);color:var(--ink);font-family:var(--mono);font-weight:700;font-size:.55em;padding:3px 7px;border-radius:999px;transform:rotate(8deg)}
+.bub.ai .x{right:auto;left:-.5em;transform:rotate(-8deg)}
+.typing{align-self:flex-start;display:flex;gap:5px;padding:12px 14px;border-radius:20px;background:rgba(17,20,42,.12)}
+.typing i{width:8px;height:8px;border-radius:50%;background:var(--ink);animation:blink 1.2s infinite}
+.typing i:nth-child(2){animation-delay:.2s}.typing i:nth-child(3){animation-delay:.4s}
+@keyframes blink{50%{opacity:.2}}
+
+/* classified doc */
+.doc{background:#fff;color:var(--ink);border-radius:6px;padding:12px 14px;box-shadow:0 18px 40px -20px rgba(0,0,0,.45);position:relative;rotate:-1.5deg}
+.doc .line{height:8px;border-radius:2px;background:var(--ink);margin-top:6px}
+.doc mark{background:var(--butter);color:var(--ink);padding:0 .1em;border-radius:2px}
+.doc .stampx{position:absolute;right:12px;top:50%;translate:0 -40%;rotate:-14deg;border:3px solid var(--red);color:var(--red);font-family:var(--mono);font-weight:700;font-size:clamp(11px,2.2cqw,16px);letter-spacing:.14em;padding:4px 9px;border-radius:6px;opacity:0;scale:2;background:#fff}
+.on .doc .stampx{animation:stamp .35s cubic-bezier(.5,0,.6,1.6) 1.4s forwards}
+@keyframes stamp{to{opacity:.95;scale:1}}
+.meter{height:12px;border-radius:6px;background:rgba(17,20,42,.12);overflow:hidden}
+.meter i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--mint),var(--butter),var(--orange),var(--red));transition:width 2s cubic-bezier(.2,.9,.2,1) .8s}
+.on .meter i{width:var(--w)}
+
+/* waffle + graveyard */
+.waffle{position:absolute;left:6cqw;right:6cqw;top:41cqh;display:grid;grid-template-columns:repeat(17,1fr);gap:4px}
+.waffle svg{width:100%;height:auto;opacity:0;transform:scale(.3)}
+.on .waffle svg{animation:pop .45s cubic-bezier(.3,1.6,.5,1) forwards;animation-delay:calc(var(--d) * 18ms + 400ms)}
+.lb{display:grid;gap:4px}
+.lb div{display:flex;justify-content:space-between;border-top:1.5px solid currentColor;padding-top:4px;font-size:clamp(11px,2cqw,15px)}
+.lb div span:last-child{font-family:var(--mono);font-weight:700}
+.yard{position:absolute;left:5cqw;right:5cqw;top:40cqh;bottom:17cqh;display:flex;flex-wrap:wrap;align-content:flex-end;justify-content:center;gap:1.2cqh 1.2cqw}
+.yard svg{width:7.4cqw;height:auto;opacity:0;transform:translateY(30px)}
+.on .yard svg{animation:rise .6s cubic-bezier(.2,.9,.2,1) forwards;animation-delay:calc(var(--d) * 50ms + 400ms)}
+.ghost{position:absolute;right:7cqw;top:14cqh;width:15cqw;animation:float 3.5s ease-in-out infinite}
+
+/* share slide */
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:1.4cqw}
+.tl{border-radius:10px;padding:1.6cqh 1.8cqw;color:var(--ink);position:relative;overflow:hidden}
+.tl::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,rgba(0,0,0,.07) 0 4px,transparent 4px 14px)}
+.tl b{position:relative;display:block;font-family:var(--display);font-weight:800;font-size:6cqw;letter-spacing:-.03em;line-height:.95;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tl span{position:relative;font-family:var(--mono);font-size:clamp(8px,1.4cqw,11px);font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+@media (prefers-reduced-motion:reduce){
+  .in,.pop,.bub,.tile,.waffle svg,.yard svg{animation:none!important;opacity:1!important;transform:none!important}
+  .spin,.sat,.sat div,.ghost,.front::after{animation:none!important}
+  .slide.enter{animation:none;clip-path:none}
+}
 </style>
 </head>
 <body>
-<main class="player" id="player" aria-live="polite">
+<main class="player" id="player">
+  <div class="stage" id="slides"></div>
   <div class="bars" id="bars"></div>
-  <div class="top"><span>Shipyear <span id="yr"></span></span><span id="who"></span></div>
-  <div id="slides"></div>
-  <div class="tap"><button id="prev" aria-label="Previous"></button><button id="next" aria-label="Next"></button></div>
-  <button class="chip" id="priv" type="button"></button>
-  <span class="manifest" id="manifest"></span>
+  <div class="tap"><button id="prev" aria-label="Previous slide"></button><button id="next" aria-label="Next slide"></button></div>
+  <div class="ctrl"><button id="again" type="button" hidden>Replay</button><button id="priv" type="button"></button><button id="share" class="hot" type="button">Share slide ↗</button></div>
+  
+  <div class="toast" id="toast"></div>
 </main>
 <script>
 const D = /*__DATA__*/null;
 const fmt = (n) => Number(n).toLocaleString("en-US");
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-let hidePrivate = true;
-const T = (text, repo) => repo && repo.private && hidePrivate ? `<span class="redact">${"&nbsp;".repeat(Math.min(40, String(text).length))}</span>` : esc(text);
-const R = (repo) => repo.private && hidePrivate ? "a private repo" : esc(repo.name);
+const AV = D.viewer.avatar || D.viewer.avatarUrl || "";
 const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
-const day = (iso) => { const [y, m, d] = iso.split("-").map(Number); return `${d} ${MONTHS[m - 1]}`; };
-const dur = (h) => h < 1 ? `${Math.max(1, Math.round(h * 60))} min` : h < 48 ? `${Math.round(h)} h` : `${Math.round(h / 24)} days`;
+const day = (iso) => { const [, m, d] = iso.split("-").map(Number); return `${d} ${MONTHS[m - 1]}`; };
+const dur = (h) => h * 60 < 1 ? "<1 min" : h < 1 ? `${Math.round(h * 60)} min` : h < 48 ? `${Math.round(h)} h` : `${Math.round(h / 24)} days`;
 const count = (n) => `<span data-count="${n}">${fmt(n)}</span>`;
+const rnd = (i) => { const x = Math.sin(i * 9301.7 + 49297.3) * 233280; return x - Math.floor(x); };
+let hidePrivate = true;
+const isHidden = (repo) => repo && repo.private && hidePrivate;
+const T = (text, repo) => isHidden(repo) ? `<span style="background:currentColor;border-radius:3px;opacity:.85">${"&nbsp;".repeat(Math.min(30, String(text).length))}</span>` : esc(text);
+const t = D.totals, A = D.agents, CL = A.local?.claude, CX = A.local?.codex;
+const NAMES = { fix: "Hotfix", feat: "Feature Drop", refactor: "Clean Sweep", test: "Test Barrage", docs: "Docs Dump", chore: "Dependency Bump", revert: "Undo", other: "Wild Card" };
+const PLURAL = { fix: "fixes", feat: "features", refactor: "refactors", test: "tests", docs: "docs", chore: "chores", revert: "reverts", other: "unclassifiable" };
+const sig = (dark) => `<div class="sig"><span>${AV ? `<img src="${AV}" alt="">` : ""}@${esc(D.viewer.login)} · Shipyear ${D.year}</span><em>npx shipyear</em></div>`;
+
+let token = 0;
+function loop(draw) {
+  const my = token, st = performance.now();
+  const f = (now) => { if (my !== token) return; if (draw(now - st) !== false) requestAnimationFrame(f); };
+  requestAnimationFrame(f);
+}
+function canvas(el, sel) {
+  const c = el.querySelector(sel), r = c.getBoundingClientRect(), d = Math.max(2, devicePixelRatio || 1);
+  c.width = Math.round(r.width * d); c.height = Math.round(r.height * d);
+  const g = c.getContext("2d"); g.setTransform(d, 0, 0, d, 0, 0);
+  return { g, W: r.width, H: r.height };
+}
+const ease = (u) => 1 - Math.pow(1 - Math.min(1, Math.max(0, u)), 3);
+const bounce = (u) => { u = Math.min(1, Math.max(0, u)); const n = 7.5625, d = 2.75; if (u < 1 / d) return n * u * u; if (u < 2 / d) return n * (u -= 1.5 / d) * u + .75; if (u < 2.5 / d) return n * (u -= 2.25 / d) * u + .9375; return n * (u -= 2.625 / d) * u + .984375; };
+function rr(g, x, y, w, h, r) { g.beginPath(); g.roundRect ? g.roundRect(x, y, w, h, r) : g.rect(x, y, w, h); }
+const PAL = ["#FF5B1F", "#2747FF", "#FF9BC2", "#FFD84D", "#F2ECDD", "#7CE0A3"];
+function container(g, x, y, w, h, col) {
+  g.fillStyle = col; rr(g, x, y, w, h, 2); g.fill();
+  if (w < 8) return;
+  g.fillStyle = "rgba(0,0,0,.14)";
+  for (let k = x + 4; k < x + w - 3; k += 5) g.fillRect(k, y + 2, 1.6, h - 4);
+}
 
 const S = [];
-const add = (bg, fg, html, opts = {}) => S.push({ bg, fg, html, ...opts });
-const t = D.totals, a = D.agents, cl = D.agents.local?.claude, cx = D.agents.local?.codex;
+const add = (s) => S.push(s);
 
-add("var(--orange)", "var(--ink)", () => `
-  <p class="k in">Shipping manifest · ${D.year}</p>
-  <p class="h xl in" style="--d:1;font-size:clamp(48px,11cqh,104px)">@${esc(D.viewer.login)}</p>
-  <p class="h md in" style="--d:2">Your ${D.year} in pull requests.</p>
-  <div class="stack end">${Array.from({ length: 14 }, (_, i) => `<i style="--d:${i};height:${20 + ((i * 37) % 80)}%"></i>`).join("")}</div>
-  <p class="k in" style="--d:3">Tap to start</p>`);
+// 01 INTRO
+add({ bg: "var(--orange)", fg: "var(--ink)",
+  x: () => `My ${D.year} in pull requests just dropped.`,
+  html: () => `
+  <canvas class="fill" id="c"></canvas>
+  <div class="copy t"><p class="k in">Shipping manifest · ${D.year}</p></div>
+  <div class="badge pop" style="--d:1">
+    <svg class="spin" viewBox="0 0 300 300" aria-hidden="true"><defs><path id="ring" d="M150,150 m-134,0 a134,134 0 1,1 268,0 a134,134 0 1,1 -268,0"/></defs>
+      <text font-family="JetBrains Mono, monospace" font-size="15" font-weight="700" letter-spacing="4" fill="#11142A"><textPath href="#ring">SHIPYEAR ${D.year} ✦ @${esc(D.viewer.login).toUpperCase()} ✦ ${fmt(t.merged)} SHIPPED ✦ </textPath></text></svg>
+    <div class="av">${AV ? `<img src="${AV}" alt="">` : ""}</div>
+    <div class="stamp"><span>${fmt(t.merged)}<small>SHIPPED</small></span></div>
+  </div>
+  <div class="copy b" style="bottom:27cqh">
+    <p class="h xl in" style="--d:3">@${esc(D.viewer.login)}</p>
+    <p class="h md in" style="--d:4">This is your ${D.year} in pull requests.</p>
+  </div>${sig()}`,
+  enter(el) {
+    const { g, W, H } = canvas(el, "#c");
+    const cols = 9, cw = W / cols, ch = cw * 0.42, heights = Array(cols).fill(0), boxes = [];
+    for (let i = 0; i < 60; i++) {
+      const c = Math.floor(rnd(i + 1) * cols); if (heights[c] > 1 + (c % 2)) continue;
+      const lvl = heights[c]++;
+      boxes.push({ x: c * cw + 2, ty: H * 0.9 - (lvl + 1) * (ch + 2), d: 300 + i * 60 + rnd(i + 9) * 200, col: ["#11142A", "#2747FF", "#FF9BC2", "#FFD84D", "#F2ECDD"][i % 5] });
+    }
+    loop((ms) => {
+      g.clearRect(0, 0, W, H); let busy = false;
+      for (const b of boxes) { const u = (ms - b.d) / 900; if (u < 1) busy = true; if (u <= 0) continue; container(g, b.x, -ch + (b.ty + ch) * bounce(u), cw - 4, ch, b.col); }
+      return busy;
+    });
+  } });
 
-add("var(--ink)", "var(--cream)", () => `
-  <p class="k in">You opened</p>
-  <p class="h xl in" style="--d:1;color:var(--orange)">${count(t.opened)}</p>
-  <p class="h md in" style="--d:2">pull requests.</p>
-  <p class="p in" style="--d:3"><b>${fmt(t.merged)}</b> made it to main. That's a <b>${t.mergeRate}%</b> merge rate across <b>${t.repos}</b> repos.</p>
-  <div class="end in" style="--d:4;display:flex;gap:22px">
-    <div><p class="h md" style="color:#7CE0A3">+${fmt(t.additions)}</p><p class="k">lines added</p></div>
-    <div><p class="h md" style="color:var(--pink)">−${fmt(t.deletions)}</p><p class="k">lines deleted</p></div>
-  </div>`);
+// 02 OPENED
+add({ bg: "var(--ink)", fg: "var(--cream)",
+  x: () => `I opened ${fmt(t.opened)} PRs in ${D.year}. ${fmt(t.merged)} made it to main.`,
+  html: () => `
+  <div class="copy t">
+    <p class="k in">You opened</p>
+    <p class="h mega in" style="--d:1;color:var(--orange)">${count(t.opened)}</p>
+    <p class="h md in" style="--d:2">pull requests. That's ${(t.opened / 365).toFixed(1)} a day, weekends included.</p>
+  </div>
+  <canvas id="c" style="position:absolute;left:6cqw;top:40cqh;width:88cqw;height:38cqh"></canvas>
+  <div class="copy b">
+    <div class="legend in" style="--d:4"><span><i style="background:var(--orange)"></i>${fmt(t.merged)} merged</span><span><i style="background:var(--pink)"></i>${fmt(t.closedUnmerged)} closed</span><span><i style="background:var(--cream)"></i>${fmt(t.open)} open</span><span style="color:var(--mint)">+${fmt(t.additions)}</span><span style="color:var(--pink)">−${fmt(t.deletions)} lines</span></div>
+  </div>${sig()}`,
+  enter(el) {
+    const { g, W, H } = canvas(el, "#c");
+    const N = t.opened; let s = Math.floor(Math.sqrt((W * H) / N)), cols, rows;
+    for (;;) { cols = Math.floor(W / s); rows = Math.ceil(N / cols); if (rows * s <= H || s < 3) break; s--; }
+    const kinds = [...Array(t.merged).fill("#FF5B1F"), ...Array(t.closedUnmerged).fill("#FF9BC2"), ...Array(Math.max(0, N - t.merged - t.closedUnmerged)).fill("#F2ECDD")];
+    const order = kinds.map((k, i) => ({ k, r: rnd(i + 3) })).sort((a, b) => a.r - b.r).map((x) => x.k);
+    const ox = (W - cols * s) / 2;
+    loop((ms) => {
+      g.clearRect(0, 0, W, H); let busy = false;
+      for (let i = 0; i < N; i++) {
+        const row = Math.floor(i / cols), col = i % cols, d = row * 55 + rnd(i) * 450, u = (ms - d) / 650;
+        if (u < 1) busy = true; if (u <= 0) continue;
+        const ty = H - (row + 1) * s;
+        g.fillStyle = order[i]; rr(g, ox + col * s + 0.5, -s + (ty + s) * bounce(u) + 0.5, s - 1.5, s - 1.5, Math.min(2, s / 4)); g.fill();
+      }
+      return busy;
+    });
+  } });
 
-add("var(--cobalt)", "var(--cream)", () => `
-  <p class="k in">Every merge, every day</p>
-  <p class="h lg in" style="--d:1">${fmt(D.calendar.activeDays)} days with a merge.</p>
-  <canvas id="sky" class="in" style="--d:2;height:34cqh"></canvas>
-  <div class="end in" style="--d:3;display:grid;gap:8px">
-    <div class="row"><span>Best day, ${day(D.calendar.best.date)}</span><span>${D.calendar.best.n} merged</span></div>
-    <div class="row"><span>Longest streak</span><span>${D.calendar.streak} days</span></div>
-  </div>`, { after: drawSky });
+// 03 CALENDAR
+add({ bg: "var(--cobalt)", fg: "var(--cream)",
+  x: () => `${D.calendar.activeDays} days with a merge in ${D.year}. Best day: ${D.calendar.best.n} PRs on ${day(D.calendar.best.date)}.`,
+  html: () => `
+  <div class="copy t">
+    <p class="k in">Every day of ${D.year}</p>
+    <p class="h lg in" style="--d:1">${fmt(D.calendar.activeDays)} days with a merge. ${D.calendar.streak} in a row, at best.</p>
+  </div>
+  <canvas id="c" style="position:absolute;left:6cqw;top:27cqh;width:88cqw;height:52cqh"></canvas>
+  <div class="copy b"><span class="punch in" style="--d:4">${D.calendar.best.n} PRs on ${day(D.calendar.best.date)}. What happened that day?</span></div>${sig()}`,
+  enter(el) {
+    const { g, W, H } = canvas(el, "#c");
+    const daily = D.calendar.daily, max = Math.max(1, ...daily), lab = 30, per = 14;
+    const jan1 = new Date(Date.UTC(D.year, 0, 1)).getUTCDay(), off = (jan1 + 6) % 7;
+    const rows = Math.ceil((daily.length + off) / per), cw = (W - lab) / per, ch = H / rows, best = daily.indexOf(max);
+    loop((ms) => {
+      g.clearRect(0, 0, W, H);
+      g.font = "700 9px JetBrains Mono"; g.fillStyle = "rgba(242,236,221,.75)";
+      for (let m = 0; m < 12; m++) { const i = Math.round((Date.UTC(D.year, m, 1) - Date.UTC(D.year, 0, 1)) / 864e5); g.fillText(MONTHS[m].toUpperCase(), 0, Math.floor((i + off) / per) * ch + ch * 0.75); }
+      daily.forEach((n, i) => {
+        const row = Math.floor((i + off) / per), col = (i + off) % per, u = (ms - 200 - row * 45 - col * 10) / 420;
+        if (u <= 0) return;
+        const a = ease(u), x = lab + col * cw, y = row * ch;
+        if (!n) { g.fillStyle = `rgba(242,236,221,${0.12 * a})`; rr(g, x + 1.5, y + 1.5, cw - 3, ch - 3, 2); g.fill(); return; }
+        if (i === best) { g.shadowColor = "#FFD84D"; g.shadowBlur = 16 + 8 * Math.sin(ms / 220); }
+        container(g, x + 1.5, y + 1.5, (cw - 3) * a, ch - 3, i === best ? "#FFD84D" : `rgba(242,236,221,${0.35 + 0.65 * Math.sqrt(n / max)})`);
+        g.shadowBlur = 0;
+      });
+    });
+  } });
 
-const NAMES = { fix: "Fixes", feat: "Features", refactor: "Refactors", test: "Tests", docs: "Docs", chore: "Chores", revert: "Reverts", other: "Other" };
-add("var(--pink)", "var(--ink)", () => `
-  <p class="k in">Your PR personality</p>
-  <p class="h xl in" style="--d:1;font-size:clamp(52px,12cqh,112px)">${esc(D.persona.name)}</p>
-  <p class="p in" style="--d:2">${esc(D.persona.line)}</p>
-  <div class="end" style="display:grid;gap:10px">${D.types.slice(0, 5).map((x, i) => `
-    <div class="in" style="--d:${i + 3}"><div class="row" style="border:0;padding:0 0 4px"><span>${NAMES[x.type]}</span><span>${x.pct}%</span></div><div class="meter"><b style="--w:${x.pct}%"></b></div></div>`).join("")}
-  </div>`);
+// 04 PERSONA trading card
+add({ bg: "var(--pink)", fg: "var(--ink)",
+  x: () => `My ${D.year} PR personality: ${D.persona.name}. ${D.types[0].pct}% of my PRs were ${PLURAL[D.types[0].type]}.`,
+  html: () => {
+  const moves = D.types.filter((x) => x.type !== "other").slice(0, 3);
+  return `
+  <div class="copy t"><p class="k in">Your PR personality</p><p class="h xl in" style="--d:1">${esc(D.persona.name)}</p></div>
+  <div class="cardwrap"><div class="tcard" id="card">
+    <div class="face back"><span>SHIPYEAR</span></div>
+    <div class="face front">
+      <div class="cbar"><span>Shipyear ${D.year}</span><span>No. ${String(t.merged).padStart(4, "0")}</span></div>
+      <div class="art">${AV ? `<img src="${AV}" alt="">` : ""}</div>
+      <p class="cname">${esc(D.persona.name)}</p>
+      <p class="ctype">${esc(D.clock.name)} · ${D.persona.type} type</p>
+      ${moves.map((m) => `<div class="move"><b>${NAMES[m.type]}</b><span class="mono">${m.pct}%</span><div class="bar"><i style="--w:${Math.min(100, m.pct * 2.5)}%"></i></div></div>`).join("")}
+      <p class="flavor">${esc(D.persona.line)}</p>
+      <div class="cstats"><span>HP ${fmt(t.merged)}</span><span>SPD ${D.speed.medianHours != null ? dur(D.speed.medianHours) : "?"}</span><span>ACC ${t.mergeRate}%</span></div>
+    </div>
+  </div></div>
+  <div class="side">
+    ${D.types.slice(0, 3).map((x, i) => `<div class="stat in" style="--d:${i + 3}"><p class="h">${x.pct}%</p><p class="k">${PLURAL[x.type]}</p></div>`).join("")}
+    <span class="punch in" style="--d:7">${esc(D.persona.line)}</span>
+  </div>${sig()}`;
+  },
+  enter(el) {
+    const card = el.querySelector("#card"), wrap = el.querySelector(".cardwrap");
+    let hand = false;
+    wrap.addEventListener("pointermove", (e) => { hand = true; const r = wrap.getBoundingClientRect(); card.style.transition = "transform .15s"; card.style.setProperty("--ry", ((e.clientX - r.left) / r.width - 0.5) * 26 + "deg"); card.style.setProperty("--rx", -((e.clientY - r.top) / r.height - 0.5) * 18 + "deg"); });
+    loop((ms) => { if (hand) return false; if (ms > 1300) { card.style.transition = "none"; card.style.setProperty("--ry", Math.sin(ms / 900) * 10 + "deg"); card.style.setProperty("--rx", Math.cos(ms / 1300) * 5 + "deg"); } });
+  } });
 
-add("var(--ink)", "var(--cream)", () => {
-  const max = Math.max(...D.clock.hours, 1), cx0 = 150, cy0 = 150;
-  const bars = D.clock.hours.map((n, h) => {
-    const ang = (h / 24) * Math.PI * 2 - Math.PI / 2, r0 = 56, r1 = 56 + (n / max) * 86;
-    const c = Math.cos(ang), s = Math.sin(ang);
-    const night = h >= 22 || h < 5;
-    return `<line x1="${cx0 + c * r0}" y1="${cy0 + s * r0}" x2="${cx0 + c * r1}" y2="${cy0 + s * r1}" stroke="${night ? "#FF9BC2" : "#FFD84D"}" stroke-width="7" stroke-linecap="round"/>`;
+// 05 CLOCK
+add({ bg: "var(--ink)", fg: "var(--cream)",
+  x: () => `${D.clock.name}. ${D.clock.line} ${D.clock.weekend} PRs on weekends.`,
+  html: () => {
+  const hs = D.clock.hours, max = Math.max(1, ...hs), C = 200;
+  const spokes = hs.map((n, h) => {
+    const a = (h / 24) * Math.PI * 2 - Math.PI / 2, r0 = 62, r1 = 62 + (n / max) * 122, night = h >= 22 || h < 6;
+    return `<line x1="${C + Math.cos(a) * r0}" y1="${C + Math.sin(a) * r0}" x2="${C + Math.cos(a) * r1}" y2="${C + Math.sin(a) * r1}" stroke="${night ? "#FF9BC2" : "#FFD84D"}" stroke-width="12" stroke-linecap="round" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1"><animate attributeName="stroke-dashoffset" to="0" dur=".8s" begin="${0.4 + h * 0.04}s" fill="freeze" calcMode="spline" keySplines=".2 .9 .2 1" keyTimes="0;1"/></line>`;
   }).join("");
-  const lab = [[0, "12a"], [6, "6a"], [12, "12p"], [18, "6p"]].map(([h, l]) => { const ang = (h / 24) * Math.PI * 2 - Math.PI / 2; return `<text x="${cx0 + Math.cos(ang) * 38}" y="${cy0 + Math.sin(ang) * 38 + 4}" fill="#F2ECDD" opacity=".6" font-family="JetBrains Mono, monospace" font-size="10" text-anchor="middle">${l}</text>`; }).join("");
+  const labels = [[0, "12AM"], [6, "6AM"], [12, "NOON"], [18, "6PM"]].map(([h, l]) => { const a = (h / 24) * Math.PI * 2 - Math.PI / 2; return `<text x="${C + Math.cos(a) * 44}" y="${C + Math.sin(a) * 44 + 3}" fill="#F2ECDD" opacity=".55" font-family="JetBrains Mono, monospace" font-size="8" text-anchor="middle">${l}</text>`; }).join("");
+  const peak = hs.indexOf(max), pa = (peak / 24) * 360, wd = D.clock.weekdays || [], wmax = Math.max(1, ...wd);
   return `
-  <p class="k in">When you ship</p>
-  <p class="h lg in" style="--d:1">${esc(D.clock.name)}</p>
-  <svg class="in" style="--d:2;width:min(100%,38cqh);align-self:center" viewBox="0 0 300 300" role="img" aria-label="PRs opened by hour of day">${bars}${lab}</svg>
-  <p class="p in" style="--d:3">${esc(D.clock.line)}</p>
-  <p class="p end in" style="--d:4"><b>${fmt(D.clock.weekend)}</b> PRs opened on a weekend.</p>`;
-});
+  <div class="copy t"><p class="k in">When you ship</p><p class="h lg in" style="--d:1">${esc(D.clock.name)}</p></div>
+  <svg viewBox="0 0 400 400" style="position:absolute;left:3cqw;top:20cqh;width:60cqw" role="img" aria-label="PRs opened by hour">
+    <circle cx="200" cy="200" r="196" fill="none" stroke="rgba(242,236,221,.08)" stroke-width="2"/><circle cx="200" cy="200" r="58" fill="#1C2148"/>
+    ${spokes}${labels}
+    <g style="transform-origin:200px 200px;rotate:${pa}deg"><line x1="200" y1="200" x2="200" y2="12" stroke="#FF5B1F" stroke-width="3" stroke-linecap="round"/><circle cx="200" cy="12" r="7" fill="#FF5B1F"/></g>
+    <text x="200" y="200" fill="#F2ECDD" font-family="Bricolage Grotesque, sans-serif" font-weight="800" font-size="30" text-anchor="middle">${peak % 12 || 12}${peak < 12 ? "am" : "pm"}</text>
+    <text x="200" y="217" fill="#F2ECDD" opacity=".6" font-family="JetBrains Mono, monospace" font-size="8" text-anchor="middle" letter-spacing="1.5">PEAK HOUR</text>
+  </svg>
+  <div class="side" style="top:24cqh;width:30cqw;color:var(--cream)">
+    <div class="in" style="--d:4;display:grid;grid-template-columns:repeat(7,1fr);gap:4px;align-items:end;height:16cqh">${wd.map((n, i) => `<div style="display:flex;flex-direction:column;gap:4px;align-items:center;justify-content:flex-end;height:100%"><i style="display:block;width:100%;height:${Math.max(3, (n / wmax) * 100)}%;border-radius:3px;background:${i > 4 ? "var(--pink)" : "var(--cream)"}"></i><span class="mono" style="font-size:9px;opacity:.7">${"MTWTFSS"[i]}</span></div>`).join("")}</div>
+    <div class="stat in" style="--d:5;border-color:var(--cream)"><p class="h" style="color:var(--pink)">${fmt(D.clock.weekend)}</p><p class="k">weekend PRs</p></div>
+  </div>
+  <div class="copy b"><span class="punch in" style="--d:6">${peak >= 12 && peak < 17 ? "Post-lunch lock-in." : peak >= 17 && peak < 22 ? "The evening shift is real." : peak < 6 || peak >= 22 ? "Sleep is a suggestion." : "Shipped before standup."} Peak hour: ${peak % 12 || 12}${peak < 12 ? "am" : "pm"}.</span></div>${sig()}`;
+} });
 
-if (D.speed.medianHours != null) add("var(--butter)", "var(--ink)", () => `
-  <p class="k in">From open to merge</p>
-  <p class="h xl in" style="--d:1">${dur(D.speed.medianHours)}</p>
-  <p class="p in" style="--d:2">is your median. <b>${fmt(D.speed.under1h)}</b> PRs merged inside an hour.</p>
-  <div class="end" style="display:grid;gap:16px">
-    <div class="in" style="--d:3"><p class="k">Fastest · ${dur(D.speed.fastest.hours)}</p><p class="quote">${T(D.speed.fastest.title, D.speed.fastest.repo)}</p></div>
-    <div class="in" style="--d:4"><p class="k">Slowest · ${dur(D.speed.slowest.hours)}</p><p class="quote">${T(D.speed.slowest.title, D.speed.slowest.repo)}</p></div>
-  </div>`);
-
-if (D.biggest) add("var(--orange)", "var(--ink)", () => `
-  <p class="k in">Your biggest PR</p>
-  <p class="h lg in" style="--d:1">+${fmt(D.biggest.additions)}</p>
-  <p class="h lg in" style="--d:2;opacity:.55">−${fmt(D.biggest.deletions)}</p>
-  <p class="p in" style="--d:3">across <b>${fmt(D.biggest.files)}</b> files in ${R(D.biggest.repo)}.</p>
-  <p class="quote end in" style="--d:4">${T(D.biggest.title, D.biggest.repo)}</p>`);
-
-add("var(--cream)", "var(--ink)", () => `
-  <p class="k in">Where you shipped</p>
-  <p class="h lg in" style="--d:1">Top repos</p>
-  <div class="end" style="display:grid;gap:12px">${D.repos.map((r, i) => `
-    <div class="in" style="--d:${i + 2}"><div class="row" style="border:0;padding:0 0 4px"><span style="font-weight:600">${R(r)}</span><span>${fmt(r.n)}</span></div><div class="meter"><b style="--w:${Math.round((r.n / D.repos[0].n) * 100)}%"></b></div></div>`).join("")}
-  </div>`);
-
-if (a.prs || cl || cx) add("var(--ink)", "var(--cream)", () => `
-  <p class="k in">The agents</p>
-  <p class="h xl in" style="--d:1;color:var(--butter)">${a.pct}%</p>
-  <p class="p in" style="--d:2">of your PRs carry an AI agent's fingerprints: <b>${fmt(a.prs)}</b> PRs.</p>
-  <div style="display:grid;gap:6px;--d:3" class="in">${a.by.map((x) => `<div class="row"><span>${esc(x.agent)}</span><span>${fmt(x.n)}</span></div>`).join("")}</div>
-  <div class="end" style="display:grid;gap:8px">
-    ${cl ? `<p class="p in" style="--d:4">Claude Code made <b>${fmt(cl.toolCalls)}</b> tool calls in your last 30 days of sessions${cl.subagentRuns ? `, and spawned <b>${fmt(cl.subagentRuns)}</b> subagents` : ""}.</p>` : ""}
-    ${cx && cx.nicknames.length ? `<p class="p in" style="--d:5">Your Codex crew included <b>${cx.nicknames.slice(0, 4).map(esc).join(", ")}</b>.</p>` : ""}
-  </div>`);
-
-if (cl && cl.prompts.total) add("var(--pink)", "var(--ink)", () => {
-  const w = cl.prompts.words;
-  const lines = [["bro", w.bro], ["please", w.please], ["thanks", w.thanks], ["wtf", w.wtf], ["swear words", w.swears]].filter(([, n]) => n > 0).slice(0, 4);
+// 06 SPEED
+if (D.speed.medianHours != null) add({ bg: "var(--butter)", fg: "var(--ink)",
+  x: () => `Median time from opening a PR to merging it: ${dur(D.speed.medianHours)}. ${D.speed.under1h} PRs merged inside an hour.`,
+  html: () => {
+  const toA = (h) => -90 + Math.min(1, Math.log10(Math.max(1, h * 60)) / Math.log10(86400)) * 180;
+  const ticks = [[1 / 60, "1m"], [1 / 6, "10m"], [1, "1h"], [6, "6h"], [24, "1d"], [168, "1w"], [720, "1mo"], [1440, "2mo"]].map(([h, l]) => {
+    const a = (toA(h) - 90) * Math.PI / 180;
+    return `<line x1="${200 + Math.cos(a) * 160}" y1="${200 + Math.sin(a) * 160}" x2="${200 + Math.cos(a) * 178}" y2="${200 + Math.sin(a) * 178}" stroke="#11142A" stroke-width="3"/><text x="${200 + Math.cos(a) * 140}" y="${200 + Math.sin(a) * 140 + 4}" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" fill="#11142A" text-anchor="middle">${l}</text>`;
+  }).join("");
   return `
-  <p class="k in">What you said to Claude</p>
-  <p class="h lg in" style="--d:1">${count(cl.prompts.total)} prompts.</p>
-  <div style="display:grid;gap:8px">${lines.map(([k, n], i) => `<div class="row in" style="--d:${i + 2}"><span>“${k}”</span><span>×${fmt(n)}</span></div>`).join("")}</div>
-  <div class="end" style="display:grid;gap:12px">
-    ${cl.prompts.topRepeat ? `<div class="in" style="--d:6"><p class="k">Most-typed prompt · ×${fmt(cl.prompts.topRepeat.count)}</p><p class="quote">“${esc(cl.prompts.topRepeat.text)}”</p></div>` : ""}
-    ${cl.absolutelyRight ? `<p class="p in" style="--d:7">Claude told you <b>“You're absolutely right”</b> ${fmt(cl.absolutelyRight)} times in the last 30 days.</p>` : ""}
-  </div>`;
-});
+  <div class="copy t"><p class="k in">From open to merge</p><p class="h mega in" style="--d:1">${dur(D.speed.medianHours)}</p><p class="p in" style="--d:2">median. <b>${fmt(D.speed.under1h)}</b> PRs merged inside an hour.</p></div>
+  <svg viewBox="0 0 400 210" style="position:absolute;left:24cqw;top:34cqh;width:70cqw" role="img" aria-label="Speedometer of time to merge">
+    <path d="M 20 200 A 180 180 0 0 1 380 200" fill="none" stroke="rgba(17,20,42,.12)" stroke-width="26"/>
+    <path d="M 20 200 A 180 180 0 0 1 380 200" fill="none" stroke="#11142A" stroke-width="26" pathLength="1" stroke-dasharray="1" stroke-dashoffset="${1 - (toA(D.speed.medianHours) + 90) / 180}"/>
+    ${ticks}
+    <g class="needle" id="needle"><line x1="200" y1="200" x2="200" y2="34" stroke="#FF5B1F" stroke-width="6" stroke-linecap="round"/></g>
+    <circle cx="200" cy="200" r="14" fill="#11142A"/>
+  </svg>
+  <div class="copy b laps">
+    <div class="lap in" style="--d:4"><span class="mono">Fastest</span><span>${T(D.speed.fastest.title, D.speed.fastest.repo)}</span><span class="h">${dur(D.speed.fastest.hours)}</span></div>
+    <div class="lap in" style="--d:5"><span class="mono">Slowest</span><span>${T(D.speed.slowest.title, D.speed.slowest.repo)}</span><span class="h">${dur(D.speed.slowest.hours)}</span></div>
+  </div>${sig()}`;
+}, enter(el) {
+  const a = -90 + Math.min(1, Math.log10(Math.max(1, D.speed.medianHours * 60)) / Math.log10(86400)) * 180;
+  requestAnimationFrame(() => (el.querySelector("#needle").style.transform = `rotate(${a}deg)`));
+} });
 
-if (D.slop.top.length) add("var(--cream)", "var(--ink)", () => {
+// 07 BIGGEST PR
+if (D.biggest) add({ bg: "#0A1410", fg: "var(--cream)",
+  x: () => `My biggest PR this year: +${fmt(D.biggest.additions)} −${fmt(D.biggest.deletions)} across ${D.biggest.files} files. Someone had to review that.`,
+  html: () => `
+  <canvas class="fill" id="c"></canvas>
+  <div class="fill" style="background:linear-gradient(180deg,#0A1410 6%,rgba(10,20,16,.3) 42%,rgba(10,20,16,.3) 60%,#0A1410 90%)"></div>
+  <div class="copy t"><p class="k in">Your biggest PR</p>
+    <p class="h mega in" style="--d:1;color:var(--mint)">+${count(D.biggest.additions)}</p>
+    <p class="h xl in" style="--d:2;color:var(--red)">−${fmt(D.biggest.deletions)}</p></div>
+  <div class="copy b"><p class="h md in" style="--d:3">${T(D.biggest.title, D.biggest.repo)}</p><p class="p in" style="--d:4">${fmt(D.biggest.files)} files${isHidden(D.biggest.repo) ? "" : " in " + esc(D.biggest.repo.name)}.</p><span class="punch in" style="--d:5">Someone had to review that.</span></div>${sig()}`,
+  enter(el) {
+    const { g, W, H } = canvas(el, "#c"); const lh = 9;
+    loop((ms) => {
+      g.clearRect(0, 0, W, H); const sp = Math.min(1.6, ms / 1800) * ms * 0.25, first = Math.floor(sp / lh);
+      for (let r = -1; r < H / lh + 1; r++) {
+        const i = first + r, y = r * lh - (sp % lh), red = rnd(i * 3.1) > 0.94;
+        g.fillStyle = "rgba(242,236,221,.16)"; g.fillRect(8, y + 2, 18, 4);
+        g.fillStyle = red ? "rgba(255,77,94,.55)" : "rgba(124,224,163,.5)";
+        let x = 36 + Math.floor(rnd(i) * 4) * 14;
+        const n = 1 + Math.floor(rnd(i + 0.5) * 5);
+        for (let k = 0; k < n && x < W - 10; k++) { const w = 14 + rnd(i * 7 + k) * 80; g.fillRect(x, y + 2, Math.min(w, W - 10 - x), 4); x += w + 7; }
+      }
+    });
+  } });
+
+// 08 REPOS
+add({ bg: "var(--cream)", fg: "var(--ink)",
+  x: () => `Shipped to ${t.repos} repos in ${D.year}. ${D.repos[0].n} PRs to the top one alone.`,
+  html: () => `
+  <div class="copy t"><p class="k in">Where you shipped</p><p class="h lg in" style="--d:1">${fmt(t.repos)} repos. ${fmt(D.repos[0].n)} PRs to the top one alone.</p></div>
+  <div id="tm" style="position:absolute;left:6cqw;right:6cqw;top:24cqh;bottom:9cqh"></div>${sig()}`,
+  enter(el) {
+    const box = el.querySelector("#tm"), W = box.clientWidth, H = box.clientHeight;
+    const items = D.repos.map((r, i) => ({ label: isHidden(r) ? `private repo #${i + 1}` : r.name.split("/")[1], n: r.n, col: ["#FF5B1F", "#2747FF", "#FF9BC2", "#FFD84D", "#7CE0A3", "#11142A", "#FF5B1F", "#2747FF"][i] }));
+    if (D.otherRepoPrs) items.push({ label: `${t.repos - D.repos.length} more repos`, n: D.otherRepoPrs, col: "#D8D0BE" });
+    const out = [];
+    (function split(list, x, y, w, h) {
+      if (list.length === 1) { out.push({ ...list[0], x, y, w, h }); return; }
+      const total = list.reduce((s, i) => s + i.n, 0); let acc = list[0].n, k = 1;
+      while (k < list.length - 1 && acc + list[k].n <= total / 2) acc += list[k++].n;
+      const f = acc / total;
+      if (w >= h) { split(list.slice(0, k), x, y, w * f, h); split(list.slice(k), x + w * f, y, w * (1 - f), h); }
+      else { split(list.slice(0, k), x, y, w, h * f); split(list.slice(k), x, y + h * f, w, h * (1 - f)); }
+    })(items, 0, 0, W, H);
+    box.innerHTML = out.map((o, i) => `<div class="tile" style="--d:${i};left:${o.x + 3}px;top:${o.y + 3}px;width:${o.w - 6}px;height:${o.h - 6}px;background:${o.col};${o.col === "#11142A" || o.col === "#2747FF" ? "color:#F2ECDD" : ""}"><b>${fmt(o.n)}</b>${o.w > 70 && o.h > 46 ? `<span>${esc(o.label)}</span>` : ""}</div>`).join("");
+  } });
+
+// 09 AGENTS
+if (A.prs || CL || CX) add({ bg: "var(--ink)", fg: "var(--cream)",
+  x: () => `${A.pct}% of my PRs in ${D.year} had an AI agent's fingerprints on them.${CL ? ` Claude Code spawned ${fmt(CL.subagentRuns)} subagents in 30 days.` : ""}`,
+  html: () => {
+  const pct = A.pct, R = 150, Cc = 2 * Math.PI * R;
+  return `
+  <canvas class="fill" id="c"></canvas>
+  <div class="copy t" style="right:50cqw"><p class="k in">You and the agents</p><p class="h mega in" style="--d:1;color:var(--butter)">${pct}%</p><p class="p in" style="--d:2">of your PRs had an AI agent's fingerprints on them.</p></div>
+  <div class="orbit">
+    <svg class="ring" viewBox="0 0 400 400"><circle cx="200" cy="200" r="${R}" fill="none" stroke="rgba(242,236,221,.14)" stroke-width="24"/>
+      <circle cx="200" cy="200" r="${R}" fill="none" stroke="#FFD84D" stroke-width="24" stroke-linecap="round" stroke-dasharray="${Cc}" stroke-dashoffset="${Cc}" transform="rotate(-90 200 200)"><animate attributeName="stroke-dashoffset" to="${Cc * (1 - pct / 100)}" dur="1.6s" begin=".5s" fill="freeze" calcMode="spline" keySplines=".2 .9 .2 1" keyTimes="0;1"/></circle></svg>
+    <div class="av">${AV ? `<img src="${AV}" alt="">` : ""}</div>
+    ${A.by[0] ? `<div class="sat"><div>${esc(A.by[0].agent)} · ${fmt(A.by[0].n)}</div></div>` : ""}
+    ${A.by[1] ? `<div class="sat two"><div>${esc(A.by[1].agent)} · ${fmt(A.by[1].n)}</div></div>` : ""}
+  </div>
+  <div class="copy b">
+    ${CL ? `<p class="p in" style="--d:5">Claude Code made <b>${fmt(CL.toolCalls)}</b> tool calls and spawned <b>${fmt(CL.subagentRuns)}</b> subagents in your last 30 days. Each dot is one subagent.</p>` : ""}
+    ${CX && CX.nicknames.length ? `<p class="p in" style="--d:6">Your Codex crew: <b>${CX.nicknames.slice(0, 4).map(esc).join(", ")}</b>.</p>` : ""}
+  </div>${sig()}`;
+}, enter(el) {
+  const { g, W, H } = canvas(el, "#c"), n = Math.min(1500, CL?.subagentRuns || 400), cx = W - W * 0.12 - W * 0.22, cy = H * 0.54;
+  const P = Array.from({ length: n }, (_, i) => ({ r: W * 0.26 + rnd(i) * W * 0.2, a: rnd(i + 1) * 6.283, s: 0.00008 + rnd(i + 2) * 0.00025, z: 0.8 + rnd(i + 3) * 1.6 }));
+  loop((ms) => {
+    g.clearRect(0, 0, W, H); const k = ease(ms / 2000);
+    for (const p of P) { const a = p.a + ms * p.s; g.fillStyle = `rgba(242,236,221,${0.2 + 0.35 * (p.z - 0.8)})`; g.fillRect(cx + Math.cos(a) * p.r * k, cy + Math.sin(a) * p.r * 0.9 * k, p.z, p.z); }
+  });
+} });
+
+// 10 PROMPTS
+if (CL && CL.prompts.total) add({ bg: "var(--lilac)", fg: "var(--ink)",
+  x: () => { const w = CL.prompts.words; return `I sent Claude ${fmt(CL.prompts.total)} prompts this year. "please" ×${w.please}, "wtf" ×${w.wtf}. My most-typed prompt: "${CL.prompts.topRepeat?.text}" ×${CL.prompts.topRepeat?.count}.`; },
+  html: () => {
+  const w = CL.prompts.words, b = [];
+  if (w.please) b.push(["me", "please", w.please]);
+  if (w.bro) b.push(["me", "bro", w.bro]);
+  if (w.wtf) b.push(["me", "wtf", w.wtf]);
+  if (w.thanks) b.push(["me", "thanks", w.thanks]);
+  if (w.swears) b.push(["me", "f***", w.swears, "swear words, all kinds"]);
+  if (CL.absolutelyRight) b.push(["ai", "You're absolutely right!", CL.absolutelyRight, "Claude, last 30 days"]);
+  if (CL.prompts.topRepeat) b.push(["me", CL.prompts.topRepeat.text, CL.prompts.topRepeat.count, "your most-typed prompt"]);
+  return `
+  <div class="copy t"><p class="k in">What you said to Claude</p><p class="h xl in" style="--d:1">${count(CL.prompts.total)} prompts</p>
+    <p class="p in" style="--d:2">and <b>${fmt(CL.prompts.images)}</b> screenshots pasted in.</p></div>
+  <div class="chat">${b.map(([who, text, n, note], i) => `<div class="bub ${who}" style="--d:${i}">${esc(text)}${note ? `<small>${esc(note)}</small>` : ""}<span class="x">×${fmt(n)}</span></div>`).join("")}
+    <div class="typing bub" style="--d:${b.length}"><i></i><i></i><i></i></div></div>${sig()}`;
+} });
+
+// 11 SLOP
+if (D.slop.emDashes || D.slop.top.length) add({ bg: "var(--cream)", fg: "var(--ink)",
+  x: () => `I shipped ${fmt(D.slop.emDashes)} em dashes in my PR descriptions this year. No further questions.`,
+  html: () => {
   const s = D.slop.top[0];
-  let q = T(s.quote, s.repo);
-  if (!(s.repo.private && hidePrivate)) for (const h of s.hits) q = q.replace(new RegExp(h.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi"), (m) => `<mark>${m}</mark>`);
+  let quote = "";
+  if (s) {
+    if (isHidden(s.repo)) quote = `<div class="line" style="width:92%"></div><div class="line" style="width:74%"></div><div class="line" style="width:84%"></div><span class="stampx">Classified</span>`;
+    else { let q = esc(s.quote); for (const h of s.hits) q = q.replace(new RegExp(h.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi"), (m) => `<mark>${m}</mark>`); quote = `<p style="font-family:var(--display);font-size:clamp(13px,2.5cqw,19px);line-height:1.25;margin-top:4px">“${q}”</p>`; }
+  }
+  const score = s ? Math.min(100, s.score * 6) : 0;
   return `
-  <p class="k in">The slop-o-meter</p>
-  <p class="h lg in" style="--d:1">Your most AI-sounding PR description</p>
-  <p class="quote in" style="--d:2">“${q}”</p>
-  <p class="k in" style="--d:3">${R(s.repo)} · slop score ${s.score}</p>
-  <div class="end in" style="--d:4"><p class="h lg" style="color:var(--orange)">${count(D.slop.emDashes)}</p><p class="p">em dashes shipped in your PR descriptions.</p></div>`;
-});
+  <canvas class="fill" id="c"></canvas>
+  <div class="copy t">
+    <p class="k in">The slop-o-meter</p>
+    <p class="h mega in" style="--d:1;color:var(--orange)">${count(D.slop.emDashes)}</p>
+    <p class="h md in" style="--d:2">em dashes shipped in your PR descriptions.</p>
+    ${s ? `<div class="doc in" style="--d:3;margin-top:6px"><p class="k" style="opacity:.6">Most AI-sounding description${isHidden(s.repo) ? "" : " · " + esc(s.repo.name)}</p>${quote}</div>
+    <div class="in" style="--d:4;display:grid;gap:4px"><div class="meter"><i style="--w:${score}%"></i></div><div class="legend" style="justify-content:space-between"><span>human</span><span>suspicious</span><span>clanker</span></div></div>` : ""}
+  </div>${sig()}`;
+}, enter(el) {
+  const { g, W, H } = canvas(el, "#c"), n = Math.min(1400, D.slop.emDashes), col = 7, hm = Array(Math.ceil(W / col) + 1).fill(0), base = H * 0.89;
+  const P = Array.from({ length: n }, (_, i) => ({ x: rnd(i) * (W - 14) + 7, d: 900 + rnd(i + 1) * 5200, v: 0.25 + rnd(i + 2) * 0.25, rot: (rnd(i + 3) - 0.5) * 0.6, land: null }));
+  loop((ms) => {
+    g.clearRect(0, 0, W, H); g.fillStyle = "#11142A";
+    for (const p of P) {
+      if (ms < p.d) continue;
+      if (p.land == null) {
+        const y = (ms - p.d) * p.v, ci = Math.floor(p.x / col), floor = base - hm[ci] * 3.1;
+        if (y >= floor) { p.land = floor; hm[ci]++; }
+        else { g.save(); g.translate(p.x, y); g.rotate(p.rot * Math.sin(ms / 300 + p.x)); g.fillRect(-6, -1.3, 12, 2.6); g.restore(); continue; }
+      }
+      g.fillRect(p.x - 6, p.land, 12, 2.6);
+    }
+  });
+} });
 
-if (D.bots.comments || D.mostDiscussed) add("var(--cobalt)", "var(--cream)", () => `
-  <p class="k in">Who talked back</p>
-  <p class="h xl in" style="--d:1">${count(D.bots.comments)}</p>
-  <p class="p in" style="--d:2">comments and reviews from bots on your PRs. Humans left <b>${fmt(D.bots.humanComments)}</b>.</p>
-  <div style="display:grid;gap:8px">${D.bots.top.map((b, i) => `<div class="row in" style="--d:${i + 3}"><span>${esc(b.login)}</span><span>${fmt(b.n)}</span></div>`).join("")}</div>
-  ${D.mostDiscussed ? `<div class="end in" style="--d:6"><p class="k">Most discussed · ${fmt(D.mostDiscussed.comments)} comments</p><p class="quote">${T(D.mostDiscussed.title, D.mostDiscussed.repo)}</p></div>` : ""}`);
+// 12 BOTS
+if (D.bots.comments || D.mostDiscussed) add({ bg: "var(--cobalt)", fg: "var(--cream)",
+  x: () => { const tot = D.bots.comments + D.bots.humanComments; return `${Math.round((D.bots.comments / Math.max(1, tot)) * 100)}% of the comments on my PRs this year came from bots. ${fmt(D.bots.comments)} bot comments vs ${fmt(D.bots.humanComments)} human.`; },
+  html: () => {
+  const total = D.bots.comments + D.bots.humanComments, botCells = total ? Math.round((D.bots.comments / total) * 100) : 0;
+  const robot = `<svg viewBox="0 0 24 24"><line x1="12" y1="2" x2="12" y2="6" stroke="#FFD84D" stroke-width="2"/><circle cx="12" cy="2.5" r="1.8" fill="#FFD84D"/><rect x="3" y="6" width="18" height="15" rx="3" fill="#FFD84D"/><rect x="7" y="11" width="3" height="3" fill="#2747FF"/><rect x="14" y="11" width="3" height="3" fill="#2747FF"/><rect x="8" y="17" width="8" height="1.6" fill="#2747FF"/></svg>`;
+  const human = `<svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="9" fill="#F2ECDD"/><circle cx="9" cy="12" r="1.3" fill="#2747FF"/><circle cx="15" cy="12" r="1.3" fill="#2747FF"/><path d="M8.5 16 q3.5 3 7 0" stroke="#2747FF" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg>`;
+  return `
+  <div class="copy t"><p class="k in">Who talked back on your PRs</p><p class="h mega in" style="--d:1">${botCells}%</p><p class="p in" style="--d:2">of comments and reviews came from bots: <b>${fmt(D.bots.comments)}</b> against <b>${fmt(D.bots.humanComments)}</b> from humans.</p></div>
+  <div class="waffle">${Array.from({ length: 100 }, (_, i) => (i < botCells ? robot : human).replace("<svg", `<svg style="--d:${i}"`)).join("")}</div>
+  <div class="copy b">
+    <div class="lb in" style="--d:4">${D.bots.top.map((b) => `<div><span>${esc(b.login)}</span><span>${fmt(b.n)}</span></div>`).join("")}</div>
+    ${D.mostDiscussed ? `<span class="punch in" style="--d:5">Most argued-over PR: ${fmt(D.mostDiscussed.comments)} comments.</span>` : ""}
+  </div>${sig()}`;
+} });
 
-add("var(--ink)", "var(--cream)", () => `
-  <p class="k in">The graveyard</p>
-  <p class="h xl in" style="--d:1;color:var(--pink)">${count(D.graveyard.closed)}</p>
-  <p class="p in" style="--d:2">PRs closed without merging. ${D.graveyard.reverts ? `Plus <b>${D.graveyard.reverts}</b> reverts.` : "And not a single revert."}</p>
-  <div class="end" style="display:grid;gap:10px">${D.graveyard.revertTitles.map((r, i) => `<p class="quote in" style="--d:${i + 3};opacity:.8">${T(r.title, r.repo)}</p>`).join("")}</div>`);
+// 13 GRAVEYARD
+add({ bg: "#161827", fg: "var(--cream)",
+  x: () => `${D.graveyard.closed} PRs died in ${D.year}. ${D.graveyard.reverts ? `${D.graveyard.reverts} came back as reverts.` : "Zero reverts."} Gone, but not force-pushed.`,
+  html: () => {
+  const nums = D.graveyard.numbers || [], shown = nums.slice(0, 33);
+  const stone = (n, i) => `<svg viewBox="0 0 40 52" style="--d:${i}"><path d="M4 50 V18 a16 16 0 0 1 32 0 V50 Z" fill="#3A3F5C" stroke="#0E1020" stroke-width="2"/><text x="20" y="24" fill="#F2ECDD" opacity=".75" font-family="JetBrains Mono, monospace" font-size="7" font-weight="700" text-anchor="middle">RIP</text><text x="20" y="36" fill="#F2ECDD" opacity=".55" font-family="JetBrains Mono, monospace" font-size="6.5" text-anchor="middle">#${n}</text><rect x="0" y="48" width="40" height="4" fill="#2A5A3A"/></svg>`;
+  return `
+  <canvas class="fill" id="c"></canvas>
+  <div class="copy t" style="right:26cqw"><p class="k in">The graveyard</p><p class="h mega in" style="--d:1;color:var(--pink)">${count(D.graveyard.closed)}</p><p class="p in" style="--d:2">PRs closed without merging. ${D.graveyard.reverts ? `Plus <b>${D.graveyard.reverts}</b> revert${D.graveyard.reverts > 1 ? "s" : ""}, still haunting the history.` : "Not one revert. Suspiciously clean."}</p></div>
+  ${D.graveyard.reverts ? `<svg class="ghost" viewBox="0 0 60 70"><path d="M8 66 V28 a22 22 0 0 1 44 0 V66 l-7 -6 -7 6 -8 -6 -7 6 -8 -6 Z" fill="#F2ECDD" opacity=".92"/><circle cx="23" cy="28" r="3.5" fill="#161827"/><circle cx="37" cy="28" r="3.5" fill="#161827"/><ellipse cx="30" cy="40" rx="4" ry="5" fill="#161827"/></svg>` : ""}
+  <div class="yard">${shown.map(stone).join("")}</div>
+  <div class="copy b"><span class="punch in" style="--d:5;background:var(--pink)">Gone, but not force-pushed.</span></div>${sig()}`;
+}, enter(el) {
+  const { g, W, H } = canvas(el, "#c");
+  const F = Array.from({ length: 14 }, (_, i) => ({ x: rnd(i) * W, y: H * (0.5 + rnd(i + 1) * 0.5), r: 60 + rnd(i + 2) * 120, v: 0.01 + rnd(i + 3) * 0.02 }));
+  loop((ms) => { g.clearRect(0, 0, W, H); for (const f of F) { const x = ((f.x + ms * f.v) % (W + 2 * f.r)) - f.r, gr = g.createRadialGradient(x, f.y, 0, x, f.y, f.r); gr.addColorStop(0, "rgba(180,190,230,.13)"); gr.addColorStop(1, "rgba(180,190,230,0)"); g.fillStyle = gr; g.fillRect(x - f.r, f.y - f.r, f.r * 2, f.r * 2); } });
+} });
 
-add("var(--orange)", "var(--ink)", () => `
-  <p class="k in">That's a wrap on ${D.year}</p>
-  <canvas id="card" class="in" style="--d:1;border-radius:12px;box-shadow:0 18px 40px -20px rgba(0,0,0,.5)"></canvas>
-  <div class="btns end in" style="--d:2">
-    <button class="btn" id="dl" type="button">Download card</button>
-    <button class="btn alt" id="post" type="button">Post on X</button>
-    <button class="btn alt" id="again" type="button">Replay</button>
-  </div>`, { after: drawCard, hold: true });
+// 14 SUMMARY: the share card is the slide itself
+add({ bg: "var(--ink)", fg: "var(--cream)", hold: true,
+  x: () => `My ${D.year} in PRs: ${fmt(t.merged)} shipped, ${A.pct}% with an AI agent in the loop, ${fmt(D.slop.emDashes)} em dashes. I'm ${D.persona.name}.`,
+  html: () => `
+  <canvas class="fill" id="conf" style="z-index:5;pointer-events:none"></canvas>
+  <div class="fill" style="height:34cqh;background:repeating-linear-gradient(90deg,rgba(0,0,0,.1) 0 7px,transparent 7px 22px),var(--orange)"></div>
+  <div class="copy t" style="top:7cqh"><p class="k" style="color:var(--ink)">Shipyear ${D.year}</p><p class="h xl" style="color:var(--ink);font-size:9cqw">@${esc(D.viewer.login)}</p></div>
+  ${AV ? `<img src="${AV}" alt="" class="pop" style="--d:1;position:absolute;left:6cqw;top:24cqh;width:20cqw;height:20cqw;border-radius:50%;object-fit:cover;box-shadow:0 0 0 6px var(--ink),0 0 0 10px var(--cream)">` : ""}
+  <div style="position:absolute;left:31cqw;top:34cqh;right:6cqw"><p class="h mega in" style="--d:2;color:var(--orange)">${count(t.merged)}</p><p class="h md in" style="--d:3">PRs shipped</p></div>
+  <canvas id="sky" class="in" style="--d:4;position:absolute;left:6cqw;top:56cqh;width:88cqw;height:11cqh"></canvas>
+  <div class="tiles" style="position:absolute;left:6cqw;right:6cqw;top:69cqh">
+    <div class="tl pop" style="--d:5;background:var(--pink)"><b>${esc(D.persona.name.replace("The ", ""))}</b><span>PR personality</span></div>
+    <div class="tl pop" style="--d:6;background:var(--butter)"><b>${A.pct}%</b><span>agent-assisted PRs</span></div>
+    <div class="tl pop" style="--d:7;background:var(--mint)"><b>${D.speed.medianHours != null ? dur(D.speed.medianHours) : "n/a"}</b><span>median to merge</span></div>
+    <div class="tl pop" style="--d:8;background:var(--cream)"><b>${fmt(D.slop.emDashes)}</b><span>em dashes shipped</span></div>
+  </div>${sig()}`,
+  enter(el) {
+    const s = canvas(el, "#sky"), daily = D.calendar.daily, max = Math.max(1, ...daily), pw = s.W / daily.length;
+    daily.forEach((n, i) => { if (!n) return; s.g.fillStyle = n === max ? "#FFD84D" : "#FF9BC2"; const bh = Math.max(3, (n / max) * (s.H - 3)); s.g.fillRect(i * pw, s.H - 2 - bh, Math.max(1.5, pw - 0.6), bh); });
+    s.g.fillStyle = "rgba(242,236,221,.3)"; s.g.fillRect(0, s.H - 1, s.W, 1);
+    const { g, W, H } = canvas(el, "#conf");
+    const P = Array.from({ length: 90 }, (_, i) => ({ x: W / 2, y: H * 0.45, vx: (rnd(i) - 0.5) * 0.9, vy: -0.4 - rnd(i + 1) * 0.7, c: PAL[i % PAL.length], s: 8 + rnd(i + 2) * 10, r: rnd(i + 3) * 6 }));
+    loop((ms) => {
+      g.clearRect(0, 0, W, H); if (ms > 4200) return false;
+      for (const p of P) { const tt = Math.max(0, ms - 300), x = p.x + p.vx * tt, y = p.y + p.vy * tt + 0.0006 * tt * tt; g.save(); g.translate(x, y); g.rotate(p.r + tt / 200); container(g, -p.s / 2, -p.s * 0.22, p.s, p.s * 0.44, p.c); g.restore(); }
+    });
+  } });
 
 // ---------- player ----------
 const slidesEl = document.getElementById("slides"), barsEl = document.getElementById("bars");
-document.getElementById("yr").textContent = D.year;
-document.getElementById("who").textContent = "@" + D.viewer.login;
 barsEl.innerHTML = S.map(() => "<i><b></b></i>").join("");
-let cur = 0, t0 = 0, paused = false, pausedAt = 0;
-const DURATION = 7000;
+let cur = -1, t0 = 0, paused = false, pausedAt = 0;
+const DURATION = 7500;
 
-function render(i) {
-  const s = S[i];
-  slidesEl.innerHTML = `<section class="slide" style="--bg:${s.bg};--fg:${s.fg}">${s.html()}</section>`;
-  const el = slidesEl.firstElementChild;
-  document.getElementById("priv").style.color = s.fg;
-  document.getElementById("manifest").style.color = s.fg;
-  document.getElementById("manifest").textContent = `Manifest ${String(i + 1).padStart(2, "0")} / ${S.length}`;
-  requestAnimationFrame(() => { el.classList.add("on"); s.after && s.after(el); countUp(el); });
+function render(i, x = "50%", y = "50%", animate = true) {
+  token++;
+  const s = S[i], sec = document.createElement("section");
+  sec.className = "slide" + (animate ? " enter" : "");
+  sec.style.cssText = `--bg:${s.bg};--fg:${s.fg};--x:${x};--y:${y}`;
+  sec.innerHTML = `<div class="grain"></div>` + s.html();
+  slidesEl.appendChild(sec);
+  while (slidesEl.children.length > 2) slidesEl.firstElementChild.remove();
+  if (animate) sec.addEventListener("animationend", (e) => { if (e.target === sec) { while (slidesEl.firstElementChild !== sec) slidesEl.firstElementChild.remove(); sec.classList.remove("enter"); } });
+  else while (slidesEl.firstElementChild !== sec) slidesEl.firstElementChild.remove();
+  document.getElementById("again").hidden = !s.hold;
+  document.querySelector(".tap").style.display = s.hold ? "none" : "grid";
+  requestAnimationFrame(() => { sec.classList.add("on"); s.enter && s.enter(sec); countUp(sec); });
 }
-function go(i) {
-  cur = Math.max(0, Math.min(S.length - 1, i));
+function go(i, x, y) {
+  const next = Math.max(0, Math.min(S.length - 1, i));
+  if (next === cur) return;
+  cur = next;
   [...barsEl.children].forEach((b, j) => (b.firstChild.style.width = j < cur ? "100%" : "0"));
-  t0 = performance.now(); pausedAt = 0;
-  render(cur);
+  t0 = performance.now();
+  render(cur, x, y);
 }
 function tick(now) {
   if (!paused && !S[cur].hold) {
     const p = Math.min(1, (now - t0) / DURATION);
     barsEl.children[cur].firstChild.style.width = p * 100 + "%";
-    if (p >= 1 && cur < S.length - 1) go(cur + 1);
+    if (p >= 1 && cur < S.length - 1) go(cur + 1, "85%", "50%");
   }
   requestAnimationFrame(tick);
 }
 function setPaused(v) { if (v === paused) return; paused = v; if (v) pausedAt = performance.now(); else t0 += performance.now() - pausedAt; }
 function countUp(root) {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   for (const el of root.querySelectorAll("[data-count]")) {
-    const n = Number(el.dataset.count), st = performance.now();
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) continue;
-    const step = (now) => { const k = Math.min(1, (now - st) / 1200), e = 1 - Math.pow(1 - k, 3); el.textContent = fmt(Math.round(n * e)); if (k < 1) requestAnimationFrame(step); };
+    const n = Number(el.dataset.count), st = performance.now() + 250;
+    el.textContent = "0";
+    const step = (now) => { const k = Math.min(1, Math.max(0, (now - st) / 1400)); el.textContent = fmt(Math.round(n * ease(k))); if (k < 1) requestAnimationFrame(step); };
     requestAnimationFrame(step);
   }
 }
-document.getElementById("prev").onclick = () => go(cur - 1);
-document.getElementById("next").onclick = () => go(cur + 1);
 const player = document.getElementById("player");
-player.addEventListener("pointerdown", (e) => { if (!e.target.closest(".btn,.chip")) setPaused(true); });
+const pt = (e) => { const r = player.getBoundingClientRect(); return [`${e.clientX - r.left}px`, `${e.clientY - r.top}px`]; };
+document.getElementById("prev").onclick = (e) => go(cur - 1, ...pt(e));
+document.getElementById("next").onclick = (e) => go(cur + 1, ...pt(e));
+player.addEventListener("pointerdown", (e) => { if (!e.target.closest("button:not(.tap button)")) setPaused(true); });
 addEventListener("pointerup", () => setPaused(false));
 addEventListener("keydown", (e) => {
-  if (e.key === "ArrowRight") go(cur + 1);
-  else if (e.key === "ArrowLeft") go(cur - 1);
+  if (e.key === "ArrowRight") go(cur + 1, "85%", "50%");
+  else if (e.key === "ArrowLeft") go(cur - 1, "15%", "50%");
   else if (e.key === " ") { e.preventDefault(); setPaused(!paused); }
 });
 const priv = document.getElementById("priv");
-const privLabel = () => (priv.textContent = hidePrivate ? "Private repos: hidden" : "Private repos: shown");
-priv.onclick = (e) => { e.stopPropagation(); hidePrivate = !hidePrivate; privLabel(); render(cur); };
-slidesEl.addEventListener("click", (e) => {
-  if (e.target.id === "dl") downloadCard();
-  if (e.target.id === "post") postToX();
-  if (e.target.id === "again") go(0);
-});
-// Buttons on the last slide sit above the tap zones.
-document.querySelector(".tap").addEventListener("click", (e) => { if (S[cur].hold && e.target.id === "next") e.stopImmediatePropagation(); }, true);
+const privLabel = () => (priv.textContent = hidePrivate ? "Private: hidden" : "Private: shown");
+priv.onclick = () => { hidePrivate = !hidePrivate; privLabel(); render(cur, "50%", "50%", false); };
 privLabel();
-document.fonts.ready.then(() => { go(0); requestAnimationFrame(tick); });
 
-// ---------- canvases ----------
-function fitCanvas(c, w, h) { const d = devicePixelRatio || 1; c.width = w * d; c.height = h * d; const g = c.getContext("2d"); g.setTransform(d, 0, 0, d, 0, 0); return g; }
-function drawSky(el) {
-  const c = el.querySelector("#sky"), W = c.clientWidth, H = c.clientHeight, g = fitCanvas(c, W, H);
-  const daily = D.calendar.daily, max = Math.max(1, ...daily), pitch = W / daily.length, vs = Math.min((H - 8) / max, 7), s = Math.max(1.4, Math.min(pitch * 0.7, vs * 0.85));
-  const P = [];
-  daily.forEach((n, i) => { for (let k = 0; k < n; k++) P.push({ x: i * pitch + pitch / 2, y: H - 4 - k * vs - s / 2, d: i * 4 + k * 10, hot: n === max }); });
-  const st = performance.now();
-  const frame = (now) => {
-    const t = now - st; g.clearRect(0, 0, W, H); let all = true;
-    g.fillStyle = "rgba(242,236,221,.25)"; g.fillRect(0, H - 1, W, 1);
-    for (const p of P) {
-      let u = (t - p.d) / 600; if (u < 1) all = false; if (u <= 0) continue; u = Math.min(1, u);
-      const e = 1 - Math.pow(1 - u, 3);
-      g.globalAlpha = Math.min(1, u * 2); g.fillStyle = p.hot ? "#FFD84D" : "#F2ECDD";
-      g.fillRect(p.x - s / 2, p.y - (1 - e) * 60 - s / 2, s, s);
-    }
-    g.globalAlpha = 1; if (!all) requestAnimationFrame(frame);
-  };
-  requestAnimationFrame(frame);
+function toast(msg) { const el = document.getElementById("toast"); el.textContent = msg; el.classList.add("show"); setTimeout(() => el.classList.remove("show"), 2600); }
+async function snapshot() {
+  const sec = slidesEl.lastElementChild;
+  return htmlToImage.toPng(sec, { pixelRatio: 1080 / sec.offsetWidth, cacheBust: false });
 }
-function drawCard(el) {
-  const c = el.querySelector("#card");
-  const W = 1080, H = 1350; c.width = W; c.height = H; c.style.aspectRatio = "4/5";
-  const g = c.getContext("2d");
-  g.fillStyle = "#11142A"; g.fillRect(0, 0, W, H);
-  g.fillStyle = "#F2ECDD"; g.font = "700 26px 'JetBrains Mono'"; g.fillText(`SHIPYEAR ${D.year}  ·  @${D.viewer.login}`.toUpperCase(), 64, 92);
-  g.font = "800 220px 'Bricolage Grotesque'"; g.fillStyle = "#FF5B1F"; g.fillText(fmt(t.merged), 56, 330);
-  g.fillStyle = "#F2ECDD"; g.font = "800 64px 'Bricolage Grotesque'"; g.fillText("PRs merged", 64, 410);
-  // mini skyline
-  const daily = D.calendar.daily, max = Math.max(1, ...daily), x0 = 64, w = W - 128, base = 640, h = 170, pw = w / daily.length;
-  daily.forEach((n, i) => { if (!n) return; g.fillStyle = n === max ? "#FFD84D" : "#FF9BC2"; const bh = Math.max(4, (n / max) * h); g.fillRect(x0 + i * pw, base - bh, Math.max(2, pw - 1), bh); });
-  g.fillStyle = "rgba(242,236,221,.3)"; g.fillRect(x0, base + 2, w, 2);
-  const tiles = [
-    [`${t.mergeRate}%`, "merge rate"],
-    [D.speed.medianHours != null ? dur(D.speed.medianHours) : "n/a", "median to merge"],
-    [D.persona.name.replace("The ", ""), "PR personality"],
-    [`${a.pct}%`, "agent-assisted PRs"],
-    [fmt(D.slop.emDashes), "em dashes shipped"],
-    [D.clock.name, "shipping hours"],
-  ];
-  tiles.forEach(([v, l], i) => {
-    const col = i % 2, row = Math.floor(i / 2), x = 64 + col * 488, y = 740 + row * 170;
-    g.fillStyle = "rgba(242,236,221,.08)"; g.fillRect(x, y, 456, 146);
-    g.fillStyle = "#F2ECDD"; g.font = "800 60px 'Bricolage Grotesque'"; g.fillText(v, x + 28, y + 80, 400);
-    g.fillStyle = "rgba(242,236,221,.65)"; g.font = "400 22px 'JetBrains Mono'"; g.fillText(l.toUpperCase(), x + 28, y + 120);
-  });
-  g.fillStyle = "#FF5B1F"; g.font = "700 26px 'JetBrains Mono'"; g.fillText("npx shipyear", 64, H - 60);
+async function saveSlide(name) {
+  setPaused(true);
+  try {
+    const url = await snapshot();
+    const a = document.createElement("a"); a.href = url; a.download = name; a.click();
+    toast("Image saved. Attach it to your post.");
+  } catch (err) {
+    toast("Could not render the image. Take a screenshot instead.");
+    console.error(err);
+  }
 }
-function downloadCard() {
-  const a2 = document.createElement("a");
-  a2.href = document.getElementById("card").toDataURL("image/png");
-  a2.download = `shipyear-${D.year}-${D.viewer.login}.png`;
-  a2.click();
-}
-function postToX() {
-  const text = `My ${D.year} in PRs: ${fmt(t.merged)} merged, ${a.pct}% with an AI agent's fingerprints, ${fmt(D.slop.emDashes)} em dashes shipped. I'm ${D.persona.name}.\n\nGet yours: npx shipyear`;
-  open("https://x.com/intent/post?text=" + encodeURIComponent(text), "_blank", "noopener");
-}
+function intent(text) { open("https://x.com/intent/post?text=" + encodeURIComponent(text + "\n\nGet yours: npx shipyear"), "_blank", "noopener"); }
+document.getElementById("share").onclick = () => {
+  const s = S[cur];
+  intent(s.x());
+  saveSlide(`shipyear-${D.year}-${String(cur + 1).padStart(2, "0")}.png`);
+};
+document.getElementById("again").onclick = () => go(0, "50%", "50%");
+document.fonts.ready.then(() => { go(0, "50%", "50%"); requestAnimationFrame(tick); });
 </script>
 </body>
 </html>

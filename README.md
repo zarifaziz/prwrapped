@@ -6,7 +6,7 @@ Your year in pull requests, as a story you can share.
 npx shipyear
 ```
 
-It reads your PRs from GitHub using your `gh` login (or `GITHUB_TOKEN`), plus your Claude Code and Codex logs on this machine, then opens a 14-slide story in your browser:
+It reads your PRs from GitHub using your `gh` login (or `GITHUB_TOKEN`), plus your Claude Code and Codex logs on this machine, then opens a 14-slide story in your browser. Slides are 4:5, the shape X, LinkedIn and Instagram show uncropped, and every slide has a Share button that saves it as a 1080×1350 image and opens a matching X post:
 
 - how many PRs you opened and merged, and every merge on one skyline
 - your PR personality (Fixer, Builder, Gardener...) and when you ship
@@ -16,7 +16,7 @@ It reads your PRs from GitHub using your `gh` login (or `GITHUB_TOKEN`), plus yo
 - your most AI-sounding PR description, and how many em dashes you shipped
 - bots vs humans in your review comments, and the PR graveyard
 
-The last slide is a share card you can download as a PNG and post to X.
+The last slide is a summary card. Every image carries your avatar, handle and `npx shipyear`.
 
 ## Privacy
 

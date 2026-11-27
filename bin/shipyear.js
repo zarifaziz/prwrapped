@@ -24,6 +24,18 @@ const outDir = resolve(opt("--out", "shipyear-out"));
 const here = dirname(fileURLToPath(import.meta.url));
 const say = (s) => process.stderr.write(s);
 
+// Inlined so the share card canvas can draw it without cross-origin taint.
+async function avatarDataUri(url) {
+  if (!url) return null;
+  try {
+    const res = await fetch(url + (url.includes("?") ? "&" : "?") + "s=360");
+    const type = res.headers.get("content-type") || "image/png";
+    return `data:${type};base64,${Buffer.from(await res.arrayBuffer()).toString("base64")}`;
+  } catch {
+    return null;
+  }
+}
+
 async function main() {
   let raw;
   const fromJson = opt("--from-json");
@@ -47,6 +59,7 @@ async function main() {
     raw = { ...gh, agents };
   }
   const story = buildStory({ ...raw, year, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone });
+  story.viewer.avatar = await avatarDataUri(raw.viewer.avatarUrl);
   mkdirSync(outDir, { recursive: true });
   // Raw data stays next to the story so a re-render does not need to hit GitHub again.
   writeFileSync(join(outDir, "raw.local.json"), JSON.stringify(raw));

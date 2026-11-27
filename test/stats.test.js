@@ -29,14 +29,14 @@ test("buildStory summarises a tiny year exactly", () => {
   const prs = [
     pr({ title: "fix: crash on save", body: "🤖 Generated with [Claude Code](https://claude.com/claude-code)", createdAt: "2026-03-02T23:30:00Z", mergedAt: "2026-03-03T00:00:00Z", comments: { totalCount: 2, nodes: [{ author: { login: "coderabbitai[bot]" }, body: "nit" }, { author: { login: "alice" }, body: "lgtm" }] } }),
     pr({ title: "feat: dark mode", headRefName: "codex/dark-mode", createdAt: "2026-03-03T09:00:00Z", mergedAt: "2026-03-05T09:00:00Z", additions: 900, deletions: 100, changedFiles: 12, repository: repo("work/secret", true) }),
-    pr({ title: "Revert \"feat: dark mode\"", createdAt: "2026-03-07T10:00:00Z", mergedAt: null, state: "CLOSED" }),
+    pr({ number: 7, title: "Revert \"feat: dark mode\"", createdAt: "2026-03-07T10:00:00Z", mergedAt: null, state: "CLOSED" }),
   ];
   const s = buildStory({ viewer: { login: "me", name: "Me" }, prs, reviewedCount: 4, year: 2026, timeZone: "UTC" });
-  assert.deepEqual(s.totals, { opened: 3, merged: 2, closedUnmerged: 1, mergeRate: 67, additions: 920, deletions: 104, reviewed: 4, repos: 2 });
+  assert.deepEqual(s.totals, { opened: 3, merged: 2, closedUnmerged: 1, open: 0, mergeRate: 67, additions: 920, deletions: 104, reviewed: 4, repos: 2 });
   assert.deepEqual({ best: s.calendar.best, streak: s.calendar.streak, activeDays: s.calendar.activeDays }, { best: { date: "2026-03-03", n: 1 }, streak: 1, activeDays: 2 });
   assert.deepEqual(s.types, [{ type: "fix", n: 1, pct: 33 }, { type: "feat", n: 1, pct: 33 }, { type: "revert", n: 1, pct: 33 }]);
   assert.equal(s.persona.name, "The Fixer");
-  assert.deepEqual({ name: s.clock.name, weekend: s.clock.weekend }, { name: "Night Owl", weekend: 1 });
+  assert.deepEqual({ name: s.clock.name, weekend: s.clock.weekend, weekdays: s.clock.weekdays }, { name: "Night Owl", weekend: 1, weekdays: [1, 1, 0, 0, 0, 1, 0] });
   assert.deepEqual(s.speed, {
     medianHours: 24.3, under1h: 1,
     fastest: { title: "fix: crash on save", hours: 0.5, repo: { name: "me/app", private: false }, url: prs[0].url },
@@ -45,7 +45,7 @@ test("buildStory summarises a tiny year exactly", () => {
   assert.deepEqual(s.agents.by, [{ agent: "Claude Code", n: 1 }, { agent: "Codex", n: 1 }]);
   assert.equal(s.agents.pct, 67);
   assert.deepEqual(s.bots, { comments: 1, humanComments: 1, top: [{ login: "coderabbitai", n: 1 }] });
-  assert.deepEqual(s.graveyard, { closed: 1, reverts: 1, revertTitles: [{ title: "Revert \"feat: dark mode\"", repo: { name: "me/app", private: false } }] });
+  assert.deepEqual(s.graveyard, { closed: 1, numbers: [7], reverts: 1, revertTitles: [{ title: "Revert \"feat: dark mode\"", repo: { name: "me/app", private: false } }] });
 });
 
 test("summarisePrompts counts words, skips slash commands and other years", () => {

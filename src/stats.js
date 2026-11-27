@@ -123,10 +123,13 @@ export function buildStory({ viewer, prs, reviewedCount = 0, agents = {}, year, 
 
   // When PRs get opened.
   const hours = Array(24).fill(0);
+  const WEEK = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+  const weekdays = Array(7).fill(0);
   let weekend = 0;
   for (const p of prs) {
     const lp = localParts(p.createdAt, timeZone);
     hours[lp.hour]++;
+    weekdays[WEEK.indexOf(lp.weekday)]++;
     if (lp.weekday === "Sat" || lp.weekday === "Sun") weekend++;
   }
   const share = (from, to) => hours.slice(from, to).reduce((a, b) => a + b, 0) / Math.max(1, prs.length);
@@ -190,13 +193,13 @@ export function buildStory({ viewer, prs, reviewedCount = 0, agents = {}, year, 
     year,
     viewer: { login: viewer.login, name: viewer.name || viewer.login, avatarUrl: viewer.avatarUrl },
     totals: {
-      opened: prs.length, merged: merged.length, closedUnmerged: closed.length,
+      opened: prs.length, merged: merged.length, closedUnmerged: closed.length, open: prs.filter((p) => p.state === "OPEN").length,
       mergeRate: prs.length ? Math.round((merged.length / prs.length) * 100) : 0,
       additions: prs.reduce((n, p) => n + p.additions, 0), deletions: prs.reduce((n, p) => n + p.deletions, 0),
       reviewed: reviewedCount, repos: repos.length,
     },
     calendar: { daily, best: { date: new Date(start + bestIdx * 86400000).toISOString().slice(0, 10), n: daily[bestIdx] }, streak, activeDays },
-    clock: { hours, weekend, ...clock },
+    clock: { hours, weekdays, weekend, ...clock },
     types, persona: { type: topType, ...PERSONAS[topType] },
     speed: {
       medianHours: mergeHours.length ? Math.round(median(mergeHours) * 10) / 10 : null,
@@ -205,7 +208,8 @@ export function buildStory({ viewer, prs, reviewedCount = 0, agents = {}, year, 
       slowest: pick(byMergeTime[byMergeTime.length - 1]),
     },
     biggest: biggest && { title: biggest.title, additions: biggest.additions, deletions: biggest.deletions, files: biggest.changedFiles, repo: repoLabel(biggest), url: biggest.url },
-    repos: repos.slice(0, 5),
+    repos: repos.slice(0, 8),
+    otherRepoPrs: repos.slice(8).reduce((n, r) => n + r.n, 0),
     agents: {
       prs: agentPrs, pct: prs.length ? Math.round((agentPrs / prs.length) * 100) : 0,
       by: Object.entries(agentCounts).sort((a, b) => b[1] - a[1]).map(([agent, n]) => ({ agent, n })),
@@ -217,6 +221,6 @@ export function buildStory({ viewer, prs, reviewedCount = 0, agents = {}, year, 
     },
     bots: { comments: botComments, humanComments, top: Object.entries(botCounts).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([login, n]) => ({ login, n })) },
     mostDiscussed: mostDiscussed && { title: mostDiscussed.title, comments: (mostDiscussed.comments?.totalCount || 0) + (mostDiscussed.reviews?.totalCount || 0), repo: repoLabel(mostDiscussed), url: mostDiscussed.url },
-    graveyard: { closed: closed.length, reverts: reverts.length, revertTitles: reverts.slice(0, 3).map((p) => ({ title: p.title, repo: repoLabel(p) })) },
+    graveyard: { closed: closed.length, numbers: closed.slice(0, 40).map((p) => p.number), reverts: reverts.length, revertTitles: reverts.slice(0, 3).map((p) => ({ title: p.title, repo: repoLabel(p) })) },
   };
 }
