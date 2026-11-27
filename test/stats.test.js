@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildStory, classify, slopScore, workdaysSoFar } from "../src/stats.js";
+import { buildStory, classify, slopScore, workdaysSoFar, redactPrivate } from "../src/stats.js";
 import { summarisePrompts } from "../src/agents.js";
+import { classifySkill } from "../src/publishers.js";
 
 const repo = (name, isPrivate = false) => ({ nameWithOwner: name, isPrivate });
 const pr = (over) => ({
@@ -43,7 +44,7 @@ test("buildStory summarises a tiny year exactly", () => {
     slowest: { title: "feat: dark mode", hours: 48, repo: { name: "work/secret", private: true }, url: prs[1].url },
   });
   assert.deepEqual(s.agents.by, [{ agent: "Claude Code", n: 1 }, { agent: "Codex", n: 1 }]);
-  assert.equal(s.agents.pct, 67);
+  assert.deepEqual({ prs: s.agents.prs, pct: s.agents.pct, signed: s.agents.signed, inLoopOnly: s.agents.inLoopOnly }, { prs: 2, pct: 67, signed: 2, inLoopOnly: 0 });
   assert.deepEqual(s.bots, { comments: 1, humanComments: 1, top: [{ login: "coderabbitai", n: 1 }] });
   assert.deepEqual(s.graveyard, { closed: 1, numbers: [7], reverts: 1, revertTitles: [{ title: "Revert \"feat: dark mode\"", repo: { name: "me/app", private: false } }] });
 });
@@ -64,6 +65,7 @@ test("summarisePrompts counts words, skips slash commands and other years", () =
     words: { bro: 1, wtf: 0, please: 1, thanks: 0, swears: 0, continue: 2 },
     topRepeat: { text: "continue", count: 2 },
     commands: [["keep-shipping", 1]],
+    commandsAll: { "keep-shipping": 1 },
   });
 });
 
@@ -72,4 +74,46 @@ test("workdaysSoFar counts Mon to Fri up to today, or the whole of a past year",
     [workdaysSoFar(2026, new Date("2026-03-31T09:00:00Z")), workdaysSoFar(2026, new Date("2026-11-27T09:00:00Z")), workdaysSoFar(2025, new Date("2026-11-27T09:00:00Z"))],
     [64, 237, 261],
   );
+});
+
+test("an agent prompt in the PR's repo within 8 hours before it opened counts as agent in the loop", () => {
+  const prs = [
+    pr({ title: "fix: a", body: "", headRefName: "fix/a", createdAt: "2026-04-01T10:00:00Z", repository: repo("Me/App") }),
+    pr({ title: "fix: b", body: "", headRefName: "fix/b", createdAt: "2026-04-03T10:00:00Z", repository: repo("me/app") }),
+    pr({ title: "fix: c", body: "", headRefName: "fix/c", createdAt: "2026-04-01T10:00:00Z", repository: repo("me/other") }),
+  ];
+  const presence = { byRepo: { "me/app": [Date.parse("2026-04-01T03:00:00Z"), Date.parse("2026-04-02T20:00:00Z")] }, since: Date.parse("2026-01-01T00:00:00Z") };
+  const s = buildStory({ viewer: { login: "me" }, prs, presence, year: 2026, now: new Date("2026-04-05T00:00:00Z") });
+  assert.deepEqual(
+    { prs: s.agents.prs, pct: s.agents.pct, signed: s.agents.signed, inLoopOnly: s.agents.inLoopOnly, logsSince: s.agents.logsSince },
+    { prs: 1, pct: 33, signed: 0, inLoopOnly: 1, logsSince: "2026-01-01" },
+  );
+});
+
+test("classifySkill credits plugins, packs (only next to a marker skill), then the skill's own repo", () => {
+  assert.deepEqual(
+    [
+      classifySkill("superpowers:brainstorming", { login: "me" }),
+      classifySkill("handoff", { siblings: ["ask-matt"], login: "me" }),
+      classifySkill("handoff", { siblings: [], repo: "me/agent-scripts", login: "me" }),
+      classifySkill("lint-fix", { repo: "acme/tools", login: "me" }),
+    ],
+    [
+      { id: "obra/superpowers", owner: "obra", mine: false },
+      { id: "mattpocock/skills", owner: "mattpocock", mine: false },
+      { id: "you", owner: "me", mine: true },
+      { id: "acme/tools", owner: "acme", mine: false },
+    ],
+  );
+});
+
+test("redactPrivate removes titles, urls and names of private repos and keeps public ones", () => {
+  const prs = [
+    pr({ title: "secret feature", body: "", repository: repo("acme/secret", true), additions: 999 }),
+    pr({ title: "public fix", body: "", repository: repo("me/app"), additions: 1 }),
+  ];
+  const s = redactPrivate(buildStory({ viewer: { login: "me" }, prs, year: 2026, now: new Date("2026-04-05T00:00:00Z") }));
+  assert.deepEqual(s.biggest, { title: null, additions: 999, deletions: 2, files: 1, repo: { name: "private", private: true }, url: null, quote: null });
+  assert.deepEqual(s.repos, [{ name: "private", private: true, n: 1 }, { name: "me/app", private: false, n: 1 }]);
+  assert.equal(JSON.stringify(s).includes("acme") || JSON.stringify(s).includes("secret"), false);
 });

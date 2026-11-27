@@ -1,15 +1,18 @@
 #!/usr/bin/env node
-import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { readFileSync, writeFileSync, mkdirSync, chmodSync } from "node:fs";
+import { homedir } from "node:os";
 import { join, dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawn } from "node:child_process";
 import { getToken, fetchGitHub } from "../src/github.js";
-import { scanAgents } from "../src/agents.js";
-import { buildStory } from "../src/stats.js";
+import { scanAgents, summariseSkills } from "../src/agents.js";
+import { PACKS } from "../src/publishers.js";
+import { readAgentEvents } from "../src/presence.js";
+import { buildStory, redactPrivate } from "../src/stats.js";
 
 const HELP = `shipyear: your year in pull requests, as a story you can share.
 
-Usage: npx shipyear [--year 2026] [--no-agents] [--out dir] [--no-open] [--from-json file]
+Usage: npx shipyear [--year 2026] [--no-agents] [--include-private] [--out dir] [--no-open] [--from-json file]
 
 Reads your PRs from GitHub with your gh CLI login (or GITHUB_TOKEN), and your
 Claude Code and Codex logs from this machine. Nothing is uploaded anywhere.`;
@@ -20,20 +23,33 @@ const opt = (name, def) => { const i = args.indexOf(name); return i >= 0 ? args[
 if (flag("-h") || flag("--help")) { console.log(HELP); process.exit(0); }
 
 const year = Number(opt("--year", new Date().getFullYear()));
-const outDir = resolve(opt("--out", "shipyear-out"));
+// Outside any repo by default, so the raw data can never be committed by accident.
+const outDir = resolve(opt("--out", join(homedir(), ".shipyear", String(year))));
 const here = dirname(fileURLToPath(import.meta.url));
 const say = (s) => process.stderr.write(s);
 
-// Inlined so the share card canvas can draw it without cross-origin taint.
+// Inlined so the share card canvas can draw it without cross-origin taint. Only GitHub image hosts, only images.
 async function avatarDataUri(url) {
-  if (!url) return null;
   try {
-    const res = await fetch(url + (url.includes("?") ? "&" : "?") + "s=360");
-    const type = res.headers.get("content-type") || "image/png";
+    const u = new URL(url);
+    if (u.protocol !== "https:" || !["avatars.githubusercontent.com", "github.com"].includes(u.hostname)) return null;
+    u.searchParams.set("s", "360");
+    const res = await fetch(u, { signal: AbortSignal.timeout(15000) });
+    const type = (res.headers.get("content-type") || "").split(";")[0].trim();
+    if (!res.ok || !/^image\/(png|jpeg|gif|webp)$/.test(type)) return null;
     return `data:${type};base64,${Buffer.from(await res.arrayBuffer()).toString("base64")}`;
   } catch {
     return null;
   }
+}
+
+const publicCache = new Map();
+async function isPublicRepo(token, id) {
+  if (!publicCache.has(id)) {
+    const res = await fetch(`https://api.github.com/repos/${id}`, { headers: { Authorization: `bearer ${token}`, "User-Agent": "shipyear" } }).catch(() => null);
+    publicCache.set(id, Boolean(res && res.ok && (await res.json()).private === false));
+  }
+  return publicCache.get(id);
 }
 
 async function main() {
@@ -53,18 +69,37 @@ async function main() {
     let agents = {};
     if (!flag("--no-agents")) {
       say("Reading your coding-agent logs on this machine...");
-      agents = await scanAgents(year, (i, n) => say(`\rReading your coding-agent logs on this machine... ${i}/${n}`));
+      agents = await scanAgents(year, (i, n) => say(`\rReading your coding-agent logs on this machine... ${i}/${n}`), { login: gh.viewer.login });
       say(" done.\n");
+    }
+    // Only public repos are credited by name. A skill from a private repo (often a company's) shows as yours,
+    // so no private org or repo name ever reaches a share card.
+    for (const s of agents.claude?.skillUses || []) {
+      const p = s.publisher;
+      if (p.mine || PACKS.some((k) => k.id === p.id) || !p.id.includes("/")) continue;
+      if (!(await isPublicRepo(token, p.id))) s.publisher = { id: "you", owner: gh.viewer.login, mine: true };
     }
     raw = { ...gh, agents };
   }
-  const story = buildStory({ ...raw, year, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone });
+  if (raw.agents?.claude?.skillUses) raw.agents.claude.skillBoard = summariseSkills(raw.agents.claude.skillUses);
+  // Recomputed on every run (it only reads local files), so re-renders from --from-json pick it up too.
+  if (!flag("--no-agents") && !raw.presence) raw.presence = readAgentEvents(year);
+  const built = buildStory({ ...raw, year, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone });
+  const story = flag("--include-private") ? built : redactPrivate(built);
   story.viewer.avatar = await avatarDataUri(raw.viewer.avatarUrl);
-  mkdirSync(outDir, { recursive: true });
-  // Raw data stays next to the story so a re-render does not need to hit GitHub again.
-  writeFileSync(join(outDir, "raw.local.json"), JSON.stringify(raw));
+  for (const p of story.agents.local?.claude?.skillBoard?.publishers || []) {
+    if (!p.mine && p.owner) p.avatar = await avatarDataUri(`https://github.com/${p.owner}.png`);
+  }
+  mkdirSync(outDir, { recursive: true, mode: 0o700 });
+  writeFileSync(join(outDir, ".gitignore"), "*\n");
+  // Raw data stays next to the story so a re-render does not need to hit GitHub again. Owner-only permissions.
+  writeFileSync(join(outDir, "raw.local.json"), JSON.stringify(raw), { mode: 0o600 });
+  chmodSync(join(outDir, "raw.local.json"), 0o600);
   const template = readFileSync(join(here, "..", "src", "story.html"), "utf8");
-  const html = template.replace("/*__DATA__*/null", JSON.stringify(story).replace(/</g, "\\u003c"));
+  const vendor = readFileSync(join(here, "..", "src", "vendor", "html-to-image.js"), "utf8");
+  const json = JSON.stringify(story).replace(/</g, "\\u003c");
+  // Function replacements, so "$&" or "$'" inside a PR title can't expand into the page.
+  const html = template.replace("/*__VENDOR__*/", () => vendor).replace("/*__DATA__*/null", () => json);
   const file = join(outDir, "index.html");
   writeFileSync(file, html);
   console.log(`\n${story.totals.merged} PRs merged in ${year}. Your story: ${file}`);

@@ -6,7 +6,8 @@
 <title>Shipyear</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;700&display=swap">
-<script src="https://cdn.jsdelivr.net/npm/html-to-image@1.11.11/dist/html-to-image.js"></script>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com data:; img-src data: blob:; connect-src https://fonts.googleapis.com https://fonts.gstatic.com data: blob:">
+<script>/*__VENDOR__*/</script>
 <style>
 /* Layout: a 4:5 card (uncropped on X, LinkedIn and Instagram feed). Every slide is a full-bleed scene with one big
    generative graphic, a punchline, and a signature footer so any single slide works as a post. Shipping-yard world. */
@@ -77,6 +78,14 @@ body{background:radial-gradient(1200px 800px at 50% 30%,#151a3a,var(--dock));col
 .keys{display:flex;flex-wrap:wrap;gap:8px}
 .key{display:inline-flex;align-items:baseline;gap:6px;font-family:var(--mono);font-weight:700;font-size:clamp(11px,2.1cqw,16px);padding:.5em .8em;border-radius:8px;background:var(--cream);color:var(--ink);border:2px solid var(--ink);box-shadow:0 4px 0 var(--ink)}
 .key i{font-style:normal;opacity:.6;font-size:.85em}
+.hint{font-family:var(--mono);font-size:clamp(9px,1.5cqw,11px);letter-spacing:.1em;text-transform:uppercase;opacity:.65}
+.pub{display:inline-flex;align-items:center;gap:6px;font-family:var(--mono);font-size:clamp(9px,1.6cqw,12px);font-weight:700;padding:3px 8px 3px 3px;border-radius:999px;background:rgba(255,255,255,.85);color:var(--ink);white-space:nowrap}
+.pub img{width:clamp(16px,2.8cqw,22px);height:clamp(16px,2.8cqw,22px);border-radius:50%;object-fit:cover;background:#ddd}
+.pubs{display:flex;flex-wrap:wrap;gap:8px}
+.pubs .pub{font-size:clamp(10px,1.9cqw,14px);padding:4px 12px 4px 4px;background:var(--cream);border:2px solid var(--ink);box-shadow:0 3px 0 var(--ink)}
+.pubs .pub img{width:clamp(22px,4cqw,30px);height:clamp(22px,4cqw,30px)}
+.pubs .pub small{font-weight:400;opacity:.65;margin-left:4px}
+.crate .who{display:flex;align-items:center;gap:8px;min-width:0}
 .files{display:flex;flex-wrap:wrap;gap:4px;max-width:88cqw}
 .files svg{width:clamp(10px,2.1cqw,16px);height:auto;opacity:0;transform:translateY(8px)}
 .on .files svg{animation:rise .4s cubic-bezier(.2,.9,.2,1) forwards;animation-delay:calc(var(--d) * 12ms + 600ms)}
@@ -118,6 +127,7 @@ body{background:radial-gradient(1200px 800px at 50% 30%,#151a3a,var(--dock));col
 .front::after{content:"";position:absolute;inset:0;pointer-events:none;mix-blend-mode:color-dodge;opacity:.5;
   background:linear-gradient(115deg,transparent 20%,rgba(255,155,194,.8) 32%,rgba(255,216,77,.8) 40%,rgba(124,224,163,.8) 48%,rgba(39,71,255,.7) 56%,transparent 68%);background-size:300% 300%;animation:holo 4s ease-in-out infinite}
 @keyframes holo{0%{background-position:100% 0}50%{background-position:0 100%}100%{background-position:100% 0}}
+.glare{position:absolute;inset:0;z-index:4;pointer-events:none;background:radial-gradient(circle at var(--mx,50%) var(--my,35%),rgba(255,255,255,.7),rgba(255,255,255,0) 42%);mix-blend-mode:soft-light}
 .back{transform:rotateY(180deg);background:repeating-linear-gradient(45deg,var(--orange) 0 14px,#ff7a45 14px 28px);border:6px solid var(--ink);display:grid;place-items:center}
 .back span{font-family:var(--display);font-weight:800;font-size:5cqw;color:var(--ink);background:var(--cream);padding:6px 12px;border-radius:10px;transform:rotate(-8deg)}
 .cbar{display:flex;justify-content:space-between;font-family:var(--mono);font-size:clamp(7px,1.25cqw,10px);font-weight:700;letter-spacing:.1em;text-transform:uppercase}
@@ -160,9 +170,9 @@ body{background:radial-gradient(1200px 800px at 50% 30%,#151a3a,var(--dock));col
 .orbit .av{position:absolute;inset:27%;border-radius:50%;overflow:hidden;border:4px solid var(--cream)}
 .orbit .av img{width:100%;height:100%;object-fit:cover}
 .sat{position:absolute;inset:0;animation:spin 16s linear infinite}
-.sat.two{animation-duration:23s;animation-direction:reverse}
+.sat.two{animation-delay:-8s}
 .sat div{position:absolute;left:50%;top:-4%;translate:-50% 0;animation:spin 16s linear infinite reverse;background:var(--cream);color:var(--ink);border-radius:999px;padding:5px 10px;font-family:var(--mono);font-size:clamp(9px,1.6cqw,12px);font-weight:700;white-space:nowrap;box-shadow:0 5px 0 rgba(0,0,0,.35)}
-.sat.two div{top:auto;bottom:-4%;animation-duration:23s;animation-direction:normal;background:var(--butter)}
+.sat.two div{animation-delay:-8s;background:var(--butter)}
 
 /* chat */
 .chat{position:absolute;left:6cqw;right:6cqw;top:26cqh;bottom:10cqh;display:flex;flex-direction:column;justify-content:flex-end;gap:1.3cqh}
@@ -233,30 +243,18 @@ body{background:radial-gradient(1200px 800px at 50% 30%,#151a3a,var(--dock));col
 <script>
 const D = /*__DATA__*/null;
 const fmt = (n) => Number(n).toLocaleString("en-US");
-const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-const AV = D.viewer.avatar || D.viewer.avatarUrl || "";
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const safeImg = (u) => (typeof u === "string" && /^data:image\/(png|jpeg|gif|webp);base64,[A-Za-z0-9+/=]+$/.test(u) ? u : "");
+const AV = safeImg(D.viewer.avatar);
 const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 const day = (iso) => { const [, m, d] = iso.split("-").map(Number); return `${d} ${MONTHS[m - 1]}`; };
 const dur = (h) => h * 60 < 1 ? "<1 min" : h < 1 ? `${Math.round(h * 60)} min` : h < 48 ? `${Math.round(h)} h` : `${Math.round(h / 24)} days`;
-const count = (n) => `<span data-count="${n}">${fmt(n)}</span>`;
+const count = (n) => `<span data-count="${Number(n) || 0}">${fmt(Number(n) || 0)}</span>`;
 const rnd = (i) => { const x = Math.sin(i * 9301.7 + 49297.3) * 233280; return x - Math.floor(x); };
 let hidePrivate = true;
 const isHidden = (repo) => repo && repo.private && hidePrivate;
 const LOCK = `<svg viewBox="0 0 16 16" width="11" height="11" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.5" fill="currentColor"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>`;
-// Private repos get a ship codename, derived from the real name so it is stable across slides and runs.
-const CODENAMES = ["HMS Hotfix", "USS Tech Debt", "SS Works On My Machine", "MV Yak Shave", "The Merge Conflict", "SS Friday Deploy", "HMS Monolith", "MV Spaghetti", "The Kraken", "SS Legacy", "HMS Rubber Duck", "MV Lockfile", "The Flying Dutchman", "SS Undocumented", "USS Null Pointer", "HMS Off By One", "MV Flaky Test", "SS Prod Is Down", "The Black Pearl Request", "HMS Breaking Change", "MV Temporary Fix", "SS Copy Paste", "USS Rewrite It In Rust", "HMS LGTM"];
-const codenames = new Map();
-function codename(name) {
-  if (!codenames.has(name)) {
-    let h = 0; for (const c of name) h = (h * 31 + c.charCodeAt(0)) >>> 0;
-    let i = h % CODENAMES.length; const used = new Set(codenames.values());
-    for (let k = 0; k < CODENAMES.length && used.has(CODENAMES[i]); k++) i = (i + 1) % CODENAMES.length;
-    codenames.set(name, CODENAMES[i]);
-  }
-  return codenames.get(name);
-}
-D.repos.forEach((r) => codename(r.name));
-const repoName = (repo) => isHidden(repo) ? codename(repo.name) : repo.name.split("/")[1];
+const repoName = (repo) => isHidden(repo) ? "a private repo" : repo.name.split("/")[1];
 const T = (text, repo) => isHidden(repo) ? `<span class="lock">${LOCK}Private repo</span>` : esc(text);
 const t = D.totals, A = D.agents, CL = A.local?.claude, CX = A.local?.codex;
 const NAMES = { fix: "Hotfix", feat: "Feature Drop", refactor: "Clean Sweep", test: "Test Barrage", docs: "Docs Dump", chore: "Dependency Bump", revert: "Undo", other: "Wild Card" };
@@ -292,12 +290,12 @@ function container(g, x, y, w, h, col) {
 const S = [];
 const add = (s) => S.push(s);
 
-// 01 INTRO
+// INTRO
 add({ id: "intro", bg: "var(--orange)", fg: "var(--ink)",
-  x: () => `My ${D.year} in pull requests just dropped.`,
+  x: () => `I shipped ${fmt(t.merged)} PRs in ${D.year}. My agents kept the receipts.`,
   html: () => `
   <canvas class="fill" id="c"></canvas>
-  <div class="copy t"><p class="k in">Shipping manifest · ${D.year}</p></div>
+  <div class="copy t"><p class="k in">Shipyear ${D.year}</p></div>
   <div class="badge pop" style="--d:1">
     <svg class="spin" viewBox="0 0 300 300" aria-hidden="true"><defs><path id="ring" d="M150,150 m-134,0 a134,134 0 1,1 268,0 a134,134 0 1,1 -268,0"/></defs>
       <text font-family="JetBrains Mono, monospace" font-size="15" font-weight="700" letter-spacing="4" fill="#11142A"><textPath href="#ring">SHIPYEAR ${D.year} ✦ @${esc(D.viewer.login).toUpperCase()} ✦ ${fmt(t.merged)} SHIPPED ✦ </textPath></text></svg>
@@ -305,8 +303,8 @@ add({ id: "intro", bg: "var(--orange)", fg: "var(--ink)",
     <div class="stamp"><span>${fmt(t.merged)}<small>SHIPPED</small></span></div>
   </div>
   <div class="copy b" style="bottom:27cqh">
-    <p class="h xl in" style="--d:3">@${esc(D.viewer.login)}</p>
-    <p class="h md in" style="--d:4">Your ${D.year} in pull requests, and the agents behind them.</p>
+    <p class="h lg in" style="--d:3">@${esc(D.viewer.login)} shipped ${fmt(t.merged)} PRs this year.</p>
+    <p class="h md in" style="--d:4;opacity:.75">Here's what you and your agents got up to.</p>
   </div>${sig()}`,
   enter(el) {
     const { g, W, H } = canvas(el, "#c");
@@ -323,188 +321,14 @@ add({ id: "intro", bg: "var(--orange)", fg: "var(--ink)",
     });
   } });
 
-// 02 OPENED
-add({ id: "opened", bg: "var(--ink)", fg: "var(--cream)",
-  x: () => `I opened ${fmt(t.opened)} PRs in ${D.year}, ${t.perWorkday} every working day. ${fmt(t.merged)} made it to main.`,
-  html: () => `
-  <div class="copy t">
-    <p class="k in">You opened</p>
-    <p class="h mega in" style="--d:1;color:var(--orange)">${count(t.opened)}</p>
-    <p class="h md in" style="--d:2">pull requests. That's ${t.perWorkday} every working day.</p>
-  </div>
-  <canvas id="c" style="position:absolute;left:6cqw;top:40cqh;width:88cqw;height:38cqh"></canvas>
-  <div class="copy b">
-    <div class="legend in" style="--d:4"><span><i style="background:var(--orange)"></i>${fmt(t.merged)} merged</span><span><i style="background:var(--pink)"></i>${fmt(t.closedUnmerged)} closed</span><span><i style="background:var(--cream)"></i>${fmt(t.open)} open</span><span style="color:var(--mint)">+${fmt(t.additions)}</span><span style="color:var(--pink)">−${fmt(t.deletions)} lines</span></div>
-  </div>${sig()}`,
-  enter(el) {
-    const { g, W, H } = canvas(el, "#c");
-    const N = t.opened; let s = Math.floor(Math.sqrt((W * H) / N)), cols, rows;
-    for (;;) { cols = Math.floor(W / s); rows = Math.ceil(N / cols); if (rows * s <= H || s < 3) break; s--; }
-    const kinds = [...Array(t.merged).fill("#FF5B1F"), ...Array(t.closedUnmerged).fill("#FF9BC2"), ...Array(Math.max(0, N - t.merged - t.closedUnmerged)).fill("#F2ECDD")];
-    const order = kinds.map((k, i) => ({ k, r: rnd(i + 3) })).sort((a, b) => a.r - b.r).map((x) => x.k);
-    const ox = (W - cols * s) / 2;
-    loop((ms) => {
-      g.clearRect(0, 0, W, H); let busy = false;
-      for (let i = 0; i < N; i++) {
-        const row = Math.floor(i / cols), col = i % cols, d = row * 55 + rnd(i) * 450, u = (ms - d) / 650;
-        if (u < 1) busy = true; if (u <= 0) continue;
-        const ty = H - (row + 1) * s;
-        g.fillStyle = order[i]; rr(g, ox + col * s + 0.5, -s + (ty + s) * bounce(u) + 0.5, s - 1.5, s - 1.5, Math.min(2, s / 4)); g.fill();
-      }
-      return busy;
-    });
-  } });
-
-// 04 PERSONA trading card
-add({ id: "persona", bg: "var(--pink)", fg: "var(--ink)",
-  x: () => `My ${D.year} PR personality: ${D.persona.name}, ${agentTag} edition. ${D.types[0].pct}% of my PRs were ${PLURAL[D.types[0].type]}.`,
-  html: () => {
-  const moves = D.types.filter((x) => x.type !== "other").slice(0, 3);
-  return `
-  <div class="copy t"><p class="k in">Your PR personality</p><p class="h xl in" style="--d:1">${esc(D.persona.name)}</p><p class="h md in" style="--d:2;opacity:.7">${agentTag} edition</p></div>
-  <div class="cardwrap"><div class="tcard" id="card">
-    <div class="face back"><span>SHIPYEAR</span></div>
-    <div class="face front">
-      <div class="cbar"><span>Shipyear ${D.year}</span><span>No. ${String(t.merged).padStart(4, "0")}</span></div>
-      <div class="art">${AV ? `<img src="${AV}" alt="">` : ""}</div>
-      <p class="cname">${esc(D.persona.name)}</p>
-      <p class="ctype">${esc(D.clock.name)} · ${agentTag}</p>
-      ${moves.map((m) => `<div class="move"><b>${NAMES[m.type]}</b><span class="mono">${m.pct}%</span><div class="bar"><i style="--w:${Math.min(100, m.pct * 2.5)}%"></i></div></div>`).join("")}
-      <p class="flavor">${esc(D.persona.line)}</p>
-      <div class="cstats"><span>HP ${fmt(t.merged)}</span><span>SPD ${D.speed.medianHours != null ? dur(D.speed.medianHours) : "?"}</span><span>ACC ${t.mergeRate}%</span></div>
-    </div>
-  </div></div>
-  <div class="side">
-    ${D.types.slice(0, 3).map((x, i) => `<div class="stat in" style="--d:${i + 3}"><p class="h">${x.pct}%</p><p class="k">${PLURAL[x.type]}</p></div>`).join("")}
-    <span class="punch in" style="--d:7">${esc(D.persona.line)}</span>
-  </div>${sig()}`;
-  },
-  enter(el) {
-    const card = el.querySelector("#card"), wrap = el.querySelector(".cardwrap");
-    let hand = false;
-    wrap.addEventListener("pointermove", (e) => { hand = true; const r = wrap.getBoundingClientRect(); card.style.transition = "transform .15s"; card.style.setProperty("--ry", ((e.clientX - r.left) / r.width - 0.5) * 26 + "deg"); card.style.setProperty("--rx", -((e.clientY - r.top) / r.height - 0.5) * 18 + "deg"); });
-    loop((ms) => { if (hand) return false; if (ms > 1300) { card.style.transition = "none"; card.style.setProperty("--ry", Math.sin(ms / 900) * 10 + "deg"); card.style.setProperty("--rx", Math.cos(ms / 1300) * 5 + "deg"); } });
-  } });
-
-// 05 CLOCK: a real 12-hour face. AM hours on the inner ring, PM hours on the outer ring.
-add({ id: "clock", bg: "var(--ink)", fg: "var(--cream)",
-  x: () => `${D.clock.name}. ${D.clock.line}`,
-  html: () => {
-  const hs = D.clock.hours, max = Math.max(1, ...hs), C = 200;
-  const ang = (h) => ((h % 12) / 12) * Math.PI * 2 - Math.PI / 2;
-  const bar = (h, r0, len, col, w, i) => {
-    const a = ang(h), r1 = r0 + Math.max(2, (hs[h] / max) * len);
-    return `<line x1="${C + Math.cos(a) * r0}" y1="${C + Math.sin(a) * r0}" x2="${C + Math.cos(a) * r1}" y2="${C + Math.sin(a) * r1}" stroke="${col}" stroke-width="${w}" stroke-linecap="round" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1"><animate attributeName="stroke-dashoffset" to="0" dur=".8s" begin="${0.4 + i * 0.05}s" fill="freeze" calcMode="spline" keySplines=".2 .9 .2 1" keyTimes="0;1"/></line>`;
-  };
-  const am = Array.from({ length: 12 }, (_, h) => bar(h, 52, 52, "#FF9BC2", 10, h)).join("");
-  const pm = Array.from({ length: 12 }, (_, h) => bar(h + 12, 120, 66, "#FFD84D", 13, h + 12)).join("");
-  const ticks = Array.from({ length: 12 }, (_, h) => { const a = ang(h); return `<line x1="${C + Math.cos(a) * 196}" y1="${C + Math.sin(a) * 196}" x2="${C + Math.cos(a) * (h % 3 ? 202 : 208)}" y2="${C + Math.sin(a) * (h % 3 ? 202 : 208)}" stroke="#F2ECDD" stroke-width="${h % 3 ? 2 : 4}" opacity=".6"/>`; }).join("");
-  const nums = [[0, "12"], [3, "3"], [6, "6"], [9, "9"]].map(([h, l]) => { const a = ang(h); return `<text x="${C + Math.cos(a) * 224}" y="${C + Math.sin(a) * 224 + 7}" fill="#F2ECDD" font-family="Bricolage Grotesque, sans-serif" font-weight="800" font-size="20" text-anchor="middle">${l}</text>`; }).join("");
-  const peak = hs.indexOf(max), pa = ((peak % 12) / 12) * 360, label = `${peak % 12 || 12}${peak < 12 ? "am" : "pm"}`;
-  const wd = D.clock.weekdays || [], wmax = Math.max(1, ...wd);
-  return `
-  <div class="copy t"><p class="k in">When you ship</p><p class="h lg in" style="--d:1">${esc(D.clock.name)}</p></div>
-  <svg viewBox="-40 -40 480 480" style="position:absolute;left:2cqw;top:21cqh;width:60cqw" role="img" aria-label="PRs opened by hour, on a clock face">
-    <circle cx="200" cy="200" r="204" fill="#171B38"/>
-    ${ticks}${nums}${pm}${am}
-    <g transform="rotate(${pa} 200 200)"><line x1="200" y1="200" x2="200" y2="84" stroke="#FF5B1F" stroke-width="7" stroke-linecap="round"/></g>
-    <circle cx="200" cy="200" r="40" fill="#11142A" stroke="#FF5B1F" stroke-width="3"/>
-    <text x="200" y="206" fill="#F2ECDD" font-family="Bricolage Grotesque, sans-serif" font-weight="800" font-size="22" text-anchor="middle">${label}</text>
-  </svg>
-  <div class="side" style="top:24cqh;width:30cqw;color:var(--cream)">
-    <div class="legend in" style="--d:3"><span><i style="background:var(--butter)"></i>PM, outer ring</span><span><i style="background:var(--pink)"></i>AM, inner ring</span></div>
-    <div class="in" style="--d:4;display:grid;grid-template-columns:repeat(7,1fr);gap:4px;align-items:end;height:16cqh">${wd.map((n, i) => `<div style="display:flex;flex-direction:column;gap:4px;align-items:center;justify-content:flex-end;height:100%"><i style="display:block;width:100%;height:${Math.max(3, (n / wmax) * 100)}%;border-radius:3px;background:${i > 4 ? "var(--pink)" : "var(--cream)"}"></i><span class="mono" style="font-size:9px;opacity:.7">${"MTWTFSS"[i]}</span></div>`).join("")}</div>
-    <div class="stat in" style="--d:5;border-color:var(--cream)"><p class="h" style="color:var(--butter)">${label}</p><p class="k">peak hour</p></div>
-  </div>
-  <div class="copy b"><span class="punch in" style="--d:6">${clockLine(peak)} Peak hour: ${label}.</span></div>${sig()}`;
-} });
-
-// 06 SPEED
-if (D.speed.medianHours != null) add({ id: "speed", bg: "var(--butter)", fg: "var(--ink)",
-  x: () => `Median time from opening a PR to merging it: ${dur(D.speed.medianHours)}. ${D.speed.under1h} PRs merged inside an hour.`,
-  html: () => {
-  const toA = (h) => -90 + Math.min(1, Math.log10(Math.max(1, h * 60)) / Math.log10(86400)) * 180;
-  const ticks = [[1 / 60, "1m"], [1 / 6, "10m"], [1, "1h"], [6, "6h"], [24, "1d"], [168, "1w"], [720, "1mo"], [1440, "2mo"]].map(([h, l]) => {
-    const a = (toA(h) - 90) * Math.PI / 180;
-    return `<line x1="${200 + Math.cos(a) * 160}" y1="${200 + Math.sin(a) * 160}" x2="${200 + Math.cos(a) * 178}" y2="${200 + Math.sin(a) * 178}" stroke="#11142A" stroke-width="3"/><text x="${200 + Math.cos(a) * 140}" y="${200 + Math.sin(a) * 140 + 4}" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" fill="#11142A" text-anchor="middle">${l}</text>`;
-  }).join("");
-  return `
-  <div class="copy t"><p class="k in">From open to merge</p><p class="h mega in" style="--d:1">${dur(D.speed.medianHours)}</p><p class="p in" style="--d:2">median. <b>${fmt(D.speed.under1h)}</b> PRs merged inside an hour.</p></div>
-  <svg viewBox="0 0 400 210" style="position:absolute;left:24cqw;top:34cqh;width:70cqw" role="img" aria-label="Speedometer of time to merge">
-    <path d="M 20 200 A 180 180 0 0 1 380 200" fill="none" stroke="rgba(17,20,42,.12)" stroke-width="26"/>
-    <path d="M 20 200 A 180 180 0 0 1 380 200" fill="none" stroke="#11142A" stroke-width="26" pathLength="1" stroke-dasharray="1" stroke-dashoffset="${1 - (toA(D.speed.medianHours) + 90) / 180}"/>
-    ${ticks}
-    <g class="needle" id="needle"><line x1="200" y1="200" x2="200" y2="34" stroke="#FF5B1F" stroke-width="6" stroke-linecap="round"/></g>
-    <circle cx="200" cy="200" r="14" fill="#11142A"/>
-  </svg>
-  <div class="copy b laps">
-    <div class="lap in" style="--d:4"><span class="mono">Fastest</span><span>${T(D.speed.fastest.title, D.speed.fastest.repo)}</span><span class="h">${dur(D.speed.fastest.hours)}</span></div>
-    <div class="lap in" style="--d:5"><span class="mono">Slowest</span><span>${T(D.speed.slowest.title, D.speed.slowest.repo)}</span><span class="h">${dur(D.speed.slowest.hours)}</span></div>
-  </div>${sig()}`;
-}, enter(el) {
-  const a = -90 + Math.min(1, Math.log10(Math.max(1, D.speed.medianHours * 60)) / Math.log10(86400)) * 180;
-  requestAnimationFrame(() => (el.querySelector("#needle").style.transform = `rotate(${a}deg)`));
-} });
-
-// 07 BIGGEST PR
-if (D.biggest) add({ id: "biggest", bg: "#0A1410", fg: "var(--cream)",
-  x: () => `My biggest PR this year: +${fmt(D.biggest.additions)} −${fmt(D.biggest.deletions)} across ${D.biggest.files} files. Someone had to review that.`,
-  html: () => `
-  <canvas class="fill" id="c"></canvas>
-  <div class="fill" style="background:linear-gradient(180deg,#0A1410 6%,rgba(10,20,16,.3) 42%,rgba(10,20,16,.3) 60%,#0A1410 90%)"></div>
-  <div class="copy t"><p class="k in">Your biggest PR</p>
-    <p class="h mega in" style="--d:1;color:var(--mint)">+${count(D.biggest.additions)}</p>
-    <p class="h xl in" style="--d:2;color:var(--red)">−${fmt(D.biggest.deletions)}</p></div>
-  <div class="copy b">
-    ${isHidden(D.biggest.repo) ? "" : `<p class="h md in" style="--d:3">${esc(D.biggest.title)}</p>`}
-    <div class="files">${Array.from({ length: Math.min(D.biggest.files, 120) }, (_, i) => `<svg viewBox="0 0 12 15" style="--d:${i}"><path d="M1 1h6.5L11 4.5V14H1Z" fill="rgba(124,224,163,.18)" stroke="#7CE0A3" stroke-width="1.2"/><path d="M7.5 1v3.5H11" fill="none" stroke="#7CE0A3" stroke-width="1.2"/></svg>`).join("")}</div>
-    <p class="p in" style="--d:4"><b>${fmt(D.biggest.files)} files</b> changed${D.biggest.files > 120 ? ` (${fmt(D.biggest.files - 120)} not shown)` : ""}, ${isHidden(D.biggest.repo) ? `in a private repo, codenamed <b>${esc(repoName(D.biggest.repo))}</b>` : `in <b>${esc(D.biggest.repo.name)}</b>`}</p>
-    <span class="punch in" style="--d:5">Someone had to review that.</span></div>${sig()}`,
-  enter(el) {
-    const { g, W, H } = canvas(el, "#c"); const lh = 9;
-    loop((ms) => {
-      g.clearRect(0, 0, W, H); const sp = Math.min(1.6, ms / 1800) * ms * 0.25, first = Math.floor(sp / lh);
-      for (let r = -1; r < H / lh + 1; r++) {
-        const i = first + r, y = r * lh - (sp % lh), red = rnd(i * 3.1) > 0.94;
-        g.fillStyle = "rgba(242,236,221,.16)"; g.fillRect(8, y + 2, 18, 4);
-        g.fillStyle = red ? "rgba(255,77,94,.55)" : "rgba(124,224,163,.5)";
-        let x = 36 + Math.floor(rnd(i) * 4) * 14;
-        const n = 1 + Math.floor(rnd(i + 0.5) * 5);
-        for (let k = 0; k < n && x < W - 10; k++) { const w = 14 + rnd(i * 7 + k) * 80; g.fillRect(x, y + 2, Math.min(w, W - 10 - x), 4); x += w + 7; }
-      }
-    });
-  } });
-
-// 08 REPOS
-add({ id: "repos", bg: "var(--cream)", fg: "var(--ink)",
-  x: () => `Shipped to ${t.repos} repos in ${D.year}. ${D.repos[0].n} PRs to ${repoName(D.repos[0])} alone.`,
-  html: () => `
-  <div class="copy t"><p class="k in">Where you shipped${D.repos.some(isHidden) ? " · private repos get ship codenames" : ""}</p><p class="h lg in" style="--d:1">${fmt(t.repos)} repos. ${fmt(D.repos[0].n)} PRs to ${esc(repoName(D.repos[0]))} alone.</p></div>
-  <div id="tm" style="position:absolute;left:6cqw;right:6cqw;top:24cqh;bottom:9cqh"></div>${sig()}`,
-  enter(el) {
-    const box = el.querySelector("#tm"), W = box.clientWidth, H = box.clientHeight;
-    const items = D.repos.map((r, i) => ({ label: repoName(r), locked: isHidden(r), n: r.n, col: ["#FF5B1F", "#2747FF", "#FF9BC2", "#FFD84D", "#7CE0A3", "#11142A", "#FF5B1F", "#2747FF"][i] }));
-    if (D.otherRepoPrs) items.push({ label: `the rest of the fleet: ${t.repos - D.repos.length} repos`, n: D.otherRepoPrs, col: "#D8D0BE" });
-    const out = [];
-    (function split(list, x, y, w, h) {
-      if (list.length === 1) { out.push({ ...list[0], x, y, w, h }); return; }
-      const total = list.reduce((s, i) => s + i.n, 0); let acc = list[0].n, k = 1;
-      while (k < list.length - 1 && acc + list[k].n <= total / 2) acc += list[k++].n;
-      const f = acc / total;
-      if (w >= h) { split(list.slice(0, k), x, y, w * f, h); split(list.slice(k), x + w * f, y, w * (1 - f), h); }
-      else { split(list.slice(0, k), x, y, w, h * f); split(list.slice(k), x, y + h * f, w, h * (1 - f)); }
-    })(items, 0, 0, W, H);
-    box.innerHTML = out.map((o, i) => `<div class="tile" style="--d:${i};left:${o.x + 3}px;top:${o.y + 3}px;width:${o.w - 6}px;height:${o.h - 6}px;background:${o.col};${o.col === "#11142A" || o.col === "#2747FF" ? "color:#F2ECDD" : ""}"><b>${fmt(o.n)}</b>${o.w > 70 && o.h > 46 ? `<span style="font-size:${Math.max(10, Math.min(19, o.w / 8.5))}px">${o.locked ? LOCK + " " : ""}${esc(o.label)}</span>` : ""}</div>`).join("");
-  } });
-
-// 09 AGENTS
+// AGENTS: signed by the agent, or opened soon after you prompted an agent in that repo
 if (A.prs || CL || CX) add({ id: "agents", bg: "var(--ink)", fg: "var(--cream)",
-  x: () => `${A.pct}% of my PRs in ${D.year} had an AI agent's fingerprints on them.${CL ? ` Claude Code spawned ${fmt(CL.subagentRuns)} subagents in 30 days.` : ""}`,
+  x: () => `${A.pct}% of my PRs in ${D.year} had an AI agent in the loop.${CL ? ` Claude Code spawned ${fmt(CL.subagentRuns)} subagents in the last 30 days alone.` : ""}`,
   html: () => {
   const pct = A.pct, R = 150, Cc = 2 * Math.PI * R;
   return `
   <canvas class="fill" id="c"></canvas>
-  <div class="copy t" style="right:50cqw"><p class="k in">You and the agents</p><p class="h mega in" style="--d:1;color:var(--butter)">${pct}%</p><p class="p in" style="--d:2">of your PRs had an AI agent's fingerprints on them.</p></div>
+  <div class="copy t" style="right:48cqw"><p class="k in">Who wrote your PRs</p><p class="h mega in" style="--d:1;color:var(--butter)">${pct}%</p><p class="h md in" style="--d:2">of your PRs had an AI agent in the loop.</p></div>
   <div class="orbit">
     <svg class="ring" viewBox="0 0 400 400"><circle cx="200" cy="200" r="${R}" fill="none" stroke="rgba(242,236,221,.14)" stroke-width="24"/>
       <circle cx="200" cy="200" r="${R}" fill="none" stroke="#FFD84D" stroke-width="24" stroke-linecap="round" stroke-dasharray="${Cc}" stroke-dashoffset="${Cc}" transform="rotate(-90 200 200)"><animate attributeName="stroke-dashoffset" to="${Cc * (1 - pct / 100)}" dur="1.6s" begin=".5s" fill="freeze" calcMode="spline" keySplines=".2 .9 .2 1" keyTimes="0;1"/></circle></svg>
@@ -513,11 +337,12 @@ if (A.prs || CL || CX) add({ id: "agents", bg: "var(--ink)", fg: "var(--cream)",
     ${A.by[1] ? `<div class="sat two"><div>${esc(A.by[1].agent)} · ${fmt(A.by[1].n)}</div></div>` : ""}
   </div>
   <div class="copy b">
-    ${CL ? `<p class="p in" style="--d:5">Claude Code made <b>${fmt(CL.toolCalls)}</b> tool calls and spawned <b>${fmt(CL.subagentRuns)}</b> subagents in your last 30 days. Each dot is one subagent.</p>` : ""}
-    ${CX && CX.nicknames.length ? `<p class="p in" style="--d:6">Codex spawned <b>${fmt(CX.subagents)}</b> subagents and named them after scientists: <b>${CX.nicknames.slice(0, 4).map(esc).join(", ")}</b>.</p>` : ""}
+    <p class="p in" style="--d:4"><b>${A.signedPct}%</b> are signed by the agent itself. ${A.inLoopOnly ? `The rest were opened within 8 hours of you prompting an agent in that repo.` : ""}</p>
+    ${CL && CL.subagentRuns ? `<p class="p in" style="--d:5">Claude Code spawned <b>${fmt(CL.subagentRuns)}</b> subagents in the last 30 days. Each dot is one.</p>` : ""}
+    ${pct < 100 ? `<span class="punch in" style="--d:6">The other ${100 - pct}% were artisanal.</span>` : ""}
   </div>${sig()}`;
 }, enter(el) {
-  const { g, W, H } = canvas(el, "#c"), n = Math.min(1500, CL?.subagentRuns || 400), cx = W - W * 0.12 - W * 0.22, cy = H * 0.54;
+  const { g, W, H } = canvas(el, "#c"), n = Math.min(1500, CL?.subagentRuns || 400), cx = W - W * 0.12 - W * 0.22, cy = H * 0.52;
   const P = Array.from({ length: n }, (_, i) => ({ r: W * 0.26 + rnd(i) * W * 0.2, a: rnd(i + 1) * 6.283, s: 0.00008 + rnd(i + 2) * 0.00025, z: 0.8 + rnd(i + 3) * 1.6 }));
   loop((ms) => {
     g.clearRect(0, 0, W, H); const k = ease(ms / 2000);
@@ -525,44 +350,65 @@ if (A.prs || CL || CX) add({ id: "agents", bg: "var(--ink)", fg: "var(--cream)",
   });
 } });
 
-// 10 PROMPTS
+// PROMPTS
 if (CL && CL.prompts.total) add({ id: "prompts", bg: "var(--lilac)", fg: "var(--ink)",
-  x: () => { const w = CL.prompts.words; return `I sent Claude ${fmt(CL.prompts.total)} prompts this year. "please" ×${w.please}, "wtf" ×${w.wtf}. My most-typed prompt: "${CL.prompts.topRepeat?.text}" ×${CL.prompts.topRepeat?.count}.`; },
+  x: () => { const w = CL.prompts.words; return `Things I said to Claude this year: "please" ×${fmt(w.please)}, "wtf" ×${fmt(w.wtf)}, "bro" ×${fmt(w.bro)}.`; },
   html: () => {
-  const w = CL.prompts.words, b = [];
-  if (w.please) b.push(["me", "please", w.please]);
-  if (w.bro) b.push(["me", "bro", w.bro]);
-  if (w.wtf) b.push(["me", "wtf", w.wtf]);
-  if (w.thanks) b.push(["me", "thanks", w.thanks]);
-  if (w.swears) b.push(["me", "f***", w.swears, "swear words, all kinds"]);
+  const w = CL.prompts.words;
+  const mine = [["please", w.please], ["thanks", w.thanks], ["wtf", w.wtf], ["bro", w.bro], ["f***", w.swears, "swear words, all kinds"]].filter((x) => x[1] > 0);
+  if (CL.prompts.topRepeat) mine.push([CL.prompts.topRepeat.text, CL.prompts.topRepeat.count, "your most-typed prompt"]);
+  mine.sort((a, b) => b[1] - a[1]);
+  const b = mine.slice(0, 6).map(([text, n, note]) => ["me", text, n, note]);
   if (CL.absolutelyRight) b.push(["ai", "You're absolutely right!", CL.absolutelyRight, "Claude, last 30 days"]);
-  if (CL.prompts.topRepeat) b.push(["me", CL.prompts.topRepeat.text, CL.prompts.topRepeat.count, "your most-typed prompt"]);
   return `
-  <div class="copy t"><p class="k in">What you said to Claude</p><p class="h xl in" style="--d:1">${count(CL.prompts.total)} prompts</p>
-    <p class="p in" style="--d:2">and <b>${fmt(CL.prompts.images)}</b> screenshots pasted in.</p></div>
-  <div class="chat">${b.map(([who, text, n, note], i) => `<div class="bub ${who}" style="--d:${i}">${esc(text)}${note ? `<small>${esc(note)}</small>` : ""}<span class="x">×${fmt(n)}</span></div>`).join("")}
-    <div class="typing bub" style="--d:${b.length}"><i></i><i></i><i></i></div></div>${sig()}`;
+  <div class="copy t"><p class="k in">You vs Claude</p><p class="h lg in" style="--d:1">Your favourite things to say to Claude.</p>
+    <p class="p in" style="--d:2"><b>${fmt(CL.prompts.total)}</b> prompts. <b>${fmt(CL.prompts.images)}</b> screenshots. A limited vocabulary.</p></div>
+  <div class="chat">${b.map(([who, text, n, note], i) => `<div class="bub ${who}" style="--d:${i}">${esc(text)}${note ? `<small>${esc(note)}</small>` : ""}<span class="x">×${fmt(n)}</span></div>`).join("")}</div>${sig()}`;
 } });
 
-// 11 SLOP
-if (D.slop.emDashes || D.slop.top.length) add({ id: "slop", bg: "var(--cream)", fg: "var(--ink)",
-  x: () => `I shipped ${fmt(D.slop.emDashes)} em dashes in my PR descriptions this year. No further questions.`,
+// SKILLS: credited to whoever published them
+const SB = CL?.skillBoard;
+if (SB && SB.top.length) add({ id: "skills", bg: "var(--mint)", fg: "var(--ink)",
+  x: () => {
+    const ext = SB.publishers.filter((p) => !p.mine).map((p) => p.id);
+    return `The skills that did my work in ${D.year}: ${SB.top.slice(0, 3).map((s) => s.name + (s.publisher.mine ? "" : ` (${s.publisher.id})`)).join(", ")}.${ext.length ? ` Shout-out to ${ext.join(" and ")}.` : ""}`;
+  },
   html: () => {
-  const s = D.slop.top[0];
-  let quote = "";
-  if (s) {
-    if (isHidden(s.repo)) quote = `<div class="line" style="width:92%"></div><div class="line" style="width:74%"></div><div class="line" style="width:84%"></div><span class="stampx">Classified</span>`;
-    else { let q = esc(s.quote); for (const h of s.hits) q = q.replace(new RegExp(h.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi"), (m) => `<mark>${m}</mark>`); quote = `<p style="font-family:var(--display);font-size:clamp(13px,2.5cqw,19px);line-height:1.25;margin-top:4px">“${q}”</p>`; }
-  }
-  const score = s ? Math.min(100, s.score * 6) : 0;
+  const max = Math.max(1, ...SB.top.map((s) => s.uses));
+  const colors = ["#11142A", "#2747FF", "#FF5B1F", "#FF9BC2", "#FFD84D"];
+  const colorOf = {}; SB.publishers.forEach((p, i) => (colorOf[p.id] = colors[i % colors.length]));
+  const avatarOf = (p) => (p.mine ? AV : safeImg(p.avatar));
+  const label = (p) => (p.mine ? "yours" : esc(p.id));
+  const ext = SB.publishers.filter((p) => !p.mine);
+  return `
+  <div class="copy t"><p class="k in">Your agent's favourite skills</p><p class="h lg in" style="--d:1">The skills that did the work.</p>
+    <p class="p in" style="--d:2">Ranked by uses: Claude reaching for them, plus you typing /skill.</p></div>
+  <div style="position:absolute;left:6cqw;right:6cqw;top:27cqh;display:grid;gap:1.2cqh">
+    ${SB.top.slice(0, 6).map((s, i) => { const bg = colorOf[s.publisher.id] || "#F2ECDD", dark = bg === "#11142A" || bg === "#2747FF";
+      return `<div class="crate in" style="--d:${i + 3};width:${42 + (s.uses / max) * 58}%;background:${bg};color:${dark ? "#F2ECDD" : "#11142A"}"><span class="who"><span>${esc(s.name)}</span><span class="pub">${avatarOf(s.publisher) ? `<img src="${avatarOf(s.publisher)}" alt="">` : ""}${label(s.publisher)}</span></span><b>${fmt(s.uses)}</b></div>`; }).join("")}
+  </div>
+  <div class="copy b">
+    <p class="k in" style="--d:9">Built by</p>
+    <div class="pubs">${SB.publishers.map((p, i) => `<span class="pub pop" style="--d:${i + 10}">${avatarOf(p) ? `<img src="${avatarOf(p)}" alt="">` : ""}${label(p)}<small>${p.skills} skills · ${fmt(p.uses)} uses</small></span>`).join("")}</div>
+    ${ext.length ? `<span class="punch in" style="--d:14">Shout-out to ${esc(ext[0].id)}</span>` : ""}
+  </div>${sig()}`;
+} });
+
+// SLOP
+if (D.slop.emDashes) add({ id: "slop", bg: "var(--cream)", fg: "var(--ink)",
+  x: () => `My PR descriptions contained ${fmt(D.slop.emDashes)} em dashes this year. I do not know how to type an em dash.`,
+  html: () => {
+  const per1k = (D.slop.emDashes / Math.max(1, D.slop.descWords)) * 1000;
+  const verdict = per1k < 2 ? "Human" : per1k < 6 ? "Suspicious" : "Clanker";
   return `
   <canvas class="fill" id="c"></canvas>
   <div class="copy t">
     <p class="k in">The slop-o-meter</p>
     <p class="h mega in" style="--d:1;color:var(--orange)">${count(D.slop.emDashes)}</p>
-    <p class="h md in" style="--d:2">em dashes shipped in your PR descriptions.</p>
-    ${s ? `<div class="doc in" style="--d:3;margin-top:6px"><p class="k" style="opacity:.6">Most AI-sounding description${isHidden(s.repo) ? "" : " · " + esc(s.repo.name)}</p>${quote}</div>
-    <div class="in" style="--d:4;display:grid;gap:4px"><div class="meter"><i style="--w:${score}%"></i></div><div class="legend" style="justify-content:space-between"><span>human</span><span>suspicious</span><span>clanker</span></div></div>` : ""}
+    <p class="h md in" style="--d:2">em dashes in your PR descriptions.</p>
+    <p class="p in" style="--d:3">That's ${per1k.toFixed(1)} per 1,000 words. Your keyboard doesn't even have that key.</p>
+    <div class="in" style="--d:4;display:grid;gap:4px;margin-top:6px"><div class="meter"><i style="--w:${Math.min(100, Math.max(6, per1k * 10))}%"></i></div><div class="legend" style="justify-content:space-between"><span>human</span><span>suspicious</span><span>clanker</span></div></div>
+    <span class="punch in" style="--d:5;margin-top:6px">Verdict: ${verdict}</span>
   </div>${sig()}`;
 }, enter(el) {
   const { g, W, H } = canvas(el, "#c"), n = Math.min(1400, D.slop.emDashes), col = 7, hm = Array(Math.ceil(W / col) + 1).fill(0), base = H * 0.89;
@@ -581,31 +427,249 @@ if (D.slop.emDashes || D.slop.top.length) add({ id: "slop", bg: "var(--cream)", 
   });
 } });
 
-// 12 BOTS
-if (D.bots.comments || D.mostDiscussed) add({ id: "bots", bg: "var(--cobalt)", fg: "var(--cream)",
-  x: () => { const tot = D.bots.comments + D.bots.humanComments; return `${Math.round((D.bots.comments / Math.max(1, tot)) * 100)}% of the comments on my PRs this year came from bots. ${fmt(D.bots.comments)} bot comments vs ${fmt(D.bots.humanComments)} human.`; },
+// BOTS
+if (D.bots.comments) add({ id: "bots", bg: "var(--cobalt)", fg: "var(--cream)",
+  x: () => { const tot = D.bots.comments + D.bots.humanComments; return `${Math.round((D.bots.comments / Math.max(1, tot)) * 100)}% of the comments on my PRs this year came from bots.${D.bots.top[0] ? ` My most engaged colleague is ${D.bots.top[0].login}.` : ""}`; },
   html: () => {
   const total = D.bots.comments + D.bots.humanComments, botCells = total ? Math.round((D.bots.comments / total) * 100) : 0;
   const robot = `<svg viewBox="0 0 24 24"><line x1="12" y1="2" x2="12" y2="6" stroke="#FFD84D" stroke-width="2"/><circle cx="12" cy="2.5" r="1.8" fill="#FFD84D"/><rect x="3" y="6" width="18" height="15" rx="3" fill="#FFD84D"/><rect x="7" y="11" width="3" height="3" fill="#2747FF"/><rect x="14" y="11" width="3" height="3" fill="#2747FF"/><rect x="8" y="17" width="8" height="1.6" fill="#2747FF"/></svg>`;
   const human = `<svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="9" fill="#F2ECDD"/><circle cx="9" cy="12" r="1.3" fill="#2747FF"/><circle cx="15" cy="12" r="1.3" fill="#2747FF"/><path d="M8.5 16 q3.5 3 7 0" stroke="#2747FF" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg>`;
   return `
-  <div class="copy t"><p class="k in">Who talked back on your PRs</p><p class="h mega in" style="--d:1">${botCells}%</p><p class="p in" style="--d:2">of comments and reviews came from bots: <b>${fmt(D.bots.comments)}</b> against <b>${fmt(D.bots.humanComments)}</b> from humans.</p></div>
-  <div class="waffle">${Array.from({ length: 100 }, (_, i) => (i < botCells ? robot : human).replace("<svg", `<svg style="--d:${i}"`)).join("")}</div>
-  <div class="copy b">
-    <div class="lb in" style="--d:4">${D.bots.top.map((b) => `<div><span>${esc(b.login)}</span><span>${fmt(b.n)}</span></div>`).join("")}</div>
-    ${D.mostDiscussed ? `<span class="punch in" style="--d:5">Most argued-over PR: ${fmt(D.mostDiscussed.comments)} comments.</span>` : ""}
-  </div>${sig()}`;
+  <div class="copy t"><p class="k in">Your PR reviewers</p><p class="h mega in" style="--d:1">${botCells}%</p><p class="h md in" style="--d:2">of your PR comments came from bots.</p><p class="p in" style="--d:3"><b>${fmt(D.bots.comments)}</b> from bots. <b>${fmt(D.bots.humanComments)}</b> from people with a pulse.</p></div>
+  <div class="waffle" style="top:46cqh">${Array.from({ length: 100 }, (_, i) => (i < botCells ? robot : human).replace("<svg", `<svg style="--d:${i}"`)).join("")}</div>
+  <div class="copy b">${D.bots.top[0] ? `<span class="punch in" style="--d:5">Top reviewer: ${esc(D.bots.top[0].login)} (${fmt(D.bots.top[0].n)} comments)</span>` : ""}</div>${sig()}`;
 } });
 
-// 13 GRAVEYARD
+// OPENED: drag across the weeks to zoom into any date range
+const DAY = 86400000, Y0 = Date.UTC(D.year, 0, 1);
+const todayIdx = Math.min(D.calendar.openedDaily.length - 1, Math.round((Date.parse(D.calendar.today + "T00:00:00Z") - Y0) / DAY));
+const WEEKS = Math.floor(todayIdx / 7) + 1;
+let oRange = null;
+function rangeStats(r) {
+  const [a, b] = r ? [r[0] * 7, Math.min(todayIdx, r[1] * 7 + 6)] : [0, todayIdx];
+  let opened = 0, closed = 0, work = 0;
+  for (let i = a; i <= b; i++) { opened += D.calendar.openedDaily[i]; closed += D.calendar.closedDaily[i]; const w = new Date(Y0 + i * DAY).getUTCDay(); if (w > 0 && w < 6) work++; }
+  const iso = (i) => new Date(Y0 + i * DAY).toISOString().slice(0, 10);
+  return { opened, closed, per: work ? Math.round((opened / work) * 10) / 10 : 0, from: day(iso(a)), to: day(iso(b)), weeks: Math.round((b - a + 1) / 7) };
+}
+add({ id: "opened", bg: "var(--ink)", fg: "var(--cream)",
+  x: () => { const r = rangeStats(oRange); return oRange ? `${fmt(r.opened)} PRs from ${r.from} to ${r.to}. That's ${r.per} every working day.` : `I opened ${fmt(t.opened)} PRs in ${D.year}. That's ${t.perWorkday} every working day. ${fmt(t.merged)} made it to main.`; },
+  html: () => `
+  <div class="copy t">
+    <p class="k in" id="ok">Your year in PRs</p>
+    <p class="h mega in" style="--d:1;color:var(--orange)" id="on">${count(t.opened)}</p>
+    <p class="h md in" style="--d:2" id="os">pull requests. That's ${t.perWorkday} every working day.</p>
+  </div>
+  <canvas id="c" style="position:absolute;left:6cqw;top:41cqh;width:88cqw;height:36cqh;cursor:crosshair"></canvas>
+  <div class="copy b">
+    <div class="legend in" style="--d:4"><span><i style="background:var(--orange)"></i>merged or open</span><span><i style="background:var(--pink)"></i>closed unmerged</span></div>
+    <p class="hint noexport in" style="--d:5">Drag across the weeks to zoom in · double-click to reset</p>
+  </div>${sig()}`,
+  enter(el) {
+    const c = el.querySelector("#c"), { g, W, H } = canvas(el, "#c"), my = token;
+    const weeks = Array.from({ length: WEEKS }, (_, w) => { let o = 0, cl = 0; for (let i = w * 7; i < Math.min(todayIdx + 1, w * 7 + 7); i++) { o += D.calendar.openedDaily[i]; cl += D.calendar.closedDaily[i]; } return { o, cl }; });
+    const max = Math.max(1, ...weeks.map((w) => w.o)), base = H - 16, bw = W / WEEKS, bh = (base - 4) / max;
+    let drag = null, t0 = performance.now();
+    const draw = () => {
+      g.clearRect(0, 0, W, H);
+      const u = Math.min(1, (performance.now() - t0) / 1100);
+      weeks.forEach((w, i) => {
+        const on = !oRange || (i >= oRange[0] && i <= oRange[1]);
+        g.globalAlpha = on ? 1 : 0.22;
+        const k = ease(u * 1.6 - (i / WEEKS) * 0.6), hOpen = (w.o - w.cl) * bh * k, hClosed = w.cl * bh * k;
+        container(g, i * bw + 1, base - hOpen, bw - 2, hOpen, "#FF5B1F");
+        if (hClosed) container(g, i * bw + 1, base - hOpen - hClosed, bw - 2, hClosed, "#FF9BC2");
+      });
+      g.globalAlpha = 1;
+      g.fillStyle = "rgba(242,236,221,.25)"; g.fillRect(0, base + 1, W, 1);
+      g.font = "700 9px JetBrains Mono"; g.fillStyle = "rgba(242,236,221,.6)";
+      for (let m = 0; m < 12; m++) { const i = Math.round((Date.UTC(D.year, m, 1) - Y0) / DAY); if (i > todayIdx) break; g.fillText(MONTHS[m].toUpperCase(), (i / 7) * bw, H - 2); }
+      if (oRange) { g.strokeStyle = "#FFD84D"; g.lineWidth = 2; g.strokeRect(oRange[0] * bw + 1, 1, (oRange[1] - oRange[0] + 1) * bw - 2, base - 1); }
+      return u < 1;
+    };
+    loop(() => draw());
+    const update = () => {
+      const r = rangeStats(oRange);
+      el.querySelector("#ok").textContent = oRange ? `${r.from} to ${r.to}` : "Your year in PRs";
+      el.querySelector("#on").textContent = fmt(oRange ? r.opened : t.opened);
+      el.querySelector("#os").textContent = `pull requests. That's ${oRange ? r.per : t.perWorkday} every working day.`;
+      draw();
+    };
+    const weekAt = (e) => { const r = c.getBoundingClientRect(); return Math.max(0, Math.min(WEEKS - 1, Math.floor(((e.clientX - r.left) / r.width) * WEEKS))); };
+    const inside = (e) => { const r = c.getBoundingClientRect(); return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom; };
+    let swallowClick = false;
+    // The tap zones sit above the slide, so the brush listens on the player and stops the tap from changing slides.
+    const down = (e) => { if (my !== token) return cleanup(); if (!inside(e)) return; drag = weekAt(e); oRange = [drag, drag]; pinned = true; setPaused(true); swallowClick = true; update(); e.stopPropagation(); };
+    const move = (e) => { if (drag == null) return; const w = weekAt(e); oRange = [Math.min(drag, w), Math.max(drag, w)]; update(); };
+    const up = () => { drag = null; };
+    const click = (e) => { if (swallowClick) { swallowClick = false; e.stopPropagation(); e.preventDefault(); } };
+    const dbl = (e) => { if (inside(e)) { oRange = null; update(); } };
+    const cleanup = () => { player.removeEventListener("pointerdown", down, true); player.removeEventListener("pointermove", move); removeEventListener("pointerup", up); player.removeEventListener("click", click, true); player.removeEventListener("dblclick", dbl); };
+    player.addEventListener("pointerdown", down, true); player.addEventListener("pointermove", move); addEventListener("pointerup", up); player.addEventListener("click", click, true); player.addEventListener("dblclick", dbl);
+    if (oRange) update();
+  } });
+
+// PERSONA trading card
+add({ id: "persona", bg: "var(--pink)", fg: "var(--ink)",
+  x: () => `I got ${D.persona.name}, ${agentTag} edition. ${D.types[0].pct}% of my PRs this year were ${PLURAL[D.types[0].type]}.`,
+  html: () => {
+  const moves = D.types.filter((x) => x.type !== "other").slice(0, 3);
+  return `
+  <div class="copy t"><p class="k in">Your PR personality</p><p class="h xl in" style="--d:1">You are ${esc(D.persona.name)}.</p><p class="h md in" style="--d:2;opacity:.75">${D.types[0].pct}% of your PRs were ${PLURAL[D.types[0].type]}. ${agentTag} edition.</p></div>
+  <div class="cardwrap" style="left:50%;top:60%;width:47cqw"><div class="tcard" id="card">
+    <div class="face back"><span>SHIPYEAR</span></div>
+    <div class="face front"><div class="glare"></div>
+      <div class="cbar"><span>Shipyear ${D.year}</span><span>No. ${String(t.merged).padStart(4, "0")}</span></div>
+      <div class="art">${AV ? `<img src="${AV}" alt="">` : ""}</div>
+      <p class="cname">${esc(D.persona.name)}</p>
+      <p class="ctype">${esc(D.clock.name)} · ${agentTag}</p>
+      ${moves.map((m) => `<div class="move"><b>${NAMES[m.type]}</b><span class="mono">${m.pct}%</span><div class="bar"><i style="--w:${Math.min(100, m.pct * 2.5)}%"></i></div></div>`).join("")}
+      <p class="flavor">${esc(D.persona.line)}</p>
+      <div class="cstats"><span>HP ${fmt(t.merged)}</span><span>SPD ${D.speed.medianHours != null ? dur(D.speed.medianHours) : "?"}</span><span>ACC ${t.mergeRate}%</span></div>
+    </div>
+  </div></div>${sig()}`;
+  },
+  enter(el) {
+    const card = el.querySelector("#card"), wrap = el.querySelector(".cardwrap"), front = el.querySelector(".front"), my = token;
+    let lastMove = -1e9;
+    // The tap zones sit above the slide, so listen on the whole player and map the pointer onto the card.
+    const onMove = (e) => {
+      if (my !== token) return player.removeEventListener("pointermove", onMove);
+      const r = wrap.getBoundingClientRect(), px = (e.clientX - r.left) / r.width, py = (e.clientY - r.top) / r.height;
+      lastMove = performance.now();
+      const cx = Math.max(-0.5, Math.min(1.5, px)), cy = Math.max(-0.5, Math.min(1.5, py));
+      card.style.transition = "transform .12s ease-out";
+      card.style.setProperty("--ry", (cx - 0.5) * 32 + "deg");
+      card.style.setProperty("--rx", -(cy - 0.5) * 24 + "deg");
+      front.style.setProperty("--mx", cx * 100 + "%");
+      front.style.setProperty("--my", cy * 100 + "%");
+    };
+    player.addEventListener("pointermove", onMove);
+    loop((ms) => {
+      if (ms < 1300 || performance.now() - lastMove < 1800) return;
+      card.style.transition = "transform .6s ease-out";
+      const ry = Math.sin(ms / 900) * 10, rx = Math.cos(ms / 1300) * 5;
+      card.style.setProperty("--ry", ry + "deg"); card.style.setProperty("--rx", rx + "deg");
+      front.style.setProperty("--mx", 50 + ry * 4 + "%"); front.style.setProperty("--my", 35 - rx * 4 + "%");
+    });
+  } });
+
+// BIGGEST PR
+if (D.biggest) add({ id: "biggest", bg: "#0A1410", fg: "var(--cream)",
+  x: () => `My biggest PR this year: +${fmt(D.biggest.additions)} lines across ${fmt(D.biggest.files)} files. Someone approved it. I have questions for them.`,
+  html: () => `
+  <canvas class="fill" id="c"></canvas>
+  <div class="fill" style="background:linear-gradient(180deg,#0A1410 6%,rgba(10,20,16,.3) 42%,rgba(10,20,16,.3) 60%,#0A1410 90%)"></div>
+  <div class="copy t"><p class="k in">Your biggest PR</p>
+    <p class="h mega in" style="--d:1;color:var(--mint)">+${count(D.biggest.additions)}</p>
+    <p class="h md in" style="--d:2">lines. One PR. <span style="color:var(--red)">−${fmt(D.biggest.deletions)}</span></p></div>
+  <div class="copy b">
+    ${isHidden(D.biggest.repo) ? "" : `<p class="h md in" style="--d:3">${esc(D.biggest.title)}</p>`}
+    <div class="files">${Array.from({ length: Math.min(D.biggest.files, 120) }, (_, i) => `<svg viewBox="0 0 12 15" style="--d:${i}"><path d="M1 1h6.5L11 4.5V14H1Z" fill="rgba(124,224,163,.18)" stroke="#7CE0A3" stroke-width="1.2"/><path d="M7.5 1v3.5H11" fill="none" stroke="#7CE0A3" stroke-width="1.2"/></svg>`).join("")}</div>
+    <p class="p in" style="--d:4"><b>${fmt(D.biggest.files)} files</b> changed${D.biggest.files > 120 ? ` (${fmt(D.biggest.files - 120)} not shown)` : ""} in ${isHidden(D.biggest.repo) ? "a private repo" : `<b>${esc(D.biggest.repo.name)}</b>`}.</p>
+    <span class="punch in" style="--d:5">Someone had to review that.</span></div>${sig()}`,
+  enter(el) {
+    const { g, W, H } = canvas(el, "#c"); const lh = 9;
+    loop((ms) => {
+      g.clearRect(0, 0, W, H); const sp = Math.min(1.6, ms / 1800) * ms * 0.25, first = Math.floor(sp / lh);
+      for (let r = -1; r < H / lh + 1; r++) {
+        const i = first + r, y = r * lh - (sp % lh), red = rnd(i * 3.1) > 0.94;
+        g.fillStyle = "rgba(242,236,221,.16)"; g.fillRect(8, y + 2, 18, 4);
+        g.fillStyle = red ? "rgba(255,77,94,.55)" : "rgba(124,224,163,.5)";
+        let x = 36 + Math.floor(rnd(i) * 4) * 14;
+        const n = 1 + Math.floor(rnd(i + 0.5) * 5);
+        for (let k = 0; k < n && x < W - 10; k++) { const w = 14 + rnd(i * 7 + k) * 80; g.fillRect(x, y + 2, Math.min(w, W - 10 - x), 4); x += w + 7; }
+      }
+    });
+  } });
+
+// SPEED
+if (D.speed.medianHours != null) add({ id: "speed", bg: "var(--butter)", fg: "var(--ink)",
+  x: () => `My typical PR went from opened to merged in ${dur(D.speed.medianHours)} this year. Fastest: ${dur(D.speed.fastest.hours)}. Slowest: ${dur(D.speed.slowest.hours)}. We don't talk about that one.`,
+  html: () => {
+  const toA = (h) => -90 + Math.min(1, Math.log10(Math.max(1, h * 60)) / Math.log10(86400)) * 180;
+  const ticks = [[1 / 60, "1m"], [1 / 6, "10m"], [1, "1h"], [6, "6h"], [24, "1d"], [168, "1w"], [720, "1mo"], [1440, "2mo"]].map(([h, l]) => {
+    const a = (toA(h) - 90) * Math.PI / 180;
+    return `<line x1="${200 + Math.cos(a) * 160}" y1="${200 + Math.sin(a) * 160}" x2="${200 + Math.cos(a) * 178}" y2="${200 + Math.sin(a) * 178}" stroke="#11142A" stroke-width="3"/><text x="${200 + Math.cos(a) * 140}" y="${200 + Math.sin(a) * 140 + 4}" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" fill="#11142A" text-anchor="middle">${l}</text>`;
+  }).join("");
+  return `
+  <div class="copy t"><p class="k in">Open to merged</p><p class="h xl in" style="--d:1">Your PRs merge in ${dur(D.speed.medianHours)}.</p><p class="p in" style="--d:2">That's the median. <b>${fmt(D.speed.under1h)}</b> merged in under an hour. The slowest took <b>${dur(D.speed.slowest.hours)}</b>.</p></div>
+  <svg viewBox="0 0 400 210" style="position:absolute;left:15cqw;top:38cqh;width:70cqw" role="img" aria-label="Speedometer of time to merge">
+    <path d="M 20 200 A 180 180 0 0 1 380 200" fill="none" stroke="rgba(17,20,42,.12)" stroke-width="26"/>
+    <path d="M 20 200 A 180 180 0 0 1 380 200" fill="none" stroke="#11142A" stroke-width="26" pathLength="1" stroke-dasharray="1" stroke-dashoffset="${1 - (toA(D.speed.medianHours) + 90) / 180}"/>
+    ${ticks}
+    <g class="needle" id="needle"><line x1="200" y1="200" x2="200" y2="34" stroke="#FF5B1F" stroke-width="6" stroke-linecap="round"/></g>
+    <circle cx="200" cy="200" r="14" fill="#11142A"/>
+  </svg>
+  <div class="copy b"><span class="punch in" style="--d:4;background:var(--ink);color:var(--butter)">LGTM speedrun: ${dur(D.speed.fastest.hours)}</span></div>${sig()}`;
+}, enter(el) {
+  const a = -90 + Math.min(1, Math.log10(Math.max(1, D.speed.medianHours * 60)) / Math.log10(86400)) * 180;
+  requestAnimationFrame(() => (el.querySelector("#needle").style.transform = `rotate(${a}deg)`));
+} });
+
+// CLOCK: a real 12-hour face. AM hours on the inner ring, PM hours on the outer ring.
+add({ id: "clock", bg: "var(--ink)", fg: "var(--cream)",
+  x: () => { const hs = D.clock.hours, peak = hs.indexOf(Math.max(...hs)); return `My peak shipping hour in ${D.year} was ${peak % 12 || 12}${peak < 12 ? "am" : "pm"}. ${clockLine(peak)}`; },
+  html: () => {
+  const hs = D.clock.hours, max = Math.max(1, ...hs), C = 200;
+  const ang = (h) => ((h % 12) / 12) * Math.PI * 2 - Math.PI / 2;
+  const bar = (h, r0, len, col, w, i) => {
+    const a = ang(h), r1 = r0 + Math.max(2, (hs[h] / max) * len);
+    return `<line x1="${C + Math.cos(a) * r0}" y1="${C + Math.sin(a) * r0}" x2="${C + Math.cos(a) * r1}" y2="${C + Math.sin(a) * r1}" stroke="${col}" stroke-width="${w}" stroke-linecap="round" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1"><animate attributeName="stroke-dashoffset" to="0" dur=".8s" begin="${0.4 + i * 0.05}s" fill="freeze" calcMode="spline" keySplines=".2 .9 .2 1" keyTimes="0;1"/></line>`;
+  };
+  const am = Array.from({ length: 12 }, (_, h) => bar(h, 52, 52, "#FF9BC2", 10, h)).join("");
+  const pm = Array.from({ length: 12 }, (_, h) => bar(h + 12, 120, 66, "#FFD84D", 13, h + 12)).join("");
+  const ticks = Array.from({ length: 12 }, (_, h) => { const a = ang(h); return `<line x1="${C + Math.cos(a) * 196}" y1="${C + Math.sin(a) * 196}" x2="${C + Math.cos(a) * (h % 3 ? 202 : 208)}" y2="${C + Math.sin(a) * (h % 3 ? 202 : 208)}" stroke="#F2ECDD" stroke-width="${h % 3 ? 2 : 4}" opacity=".6"/>`; }).join("");
+  const nums = [[0, "12"], [3, "3"], [6, "6"], [9, "9"]].map(([h, l]) => { const a = ang(h); return `<text x="${C + Math.cos(a) * 224}" y="${C + Math.sin(a) * 224 + 7}" fill="#F2ECDD" font-family="Bricolage Grotesque, sans-serif" font-weight="800" font-size="20" text-anchor="middle">${l}</text>`; }).join("");
+  const peak = hs.indexOf(max), pa = ((peak % 12) / 12) * 360, label = `${peak % 12 || 12}${peak < 12 ? "am" : "pm"}`;
+  return `
+  <div class="copy t"><p class="k in">When you ship</p><p class="h xl in" style="--d:1">You ship hardest at ${label}.</p></div>
+  <svg viewBox="-40 -40 480 480" style="position:absolute;left:2cqw;top:28cqh;width:60cqw" role="img" aria-label="PRs opened by hour, on a clock face">
+    <circle cx="200" cy="200" r="204" fill="#171B38"/>
+    ${ticks}${nums}${pm}${am}
+    <g transform="rotate(${pa} 200 200)"><line x1="200" y1="200" x2="200" y2="84" stroke="#FF5B1F" stroke-width="7" stroke-linecap="round"/></g>
+    <circle cx="200" cy="200" r="40" fill="#11142A" stroke="#FF5B1F" stroke-width="3"/>
+    <text x="200" y="206" fill="#F2ECDD" font-family="Bricolage Grotesque, sans-serif" font-weight="800" font-size="22" text-anchor="middle">${label}</text>
+  </svg>
+  <div class="side" style="top:34cqh;width:30cqw;color:var(--cream)">
+    <div class="stat in" style="--d:3;border-color:var(--cream)"><p class="h" style="color:var(--butter)">${fmt(max)}</p><p class="k">PRs opened in that hour</p></div>
+    <div class="legend in" style="--d:4;flex-direction:column"><span><i style="background:var(--butter)"></i>PM, outer ring</span><span><i style="background:var(--pink)"></i>AM, inner ring</span></div>
+  </div>
+  <div class="copy b"><span class="punch in" style="--d:6">${clockLine(peak)}</span></div>${sig()}`;
+} });
+
+// REPOS
+add({ id: "repos", bg: "var(--cream)", fg: "var(--ink)",
+  x: () => `I shipped to ${t.repos} repos in ${D.year}. ${fmt(D.repos[0].n)} PRs went to ${isHidden(D.repos[0]) ? "one private repo" : D.repos[0].name.split("/")[1]} alone.`,
+  html: () => `
+  <div class="copy t"><p class="k in">Where you shipped</p><p class="h lg in" style="--d:1">${fmt(D.repos[0].n)} PRs went to ${isHidden(D.repos[0]) ? "one private repo" : esc(D.repos[0].name.split("/")[1])}.</p>
+    <p class="p in" style="--d:2">The rest were spread across ${fmt(t.repos - 1)} other repos.</p></div>
+  <div id="tm" style="position:absolute;left:6cqw;right:6cqw;top:27cqh;bottom:9cqh"></div>${sig()}`,
+  enter(el) {
+    const box = el.querySelector("#tm"), W = box.clientWidth, H = box.clientHeight;
+    const items = D.repos.map((r, i) => ({ label: isHidden(r) ? "Private repo" : r.name.split("/")[1], locked: isHidden(r), n: r.n, col: ["#FF5B1F", "#2747FF", "#FF9BC2", "#FFD84D", "#7CE0A3", "#11142A", "#FF5B1F", "#2747FF"][i] }));
+    if (D.otherRepoPrs) items.push({ label: `${t.repos - D.repos.length} more repos`, n: D.otherRepoPrs, col: "#D8D0BE" });
+    const out = [];
+    (function split(list, x, y, w, h) {
+      if (list.length === 1) { out.push({ ...list[0], x, y, w, h }); return; }
+      const total = list.reduce((s, i) => s + i.n, 0); let acc = list[0].n, k = 1;
+      while (k < list.length - 1 && acc + list[k].n <= total / 2) acc += list[k++].n;
+      const f = acc / total;
+      if (w >= h) { split(list.slice(0, k), x, y, w * f, h); split(list.slice(k), x + w * f, y, w * (1 - f), h); }
+      else { split(list.slice(0, k), x, y, w, h * f); split(list.slice(k), x, y + h * f, w, h * (1 - f)); }
+    })(items, 0, 0, W, H);
+    box.innerHTML = out.map((o, i) => `<div class="tile" style="--d:${i};left:${o.x + 3}px;top:${o.y + 3}px;width:${o.w - 6}px;height:${o.h - 6}px;background:${o.col};${o.col === "#11142A" || o.col === "#2747FF" ? "color:#F2ECDD" : ""}"><b>${fmt(o.n)}</b>${o.w > 70 && o.h > 46 ? `<span style="font-size:${Math.max(10, Math.min(19, o.w / 8.5))}px">${o.locked ? LOCK + " " : ""}${esc(o.label)}</span>` : ""}</div>`).join("");
+  } });
+
+// GRAVEYARD
 add({ id: "graveyard", bg: "#161827", fg: "var(--cream)",
-  x: () => `${D.graveyard.closed} PRs died in ${D.year}. ${D.graveyard.reverts ? `${D.graveyard.reverts} came back as reverts.` : "Zero reverts."} Gone, but not force-pushed.`,
+  x: () => `${D.graveyard.closed} of my PRs died in ${D.year} without merging. Gone, but not force-pushed.`,
   html: () => {
   const nums = D.graveyard.numbers || [], shown = nums.slice(0, 33);
-  const stone = (n, i) => `<svg viewBox="0 0 40 52" style="--d:${i}"><path d="M4 50 V18 a16 16 0 0 1 32 0 V50 Z" fill="#3A3F5C" stroke="#0E1020" stroke-width="2"/><text x="20" y="24" fill="#F2ECDD" opacity=".75" font-family="JetBrains Mono, monospace" font-size="7" font-weight="700" text-anchor="middle">RIP</text><text x="20" y="36" fill="#F2ECDD" opacity=".55" font-family="JetBrains Mono, monospace" font-size="6.5" text-anchor="middle">#${n}</text><rect x="0" y="48" width="40" height="4" fill="#2A5A3A"/></svg>`;
+  const stone = (n, i) => `<svg viewBox="0 0 40 52" style="--d:${i}"><path d="M4 50 V18 a16 16 0 0 1 32 0 V50 Z" fill="#3A3F5C" stroke="#0E1020" stroke-width="2"/><text x="20" y="24" fill="#F2ECDD" opacity=".75" font-family="JetBrains Mono, monospace" font-size="7" font-weight="700" text-anchor="middle">RIP</text><text x="20" y="36" fill="#F2ECDD" opacity=".55" font-family="JetBrains Mono, monospace" font-size="6.5" text-anchor="middle">#${Number(n) || ""}</text><rect x="0" y="48" width="40" height="4" fill="#2A5A3A"/></svg>`;
   return `
   <canvas class="fill" id="c"></canvas>
-  <div class="copy t" style="right:26cqw"><p class="k in">The graveyard</p><p class="h mega in" style="--d:1;color:var(--pink)">${count(D.graveyard.closed)}</p><p class="p in" style="--d:2">PRs closed without merging. ${D.graveyard.reverts ? `Plus <b>${D.graveyard.reverts}</b> revert${D.graveyard.reverts > 1 ? "s" : ""}, still haunting the history.` : "Not one revert. Suspiciously clean."}</p></div>
+  <div class="copy t" style="right:26cqw"><p class="k in">The graveyard</p><p class="h mega in" style="--d:1;color:var(--pink)">${count(D.graveyard.closed)}</p><p class="h md in" style="--d:2">PRs never made it.</p><p class="p in" style="--d:3">Closed without merging.${D.graveyard.reverts ? ` ${D.graveyard.reverts} more came back as a revert.` : " Not one revert."}</p></div>
   ${D.graveyard.reverts ? `<svg class="ghost" viewBox="0 0 60 70"><path d="M8 66 V28 a22 22 0 0 1 44 0 V66 l-7 -6 -7 6 -8 -6 -7 6 -8 -6 Z" fill="#F2ECDD" opacity=".92"/><circle cx="23" cy="28" r="3.5" fill="#161827"/><circle cx="37" cy="28" r="3.5" fill="#161827"/><ellipse cx="30" cy="40" rx="4" ry="5" fill="#161827"/></svg>` : ""}
   <div class="yard">${shown.map(stone).join("")}</div>
   <div class="copy b"><span class="punch in" style="--d:5;background:var(--pink)">Gone, but not force-pushed.</span></div>${sig()}`;
@@ -615,27 +679,9 @@ add({ id: "graveyard", bg: "#161827", fg: "var(--cream)",
   loop((ms) => { g.clearRect(0, 0, W, H); for (const f of F) { const x = ((f.x + ms * f.v) % (W + 2 * f.r)) - f.r, gr = g.createRadialGradient(x, f.y, 0, x, f.y, f.r); gr.addColorStop(0, "rgba(180,190,230,.13)"); gr.addColorStop(1, "rgba(180,190,230,0)"); g.fillStyle = gr; g.fillRect(x - f.r, f.y - f.r, f.r * 2, f.r * 2); } });
 } });
 
-// TOOLBOX: skills Claude reached for, and the user's own slash commands
-if (CL && ((CL.skills && CL.skills.length) || (CL.prompts.commands && CL.prompts.commands.length))) add({ id: "toolbox", bg: "var(--mint)", fg: "var(--ink)",
-  x: () => `My Claude Code toolbox this year. Most-used skill: ${CL.skills?.[0]?.[0] || "none"}. Most-typed command: /${CL.prompts.commands?.[0]?.[0] || "none"}.`,
-  html: () => {
-  const sk = CL.skills || [], cm = CL.prompts.commands || [], smax = Math.max(1, ...sk.map((x) => x[1]));
-  const crateCols = ["#11142A", "#2747FF", "#FF5B1F", "#FF9BC2", "#FFD84D", "#F2ECDD"];
-  return `
-  <div class="copy t"><p class="k in">Your agent's toolbox</p><p class="h lg in" style="--d:1">${sk[0] ? `${esc(sk[0][0])} ran ${fmt(sk[0][1])} times.` : "Your commands"}</p></div>
-  <div style="position:absolute;left:6cqw;right:6cqw;top:25cqh;display:grid;gap:1.5cqh">
-    <p class="k in" style="--d:2">Skills Claude reached for · last 30 days</p>
-    ${sk.map(([n, c], i) => `<div class="crate in" style="--d:${i + 3};width:${30 + (c / smax) * 70}%;background:${crateCols[i % 6]};color:${i === 0 || i === 1 ? "#F2ECDD" : "#11142A"}"><span>${esc(n)}</span><b>${fmt(c)}</b></div>`).join("")}
-  </div>
-  <div class="copy b">
-    <p class="k in" style="--d:9">Commands you typed most</p>
-    <div class="keys">${cm.slice(0, 5).map(([n, c], i) => `<span class="key pop" style="--d:${i + 10}">/${esc(n)}<i>×${fmt(c)}</i></span>`).join("")}</div>
-  </div>${sig()}`;
-} });
-
-// 14 SUMMARY: the share card is the slide itself
+// SUMMARY: the share card is the slide itself
 add({ id: "summary", bg: "var(--ink)", fg: "var(--cream)", hold: true,
-  x: () => `My ${D.year} in PRs: ${fmt(t.merged)} shipped, ${A.pct}% with an AI agent in the loop, ${fmt(D.slop.emDashes)} em dashes. I'm ${D.persona.name}.`,
+  x: () => `My ${D.year}: ${fmt(t.merged)} PRs shipped, ${A.pct}% with an AI agent in the loop, ${fmt(D.slop.emDashes)} em dashes${CL ? `, and I said please to Claude ${fmt(CL.prompts.words.please)} times` : ""}. I'm ${D.persona.name}.`,
   html: () => `
   <canvas class="fill" id="conf" style="z-index:5;pointer-events:none"></canvas>
   <div class="fill" style="height:34cqh;background:repeating-linear-gradient(90deg,rgba(0,0,0,.1) 0 7px,transparent 7px 22px),var(--orange)"></div>
@@ -645,8 +691,8 @@ add({ id: "summary", bg: "var(--ink)", fg: "var(--cream)", hold: true,
   <canvas id="sky" class="in" style="--d:4;position:absolute;left:6cqw;top:56cqh;width:88cqw;height:11cqh"></canvas>
   <div class="tiles" style="position:absolute;left:6cqw;right:6cqw;top:69cqh">
     <div class="tl pop" style="--d:5;background:var(--pink)"><b>${esc(D.persona.name.replace("The ", ""))}</b><span>PR personality</span></div>
-    <div class="tl pop" style="--d:6;background:var(--butter)"><b>${A.pct}%</b><span>agent-assisted PRs</span></div>
-    <div class="tl pop" style="--d:7;background:var(--mint)"><b>${D.speed.medianHours != null ? dur(D.speed.medianHours) : "n/a"}</b><span>median to merge</span></div>
+    <div class="tl pop" style="--d:6;background:var(--butter)"><b>${A.pct}%</b><span>agent in the loop</span></div>
+    <div class="tl pop" style="--d:7;background:var(--mint)"><b>${CL ? `×${fmt(CL.prompts.words.please)}` : D.speed.medianHours != null ? dur(D.speed.medianHours) : "n/a"}</b><span>${CL ? `said "please" to Claude` : "median to merge"}</span></div>
     <div class="tl pop" style="--d:8;background:var(--cream)"><b>${fmt(D.slop.emDashes)}</b><span>em dashes shipped</span></div>
   </div>${sig()}`,
   enter(el) {
@@ -661,7 +707,7 @@ add({ id: "summary", bg: "var(--ink)", fg: "var(--cream)", hold: true,
     });
   } });
 
-const ORDER = ["intro", "agents", "prompts", "toolbox", "slop", "bots", "opened", "persona", "clock", "speed", "biggest", "repos", "graveyard", "summary"];
+const ORDER = ["intro", "agents", "prompts", "skills", "slop", "bots", "opened", "persona", "biggest", "speed", "clock", "repos", "graveyard", "summary"];
 S.sort((a, b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id));
 
 // ---------- player ----------
@@ -672,6 +718,7 @@ const DURATION = 6000;
 
 function render(i, x = "50%", y = "50%", animate = true) {
   token++;
+  pinned = false;
   const s = S[i], sec = document.createElement("section");
   sec.className = "slide" + (animate ? " enter" : "");
   sec.style.cssText = `--bg:${s.bg};--fg:${s.fg};--x:${x};--y:${y}`;
@@ -715,7 +762,9 @@ const pt = (e) => { const r = player.getBoundingClientRect(); return [`${e.clien
 document.getElementById("prev").onclick = (e) => go(cur - 1, ...pt(e));
 document.getElementById("next").onclick = (e) => go(cur + 1, ...pt(e));
 player.addEventListener("pointerdown", (e) => { if (!e.target.closest("button:not(.tap button)")) setPaused(true); });
-addEventListener("pointerup", () => setPaused(false));
+// A slide can pin the pause (the date-range brush does, so the picked range stays on screen to share).
+let pinned = false;
+addEventListener("pointerup", () => { if (!pinned) setPaused(false); });
 addEventListener("keydown", (e) => {
   if (e.key === "ArrowRight") go(cur + 1, "85%", "50%");
   else if (e.key === "ArrowLeft") go(cur - 1, "15%", "50%");
@@ -729,7 +778,7 @@ privLabel();
 function toast(msg) { const el = document.getElementById("toast"); el.textContent = msg; el.classList.add("show"); setTimeout(() => el.classList.remove("show"), 2600); }
 async function snapshot() {
   const sec = slidesEl.lastElementChild;
-  return htmlToImage.toPng(sec, { pixelRatio: 1080 / sec.offsetWidth, cacheBust: false });
+  return htmlToImage.toPng(sec, { pixelRatio: 1080 / sec.offsetWidth, cacheBust: false, filter: (n) => !(n.classList && n.classList.contains("noexport")) });
 }
 function intent(text) { return open("https://x.com/intent/post?text=" + encodeURIComponent(text + "\n\nGet yours: npx shipyear"), "_blank", "noopener"); }
 // X's post link can only carry text, so the image goes on the clipboard and the user pastes it into the composer.

@@ -10,18 +10,28 @@ export function getToken() {
 }
 
 async function gql(token, query, variables, attempt = 0) {
-  const res = await fetch("https://api.github.com/graphql", {
-    method: "POST",
-    headers: { Authorization: `bearer ${token}`, "Content-Type": "application/json", "User-Agent": "shipyear" },
-    body: JSON.stringify({ query, variables }),
-  });
-  // GitHub's search API returns 502s under heavy nested queries; a smaller retry usually passes.
-  if ((res.status >= 500 || res.status === 403) && attempt < 5) {
-    await new Promise((r) => setTimeout(r, 1500 * (attempt + 1)));
+  let res;
+  try {
+    res = await fetch("https://api.github.com/graphql", {
+      method: "POST",
+      headers: { Authorization: `bearer ${token}`, "Content-Type": "application/json", "User-Agent": "shipyear" },
+      body: JSON.stringify({ query, variables }),
+      signal: AbortSignal.timeout(30000),
+    });
+  } catch (e) {
+    if (attempt < 3) return gql(token, query, variables, attempt + 1);
+    throw new Error(`Could not reach GitHub: ${e.message}`);
+  }
+  if (res.status === 401) throw new Error("GitHub rejected the token. Run `gh auth login` again, or check GITHUB_TOKEN.");
+  // Search returns 502s under heavy nested queries and 403s for secondary rate limits; both pass on a later retry.
+  if ((res.status >= 500 || res.status === 403 || res.status === 429) && attempt < 5) {
+    const wait = Number(res.headers.get("retry-after")) * 1000 || 1500 * 2 ** attempt;
+    await new Promise((r) => setTimeout(r, Math.min(wait, 60000)));
     return gql(token, query, variables, attempt + 1);
   }
-  const json = await res.json();
-  if (json.errors) throw new Error(json.errors.map((e) => e.message).join("; "));
+  const json = await res.json().catch(() => ({}));
+  // Orgs with SAML enforcement return partial data plus errors; keep what came back.
+  if (!json.data) throw new Error(json.errors?.map((e) => e.message).join("; ") || `GitHub returned HTTP ${res.status}`);
   return json.data;
 }
 
@@ -30,8 +40,8 @@ const PR_FIELDS = `
     number title body url createdAt mergedAt closedAt state additions deletions changedFiles headRefName
     repository { nameWithOwner isPrivate }
     commits(first: 10) { totalCount nodes { commit { message } } }
-    comments(first: 40) { totalCount nodes { author { login } body } }
-    reviews(first: 20) { totalCount nodes { author { login } state body } }
+    comments(first: 40) { totalCount nodes { author { login } } }
+    reviews(first: 20) { totalCount nodes { author { login } state } }
   }`;
 
 const SEARCH = `query($q: String!, $after: String) {

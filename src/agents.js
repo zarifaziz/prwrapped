@@ -1,7 +1,8 @@
-import { createReadStream, existsSync, readdirSync, statSync, readFileSync } from "node:fs";
+import { createReadStream, existsSync, readdirSync, readFileSync, statSync, openSync, readSync, closeSync } from "node:fs";
 import { createInterface } from "node:readline";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { publisherOf } from "./publishers.js";
 
 // Counted in the user's own prompts. Display text is what the story shows.
 export const PROMPT_WORDS = [
@@ -47,6 +48,7 @@ export function summarisePrompts(entries, year) {
     total, images, longest, words, hours,
     topRepeat: topRepeat && { text: topRepeat[0], count: topRepeat[1] },
     commands: [...commands.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6),
+    commandsAll: Object.fromEntries(commands),
   };
 }
 
@@ -65,19 +67,26 @@ async function scanTranscript(file, acc) {
   }
 }
 
-function listJsonl(dir, sinceMs) {
+// Symlinked folders are not followed, so a link loop can't recurse forever.
+export function listJsonl(dir, sinceMs) {
   const out = [];
-  if (!existsSync(dir)) return out;
-  for (const name of readdirSync(dir)) {
-    const p = join(dir, name);
-    const s = statSync(p);
-    if (s.isDirectory()) out.push(...listJsonl(p, sinceMs));
-    else if (name.endsWith(".jsonl") && s.mtimeMs >= sinceMs) out.push(p);
+  let entries = [];
+  try { entries = readdirSync(dir, { withFileTypes: true }); } catch { return out; }
+  for (const e of entries) {
+    const p = join(dir, e.name);
+    if (e.isDirectory()) out.push(...listJsonl(p, sinceMs));
+    else if (e.isFile() && e.name.endsWith(".jsonl")) { try { if (statSync(p).mtimeMs >= sinceMs) out.push(p); } catch {} }
   }
   return out;
 }
 
-export async function scanAgents(year, onProgress = () => {}) {
+export function firstLine(file) {
+  const fd = openSync(file, "r");
+  try { const buf = Buffer.alloc(65536); const n = readSync(fd, buf, 0, buf.length, 0); return buf.subarray(0, n).toString("utf8").split("\n", 1)[0]; }
+  finally { closeSync(fd); }
+}
+
+export async function scanAgents(year, onProgress = () => {}, { login = "" } = {}) {
   const home = homedir();
   const since = new Date(year, 0, 1).getTime();
   const result = { claude: null, codex: null };
@@ -89,7 +98,7 @@ export async function scanAgents(year, onProgress = () => {}) {
     }).filter(Boolean);
     const firstSeen = entries.reduce((m, e) => Math.min(m, e.timestamp || Infinity), Infinity);
     const files = listJsonl(join(home, ".claude", "projects"), since);
-    const acc = { absolutelyRight: 0, toolCalls: 0, tools: {}, skills: {} };
+    const acc = { absolutelyRight: 0, toolCalls: 0, tools: Object.create(null), skills: Object.create(null) };
     let done = 0;
     for (const f of files) {
       await scanTranscript(f, acc);
@@ -105,16 +114,18 @@ export async function scanAgents(year, onProgress = () => {}) {
       toolCalls: acc.toolCalls,
       topTools,
       skills: Object.entries(acc.skills).sort((a, b) => b[1] - a[1]).slice(0, 6),
+      skillUses: buildSkillBoard(acc.skills, summarisePrompts(entries, year).commandsAll, { login, folders: [...new Set(entries.map((e) => e.project).filter(Boolean))] }),
     };
   }
 
   const codexDir = join(home, ".codex", "sessions", String(year));
   if (existsSync(codexDir)) {
     const files = listJsonl(codexDir, 0);
-    const nicknames = {};
+    const nicknames = Object.create(null);
     let subagents = 0;
     for (const f of files) {
-      const first = readFileSync(f, "utf8").split("\n", 1)[0];
+      let first = "";
+      try { first = firstLine(f); } catch {}
       try {
         const meta = JSON.parse(first).payload || {};
         if (meta.agent_nickname) {
@@ -130,4 +141,19 @@ export async function scanAgents(year, onProgress = () => {}) {
     };
   }
   return result;
+}
+
+// Skill uses = times Claude invoked the skill (last 30 days of transcripts) plus times you typed it as /name.
+export function buildSkillBoard(skillCalls, typed, { login, folders }) {
+  const uses = {};
+  for (const [k, n] of Object.entries(skillCalls)) uses[k] = (uses[k] || 0) + n;
+  for (const [k, n] of Object.entries(typed || {})) if (uses[k] || n >= 3) uses[k] = (uses[k] || 0) + n;
+  return Object.entries(uses).sort((a, b) => b[1] - a[1]).slice(0, 24)
+    .map(([name, n]) => ({ name, uses: n, publisher: publisherOf(name, { login, folders }) }));
+}
+
+export function summariseSkills(all) {
+  const pubs = {};
+  for (const s of all) { const p = (pubs[s.publisher.id] ||= { ...s.publisher, skills: 0, uses: 0 }); p.skills++; p.uses += s.uses; }
+  return { top: all.slice(0, 7), publishers: Object.values(pubs).sort((a, b) => b.uses - a.uses).slice(0, 4) };
 }

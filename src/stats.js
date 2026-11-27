@@ -1,5 +1,6 @@
 // Turns raw GitHub PRs and local agent stats into the data each story slide needs.
 // Pure: no I/O, so tests can pin the exact output.
+import { agentInLoop } from "./presence.js";
 
 const BOT_LOGINS = /(\[bot\]$|^(coderabbitai|copilot|copilot-pull-request-reviewer|github-actions|sonarcloud|codecov|vercel|netlify|graphite-app|cursor|claude|devin-ai-integration|sourcery-ai|greptile-apps|ellipsis-dev|qodo-merge-pro|renovate|dependabot)$)/i;
 
@@ -111,7 +112,19 @@ export function workdaysSoFar(year, now) {
   return n;
 }
 
-export function buildStory({ viewer, prs, reviewedCount = 0, agents = {}, year, timeZone = "UTC", now = new Date() }) {
+// Strips everything identifying about private repos before the story is written to disk,
+// so index.html is safe to share even though the browser can't un-hide anything.
+export function redactPrivate(story) {
+  const s = structuredClone(story);
+  const hide = (o) => { if (o && o.repo?.private) { o.title = null; o.url = null; o.quote = null; o.repo = { name: "private", private: true }; } return o; };
+  hide(s.speed.fastest); hide(s.speed.slowest); hide(s.biggest); hide(s.mostDiscussed);
+  s.graveyard.revertTitles = s.graveyard.revertTitles.map(hide);
+  s.slop.top = s.slop.top.map(hide);
+  s.repos = s.repos.map((r) => (r.private ? { name: "private", private: true, n: r.n } : r));
+  return s;
+}
+
+export function buildStory({ viewer, prs, reviewedCount = 0, agents = {}, presence = null, year, timeZone = "UTC", now = new Date() }) {
   const workdays = workdaysSoFar(year, now);
   const merged = prs.filter((p) => p.mergedAt);
   const closed = prs.filter((p) => !p.mergedAt && p.state === "CLOSED");
@@ -124,6 +137,13 @@ export function buildStory({ viewer, prs, reviewedCount = 0, agents = {}, year, 
     const d = localParts(p.mergedAt, timeZone).date;
     const i = Math.round((Date.parse(d + "T00:00:00Z") - start) / 86400000);
     if (i >= 0 && i < days) daily[i]++;
+  }
+  const openedDaily = Array(days).fill(0), closedDaily = Array(days).fill(0);
+  for (const p of prs) {
+    const i = Math.round((Date.parse(localParts(p.createdAt, timeZone).date + "T00:00:00Z") - start) / 86400000);
+    if (i < 0 || i >= days) continue;
+    openedDaily[i]++;
+    if (!p.mergedAt && p.state === "CLOSED") closedDaily[i]++;
   }
   const bestIdx = daily.indexOf(Math.max(...daily));
   let streak = 0, run = 0;
@@ -175,8 +195,14 @@ export function buildStory({ viewer, prs, reviewedCount = 0, agents = {}, year, 
 
   // Agents in the PRs.
   const agentCounts = {};
-  let agentPrs = 0;
-  for (const p of prs) { const a = agentOf(p); if (a) { agentPrs++; agentCounts[a] = (agentCounts[a] || 0) + 1; } }
+  let agentPrs = 0, signedPrs = 0, inLoopOnly = 0;
+  for (const p of prs) {
+    const a = agentOf(p);
+    if (a) { signedPrs++; agentCounts[a] = (agentCounts[a] || 0) + 1; }
+    const loop = !a && agentInLoop(p, presence);
+    if (loop) inLoopOnly++;
+    if (a || loop) agentPrs++;
+  }
 
   // Slop.
   const scored = prs.filter((p) => p.body && p.body.length > 200).map((p) => ({ p, ...slopScore(p.body) })).filter((x) => x.score > 0).sort((a, b) => b.score - a.score);
@@ -208,7 +234,7 @@ export function buildStory({ viewer, prs, reviewedCount = 0, agents = {}, year, 
       reviewed: reviewedCount, repos: repos.length,
       workdays, perWorkday: workdays ? Math.round((prs.length / workdays) * 10) / 10 : 0,
     },
-    calendar: { daily, best: { date: new Date(start + bestIdx * 86400000).toISOString().slice(0, 10), n: daily[bestIdx] }, streak, activeDays },
+    calendar: { daily, openedDaily, closedDaily, today: localParts(now.toISOString(), timeZone).date, best: { date: new Date(start + bestIdx * 86400000).toISOString().slice(0, 10), n: daily[bestIdx] }, streak, activeDays },
     clock: { hours, weekdays, weekend, ...clock },
     types, persona: { type: topType, ...PERSONAS[topType] },
     speed: {
@@ -222,6 +248,8 @@ export function buildStory({ viewer, prs, reviewedCount = 0, agents = {}, year, 
     otherRepoPrs: repos.slice(8).reduce((n, r) => n + r.n, 0),
     agents: {
       prs: agentPrs, pct: prs.length ? Math.round((agentPrs / prs.length) * 100) : 0,
+      signed: signedPrs, signedPct: prs.length ? Math.round((signedPrs / prs.length) * 100) : 0, inLoopOnly,
+      logsSince: presence?.since ? new Date(presence.since).toISOString().slice(0, 10) : null,
       by: Object.entries(agentCounts).sort((a, b) => b[1] - a[1]).map(([agent, n]) => ({ agent, n })),
       local: agents,
     },
