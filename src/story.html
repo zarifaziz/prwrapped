@@ -86,6 +86,12 @@ body{background:radial-gradient(1200px 800px at 50% 30%,#151a3a,var(--dock));col
 .pubs .pub img{width:clamp(22px,4cqw,30px);height:clamp(22px,4cqw,30px)}
 .pubs .pub small{font-weight:400;opacity:.65;margin-left:4px}
 .crate .who{display:flex;align-items:center;gap:8px;min-width:0}
+.ptable{position:absolute;left:6cqw;right:6cqw;top:27cqh;display:grid;grid-template-columns:repeat(3,1fr);gap:1.6cqw}
+.el{position:relative;aspect-ratio:1/1.05;border-radius:6px;border:2.5px solid var(--ink);box-shadow:0 5px 0 var(--ink);padding:1.4cqw 1.6cqw;display:flex;flex-direction:column;justify-content:flex-end;overflow:hidden}
+.el .z{position:absolute;top:1.2cqw;left:1.6cqw;font-family:var(--mono);font-weight:700;font-size:clamp(11px,2.3cqw,18px)}
+.el .g{position:absolute;top:1cqw;right:1.6cqw;font-family:var(--display);font-weight:800;font-size:clamp(14px,3.4cqw,26px);opacity:.7}
+.el b{font-family:var(--display);font-weight:800;font-size:11cqw;line-height:.85;letter-spacing:-.04em}
+.el .nm{font-family:var(--mono);font-size:clamp(8px,1.5cqw,12px);font-weight:700;letter-spacing:.06em;text-transform:uppercase;margin-top:.6cqw}
 .files{display:flex;flex-wrap:wrap;gap:4px;max-width:88cqw}
 .files svg{width:clamp(10px,2.1cqw,16px);height:auto;opacity:0;transform:translateY(8px)}
 .on .files svg{animation:rise .4s cubic-bezier(.2,.9,.2,1) forwards;animation-delay:calc(var(--d) * 12ms + 600ms)}
@@ -210,7 +216,7 @@ body{background:radial-gradient(1200px 800px at 50% 30%,#151a3a,var(--dock));col
 .yard{position:absolute;left:5cqw;right:5cqw;top:40cqh;bottom:17cqh;display:flex;flex-wrap:wrap;align-content:flex-end;justify-content:center;gap:1.2cqh 1.2cqw}
 .yard svg{width:7.4cqw;height:auto;opacity:0;transform:translateY(30px)}
 .on .yard svg{animation:rise .6s cubic-bezier(.2,.9,.2,1) forwards;animation-delay:calc(var(--d) * 50ms + 400ms)}
-.ghost{position:absolute;right:7cqw;top:14cqh;width:15cqw;animation:float 3.5s ease-in-out infinite}
+.ghost{position:absolute;right:12cqw;top:38cqh;width:13cqw;animation:float 3.5s ease-in-out infinite}
 
 /* share slide */
 .tiles{display:grid;grid-template-columns:1fr 1fr;gap:1.4cqw}
@@ -242,6 +248,8 @@ body{background:radial-gradient(1200px 800px at 50% 30%,#151a3a,var(--dock));col
 </main>
 <script>
 const D = /*__DATA__*/null;
+const ASSETS = /*__ASSETS__*/{};
+const bgImg = (name, fallback) => (/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(ASSETS[name] || "") ? `${fallback} url(${ASSETS[name]}) center / cover no-repeat` : fallback);
 const fmt = (n) => Number(n).toLocaleString("en-US");
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const safeImg = (u) => (typeof u === "string" && /^data:image\/(png|jpeg|gif|webp);base64,[A-Za-z0-9+/=]+$/.test(u) ? u : "");
@@ -261,7 +269,7 @@ const PLURAL = { fix: "fixes", feat: "features", refactor: "refactors", test: "t
 // One punchline per stretch of the day, so the clock slide fits whoever opens it.
 const clockLine = (h) => h < 5 ? "Sleep is a suggestion." : h < 9 ? "Shipped before standup." : h < 12 ? "Coffee-powered merges." : h < 14 ? "Lunch is for people without PRs." : h < 17 ? "Post-lunch lock-in." : h < 20 ? "One more PR before dinner." : h < 22 ? "The evening shift is real." : "Ship now, sleep later.";
 const agentTag = A.pct >= 50 ? "Agent Whisperer" : A.pct >= 20 ? "Cyborg" : "Hand-Crafted";
-const sig = (dark) => `<div class="sig"><span>${AV ? `<img src="${AV}" alt="">` : ""}@${esc(D.viewer.login)} · Shipyear ${D.year}</span><em>npx shipyear</em></div>`;
+const sig = (color) => `<div class="sig"${color ? ` style="color:${color}"` : ""}><span>${AV ? `<img src="${AV}" alt="">` : ""}@${esc(D.viewer.login)} · Shipyear ${D.year}</span><em>npx shipyear</em></div>`;
 
 let token = 0;
 function loop(draw) {
@@ -290,35 +298,19 @@ const S = [];
 const add = (s) => S.push(s);
 
 // INTRO
-add({ id: "intro", bg: "var(--orange)", fg: "var(--ink)",
+add({ id: "intro", bg: bgImg("intro-bg", "var(--orange)"), fg: "var(--ink)",
   x: () => `I shipped ${fmt(t.merged)} PRs in ${D.year}. My agents kept the receipts.`,
   html: () => `
-  <canvas class="fill" id="c"></canvas>
   <div class="copy t"><p class="k in">Shipyear ${D.year}</p></div>
-  <div class="badge pop" style="--d:1">
-    <svg class="spin" viewBox="0 0 300 300" aria-hidden="true"><defs><path id="ring" d="M150,150 m-134,0 a134,134 0 1,1 268,0 a134,134 0 1,1 -268,0"/></defs>
-      <text font-family="JetBrains Mono, monospace" font-size="15" font-weight="700" letter-spacing="4" fill="#11142A"><textPath href="#ring">SHIPYEAR ${D.year} ✦ @${esc(D.viewer.login).toUpperCase()} ✦ ${fmt(t.merged)} SHIPPED ✦ </textPath></text></svg>
+  <div class="badge pop" style="--d:1;top:31%;width:46cqw">
+    <svg viewBox="0 0 300 300" aria-hidden="true"><defs><path id="ring" d="M150,150 m-134,0 a134,134 0 1,1 268,0 a134,134 0 1,1 -268,0"/></defs>
+      <text font-family="JetBrains Mono, monospace" font-size="15" font-weight="700" fill="#11142A"><textPath href="#ring" textLength="828" lengthAdjust="spacing">SHIPYEAR ${D.year} ✦ @${esc(D.viewer.login).toUpperCase()} ✦ ${fmt(t.merged)} SHIPPED ✦</textPath></text></svg>
     <div class="av">${AV ? `<img src="${AV}" alt="">` : ""}</div>
-    <div class="stamp"><span>${fmt(t.merged)}<small>SHIPPED</small></span></div>
   </div>
-  <div class="copy b" style="bottom:27cqh">
+  <div class="copy b" style="bottom:auto;top:56cqh">
     <p class="h lg in" style="--d:3">@${esc(D.viewer.login)} shipped ${fmt(t.merged)} PRs this year.</p>
     <p class="h md in" style="--d:4;opacity:.75">Here's what you and your agents got up to.</p>
-  </div>${sig()}`,
-  enter(el) {
-    const { g, W, H } = canvas(el, "#c");
-    const cols = 9, cw = W / cols, ch = cw * 0.42, heights = Array(cols).fill(0), boxes = [];
-    for (let i = 0; i < 60; i++) {
-      const c = Math.floor(rnd(i + 1) * cols); if (heights[c] > 1 + (c % 2)) continue;
-      const lvl = heights[c]++;
-      boxes.push({ x: c * cw + 2, ty: H * 0.9 - (lvl + 1) * (ch + 2), d: 300 + i * 60 + rnd(i + 9) * 200, col: ["#11142A", "#2747FF", "#FF9BC2", "#FFD84D", "#F2ECDD"][i % 5] });
-    }
-    loop((ms) => {
-      g.clearRect(0, 0, W, H); let busy = false;
-      for (const b of boxes) { const u = (ms - b.d) / 900; if (u < 1) busy = true; if (u <= 0) continue; container(g, b.x, -ch + (b.ty + ch) * bounce(u), cw - 4, ch, b.col); }
-      return busy;
-    });
-  } });
+  </div><div class="fill" style="top:auto;height:12cqh;background:linear-gradient(transparent,rgba(17,20,42,.92) 55%);z-index:6"></div>${sig("var(--cream)")}` });
 
 // AGENTS: signed by the agent, or opened soon after you prompted an agent in that repo
 if (A.prs || CL || CX) add({ id: "agents", bg: "var(--ink)", fg: "var(--cream)",
@@ -383,7 +375,7 @@ if (SB && SB.top.length) add({ id: "skills", bg: "var(--mint)", fg: "var(--ink)"
   <div class="copy t"><p class="k in">Your agent's favourite skills</p><p class="h lg in" style="--d:1">The skills that did the work.</p>
     <p class="p in" style="--d:2">Ranked by uses: Claude reaching for them, plus you typing /skill.</p></div>
   <div style="position:absolute;left:6cqw;right:6cqw;top:27cqh;display:grid;gap:1.2cqh">
-    ${SB.top.slice(0, 6).map((s, i) => { const bg = colorOf[s.publisher.id] || "#F2ECDD", dark = bg === "#11142A" || bg === "#2747FF";
+    ${SB.top.slice(0, 5).map((s, i) => { const bg = colorOf[s.publisher.id] || "#F2ECDD", dark = bg === "#11142A" || bg === "#2747FF";
       return `<div class="crate in" style="--d:${i + 3};width:${42 + (s.uses / max) * 58}%;background:${bg};color:${dark ? "#F2ECDD" : "#11142A"}"><span class="who"><span>${esc(s.name)}</span><span class="pub">${avatarOf(s.publisher) ? `<img src="${avatarOf(s.publisher)}" alt="">` : ""}${label(s.publisher)}</span></span><b>${fmt(s.uses)}</b></div>`; }).join("")}
   </div>
   <div class="copy b">
@@ -393,37 +385,24 @@ if (SB && SB.top.length) add({ id: "skills", bg: "var(--mint)", fg: "var(--ink)"
   </div>${sig()}`;
 } });
 
-// SLOP
-if (D.slop.emDashes) add({ id: "slop", bg: "var(--cream)", fg: "var(--ink)",
-  x: () => `My PR descriptions contained ${fmt(D.slop.emDashes)} em dashes this year. I do not know how to type an em dash.`,
+// SLOP: the periodic table of AI writing tells found in your PR descriptions
+const plural = (w) => (/"$/.test(w) ? w : /(x|sh|ch|s)$/.test(w) ? w + "es" : w + "s");
+const TELLS = (D.slop.tells || []).slice().sort((a, b) => b.n - a.n).slice(0, 6);
+if (TELLS.length) add({ id: "slop", bg: "var(--cream)", fg: "var(--ink)",
+  x: () => `The periodic table of my PR descriptions this year: ${TELLS.slice(0, 3).map((x) => `${fmt(x.n)} ${x.n === 1 ? x.name : plural(x.name)}`).join(", ")}. I'm not saying a model wrote them.`,
   html: () => {
-  const per1k = (D.slop.emDashes / Math.max(1, D.slop.descWords)) * 1000;
-  const verdict = per1k < 2 ? "Human" : per1k < 6 ? "Suspicious" : "Clanker";
+  const total = TELLS.reduce((s, x) => s + x.n, 0), per1k = (total / Math.max(1, D.slop.descWords)) * 1000;
+  const verdict = per1k < 4 ? "Human" : per1k < 15 ? "Suspicious" : "Clanker";
+  const cols = ["#FF5B1F", "#FFD84D", "#7CE0A3", "#FF9BC2", "#2747FF", "#E9E3FF"];
   return `
-  <canvas class="fill" id="c"></canvas>
-  <div class="copy t">
-    <p class="k in">The slop-o-meter</p>
-    <p class="h mega in" style="--d:1;color:var(--orange)">${count(D.slop.emDashes)}</p>
-    <p class="h md in" style="--d:2">em dashes in your PR descriptions.</p>
-    <p class="p in" style="--d:3">That's ${per1k.toFixed(1)} per 1,000 words. Your keyboard doesn't even have that key.</p>
-    <div class="in" style="--d:4;display:grid;gap:4px;margin-top:6px"><div class="meter"><i style="--w:${Math.min(100, Math.max(6, per1k * 10))}%"></i></div><div class="legend" style="justify-content:space-between"><span>human</span><span>suspicious</span><span>clanker</span></div></div>
-    <span class="punch in" style="--d:5;margin-top:6px">Verdict: ${verdict}</span>
+  <div class="copy t"><p class="k in">The slop-o-meter</p><p class="h lg in" style="--d:1">The periodic table of slop.</p>
+    <p class="p in" style="--d:2">The tells a model leaves behind, counted across your PR descriptions.</p></div>
+  <div class="ptable">${TELLS.map((x, i) => `<div class="el pop" style="--d:${i + 3};background:${cols[i]};${cols[i] === "#2747FF" ? "color:#F2ECDD" : ""}">
+      <span class="z">${fmt(x.n)}</span><span class="g">${esc(x.glyph)}</span><b>${esc(x.sym)}</b><span class="nm">${esc(x.n === 1 ? x.name : plural(x.name))}</span></div>`).join("")}</div>
+  <div class="copy b">
+    <div class="in" style="--d:10;display:grid;gap:4px"><div class="meter"><i style="--w:${Math.min(100, Math.max(6, (per1k / 25) * 100))}%"></i></div><div class="legend" style="justify-content:space-between"><span>human</span><span>suspicious</span><span>clanker</span></div></div>
+    <span class="punch in" style="--d:11">Verdict: ${verdict}. ${per1k.toFixed(0)} tells per 1,000 words.</span>
   </div>${sig()}`;
-}, enter(el) {
-  const { g, W, H } = canvas(el, "#c"), n = Math.min(1400, D.slop.emDashes), col = 7, hm = Array(Math.ceil(W / col) + 1).fill(0), base = H * 0.89;
-  const P = Array.from({ length: n }, (_, i) => ({ x: rnd(i) * (W - 14) + 7, d: 900 + rnd(i + 1) * 5200, v: 0.25 + rnd(i + 2) * 0.25, rot: (rnd(i + 3) - 0.5) * 0.6, land: null }));
-  loop((ms) => {
-    g.clearRect(0, 0, W, H); g.fillStyle = "#11142A";
-    for (const p of P) {
-      if (ms < p.d) continue;
-      if (p.land == null) {
-        const y = (ms - p.d) * p.v, ci = Math.floor(p.x / col), floor = base - hm[ci] * 3.1;
-        if (y >= floor) { p.land = floor; hm[ci]++; }
-        else { g.save(); g.translate(p.x, y); g.rotate(p.rot * Math.sin(ms / 300 + p.x)); g.fillRect(-6, -1.3, 12, 2.6); g.restore(); continue; }
-      }
-      g.fillRect(p.x - 6, p.land, 12, 2.6);
-    }
-  });
 } });
 
 // BOTS
@@ -435,7 +414,7 @@ if (D.bots.comments) add({ id: "bots", bg: "var(--cobalt)", fg: "var(--cream)",
   const human = `<svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="9" fill="#F2ECDD"/><circle cx="9" cy="12" r="1.3" fill="#2747FF"/><circle cx="15" cy="12" r="1.3" fill="#2747FF"/><path d="M8.5 16 q3.5 3 7 0" stroke="#2747FF" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg>`;
   return `
   <div class="copy t"><p class="k in">Your PR reviewers</p><p class="h mega in" style="--d:1">${botCells}%</p><p class="h md in" style="--d:2">of your PR comments came from bots.</p><p class="p in" style="--d:3"><b>${fmt(D.bots.comments)}</b> from bots. <b>${fmt(D.bots.humanComments)}</b> from people with a pulse.</p></div>
-  <div class="waffle" style="top:46cqh">${Array.from({ length: 100 }, (_, i) => (i < botCells ? robot : human).replace("<svg", `<svg style="--d:${i}"`)).join("")}</div>
+  <div class="waffle" style="top:38cqh">${Array.from({ length: 100 }, (_, i) => (i < botCells ? robot : human).replace("<svg", `<svg style="--d:${i}"`)).join("")}</div>
   <div class="copy b">${D.bots.top[0] ? `<span class="punch in" style="--d:5">Top reviewer: ${esc(D.bots.top[0].login)} (${fmt(D.bots.top[0].n)} comments)</span>` : ""}</div>${sig()}`;
 } });
 
@@ -606,33 +585,39 @@ if (D.speed.medianHours != null) add({ id: "speed", bg: "var(--butter)", fg: "va
   requestAnimationFrame(() => (el.querySelector("#needle").style.transform = `rotate(${a}deg)`));
 } });
 
-// CLOCK: a real 12-hour face. AM hours on the inner ring, PM hours on the outer ring.
-add({ id: "clock", bg: "var(--ink)", fg: "var(--cream)",
+// CLOCK: a retro starburst wall clock. Rays outside the dial are PM hours, the small burst inside is AM hours.
+add({ id: "clock", bg: bgImg("clock-bg", "var(--ink)"), fg: "var(--cream)",
   x: () => { const hs = D.clock.hours, peak = hs.indexOf(Math.max(...hs)); return `My peak shipping hour in ${D.year} was ${peak % 12 || 12}${peak < 12 ? "am" : "pm"}. ${clockLine(peak)}`; },
   html: () => {
-  const hs = D.clock.hours, max = Math.max(1, ...hs), C = 200;
-  const ang = (h) => ((h % 12) / 12) * Math.PI * 2 - Math.PI / 2;
-  const bar = (h, r0, len, col, w, i) => {
-    const a = ang(h), r1 = r0 + Math.max(2, (hs[h] / max) * len);
-    return `<line x1="${C + Math.cos(a) * r0}" y1="${C + Math.sin(a) * r0}" x2="${C + Math.cos(a) * r1}" y2="${C + Math.sin(a) * r1}" stroke="${col}" stroke-width="${w}" stroke-linecap="round" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1"><animate attributeName="stroke-dashoffset" to="0" dur=".8s" begin="${0.4 + i * 0.05}s" fill="freeze" calcMode="spline" keySplines=".2 .9 .2 1" keyTimes="0;1"/></line>`;
+  const hs = D.clock.hours, max = Math.max(1, ...hs), C = 200, R = 112;
+  const pol = (deg, r) => [C + Math.cos(((deg - 90) * Math.PI) / 180) * r, C + Math.sin(((deg - 90) * Math.PI) / 180) * r];
+  const ray = (h, r0, len, col, w, ball, i) => {
+    const n = hs[h], deg = (h % 12) * 30, [x0, y0] = pol(deg, r0), [x1, y1] = pol(deg, r0 + 6 + (n / max) * len);
+    return `<g opacity="0"><animate attributeName="opacity" to="1" dur=".35s" begin="${0.4 + i * 0.05}s" fill="freeze"/>
+      <line x1="${x0}" y1="${y0}" x2="${x1}" y2="${y1}" stroke="${col}" stroke-width="${w}" stroke-linecap="round"/>${ball ? `<circle cx="${x1}" cy="${y1}" r="${ball}" fill="${col}"/>` : ""}</g>`;
   };
-  const am = Array.from({ length: 12 }, (_, h) => bar(h, 52, 52, "#FF9BC2", 10, h)).join("");
-  const pm = Array.from({ length: 12 }, (_, h) => bar(h + 12, 120, 66, "#FFD84D", 13, h + 12)).join("");
-  const ticks = Array.from({ length: 12 }, (_, h) => { const a = ang(h); return `<line x1="${C + Math.cos(a) * 196}" y1="${C + Math.sin(a) * 196}" x2="${C + Math.cos(a) * (h % 3 ? 202 : 208)}" y2="${C + Math.sin(a) * (h % 3 ? 202 : 208)}" stroke="#F2ECDD" stroke-width="${h % 3 ? 2 : 4}" opacity=".6"/>`; }).join("");
-  const nums = [[0, "12"], [3, "3"], [6, "6"], [9, "9"]].map(([h, l]) => { const a = ang(h); return `<text x="${C + Math.cos(a) * 224}" y="${C + Math.sin(a) * 224 + 7}" fill="#F2ECDD" font-family="Bricolage Grotesque, sans-serif" font-weight="800" font-size="20" text-anchor="middle">${l}</text>`; }).join("");
-  const peak = hs.indexOf(max), pa = ((peak % 12) / 12) * 360, label = `${peak % 12 || 12}${peak < 12 ? "am" : "pm"}`;
+  const pm = Array.from({ length: 12 }, (_, h) => ray(h + 12, R + 6, 70, "#FFD84D", 7, 8, h)).join("");
+  const am = Array.from({ length: 12 }, (_, h) => ray(h, 22, 40, "#FF9BC2", 5, 0, h + 12)).join("");
+  const dots = Array.from({ length: 12 }, (_, h) => { if (h % 3 === 0) return ""; const [x, y] = pol(h * 30, 96); return `<circle cx="${x}" cy="${y}" r="3.2" fill="#11142A"/>`; }).join("");
+  const nums = [[0, "12"], [3, "3"], [6, "6"], [9, "9"]].map(([h, l]) => { const [x, y] = pol(h * 30, 92); return `<text x="${x}" y="${y + 9}" fill="#11142A" font-family="Bricolage Grotesque, sans-serif" font-weight="800" font-size="27" text-anchor="middle">${l}</text>`; }).join("");
+  const peak = hs.indexOf(max), label = `${peak % 12 || 12}${peak < 12 ? "am" : "pm"}`, ha = (peak % 12) * 30;
+  const next = (peak + 1) % 24, nextLabel = `${next % 12 || 12}${next < 12 ? "am" : "pm"}`;
   return `
   <div class="copy t"><p class="k in">When you ship</p><p class="h xl in" style="--d:1">You ship hardest at ${label}.</p></div>
-  <svg viewBox="-40 -40 480 480" style="position:absolute;left:2cqw;top:28cqh;width:60cqw" role="img" aria-label="PRs opened by hour, on a clock face">
-    <circle cx="200" cy="200" r="204" fill="#171B38"/>
-    ${ticks}${nums}${pm}${am}
-    <g transform="rotate(${pa} 200 200)"><line x1="200" y1="200" x2="200" y2="84" stroke="#FF5B1F" stroke-width="7" stroke-linecap="round"/></g>
-    <circle cx="200" cy="200" r="40" fill="#11142A" stroke="#FF5B1F" stroke-width="3"/>
-    <text x="200" y="206" fill="#F2ECDD" font-family="Bricolage Grotesque, sans-serif" font-weight="800" font-size="22" text-anchor="middle">${label}</text>
+  <svg viewBox="0 0 400 400" style="position:absolute;left:3cqw;top:27cqh;width:62cqw" role="img" aria-label="PRs opened by hour, on a starburst clock">
+    ${pm}
+    <circle cx="200" cy="200" r="${R}" fill="#F2ECDD"/>
+    <circle cx="200" cy="200" r="${R}" fill="none" stroke="#FF5B1F" stroke-width="6"/>
+    ${am}${dots}${nums}
+    <g transform="rotate(${ha} 200 200)"><line x1="200" y1="210" x2="200" y2="150" stroke="#11142A" stroke-width="9" stroke-linecap="round"/></g>
+    <line x1="200" y1="212" x2="200" y2="112" stroke="#11142A" stroke-width="5" stroke-linecap="round"/>
+    <g><animateTransform attributeName="transform" type="rotate" from="0 200 200" to="360 200 200" dur="60s" repeatCount="indefinite"/>
+      <line x1="200" y1="226" x2="200" y2="104" stroke="#FF5B1F" stroke-width="2.2"/><circle cx="200" cy="226" r="5" fill="#FF5B1F"/></g>
+    <circle cx="200" cy="200" r="7" fill="#FF5B1F" stroke="#11142A" stroke-width="2"/>
   </svg>
-  <div class="side" style="top:34cqh;width:30cqw;color:var(--cream)">
-    <div class="stat in" style="--d:3;border-color:var(--cream)"><p class="h" style="color:var(--butter)">${fmt(max)}</p><p class="k">PRs opened in that hour</p></div>
-    <div class="legend in" style="--d:4;flex-direction:column"><span><i style="background:var(--butter)"></i>PM, outer ring</span><span><i style="background:var(--pink)"></i>AM, inner ring</span></div>
+  <div class="side" style="top:33cqh;right:5cqw;width:28cqw;color:var(--cream)">
+    <div class="stat in" style="--d:3;border-color:var(--cream)"><p class="h" style="color:var(--butter)">${fmt(max)}</p><p class="k">PRs opened between ${label} and ${nextLabel}</p></div>
+    <div class="legend in" style="--d:4;flex-direction:column;gap:8px"><span><i style="background:var(--butter);border-radius:50%"></i>PM hours, outer rays</span><span><i style="background:var(--pink)"></i>AM hours, inner burst</span><span style="opacity:.7">Longer ray, more PRs</span></div>
   </div>
   <div class="copy b"><span class="punch in" style="--d:6">${clockLine(peak)}</span></div>${sig()}`;
 } });
@@ -661,7 +646,7 @@ if (D.repos.length) add({ id: "repos", bg: "var(--cream)", fg: "var(--ink)",
   } });
 
 // GRAVEYARD
-add({ id: "graveyard", bg: "#161827", fg: "var(--cream)",
+add({ id: "graveyard", bg: bgImg("grave-bg", "#161827"), fg: "var(--cream)",
   x: () => `${D.graveyard.closed} of my PRs died in ${D.year} without merging. Gone, but not force-pushed.`,
   html: () => {
   const nums = D.graveyard.numbers || [], shown = nums.slice(0, 33);

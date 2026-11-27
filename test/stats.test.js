@@ -125,3 +125,12 @@ test("bots are named only when well known; custom bots stay anonymous", () => {
   const s = buildStory({ viewer: { login: "me" }, prs, year: 2026, now: new Date("2026-04-05T00:00:00Z") });
   assert.deepEqual(s.bots.top, [{ login: "a custom bot", n: 2 }, { login: "coderabbitai", n: 1 }]);
 });
+
+test("slop tells count each typographic tell across PR descriptions", () => {
+  const prs = [
+    pr({ body: "This PR adds **two** things — fast → safe.\n- [x] tested\n- [ ] docs" }),
+    pr({ body: "## Summary\nMore — and more. 🤖 Generated" }),
+  ];
+  const s = buildStory({ viewer: { login: "me" }, prs, year: 2026, now: new Date("2026-04-05T00:00:00Z") });
+  assert.deepEqual(s.slop.tells.map((x) => [x.sym, x.n]), [["Em", 2], ["Bd", 1], ["Cx", 1], ["Ar", 1], ["Tp", 1], ["Rb", 1], ["Sm", 1]]);
+});

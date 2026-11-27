@@ -33,6 +33,19 @@ const TYPES = [
   ["chore", /^(chore|build|ci|deps?)\b|\b(bump|upgrade|deps|dependenc|ci|lint|config)\b/i],
 ];
 
+// Typographic tells of model-written text, shown as a periodic table. n counts occurrences in PR descriptions.
+export const TELLS = [
+  { sym: "Em", glyph: "—", name: "em dash", count: (b) => b.split("—").length - 1 },
+  { sym: "Bd", glyph: "B", name: "bold phrase", count: (b) => Math.floor((b.split("**").length - 1) / 2) },
+  { sym: "Cx", glyph: "☑", name: "ticked box", count: (b) => (b.match(/^\s*[-*] \[x\]/gim) || []).length },
+  { sym: "Ar", glyph: "→", name: "arrow", count: (b) => b.split("→").length - 1 },
+  { sym: "Tp", glyph: "PR", name: '"this PR"', count: (b) => (b.match(/\bthis pr\b/gi) || []).length },
+  { sym: "Rb", glyph: "🤖", name: "robot emoji", count: (b) => b.split("🤖").length - 1 },
+  { sym: "Ck", glyph: "✅", name: "check emoji", count: (b) => b.split("✅").length - 1 },
+  { sym: "Fu", glyph: "↻", name: '"follow-up"', count: (b) => (b.match(/\bfollow-ups?\b/gi) || []).length },
+  { sym: "Sm", glyph: "##", name: "## Summary heading", count: (b) => (b.match(/^#{1,3}\s*summary/gim) || []).length },
+];
+
 export const PERSONAS = {
   fix: { name: "The Fixer", line: "Something broke. You were already on it." },
   feat: { name: "The Builder", line: "You shipped new things, mostly." },
@@ -210,6 +223,7 @@ export function buildStory({ viewer, prs, reviewedCount = 0, agents = {}, presen
   // Slop.
   const scored = prs.filter((p) => p.body && p.body.length > 200).map((p) => ({ p, ...slopScore(p.body) })).filter((x) => x.score > 0).sort((a, b) => b.score - a.score);
   const emDashes = prs.reduce((n, p) => n + ((p.body || "").split("—").length - 1), 0);
+  const tells = TELLS.map((t) => ({ sym: t.sym, glyph: t.glyph, name: t.name, n: prs.reduce((s, p) => s + t.count(p.body || ""), 0) })).filter((t) => t.n > 0);
   const descWords = prs.reduce((n, p) => n + (p.body ? p.body.split(/\s+/).length : 0), 0);
 
   // Bots and arguments.
@@ -257,7 +271,7 @@ export function buildStory({ viewer, prs, reviewedCount = 0, agents = {}, presen
       local: agents,
     },
     slop: {
-      emDashes, descWords,
+      emDashes, descWords, tells,
       top: scored.slice(0, 3).map((x) => ({ title: x.p.title, score: x.score, hits: x.hits.slice(0, 5), quote: excerpt(x.p.body, x.hits), repo: repoLabel(x.p), url: x.p.url })),
     },
     bots: { comments: botComments, humanComments, top: Object.entries(botCounts).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([login, n]) => ({ login, n })) },

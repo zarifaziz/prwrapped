@@ -106,7 +106,10 @@ async function main() {
   const vendor = readFileSync(join(here, "..", "src", "vendor", "html-to-image.js"), "utf8");
   const json = JSON.stringify(story).replace(/</g, "\\u003c");
   // Function replacements, so "$&" or "$'" inside a PR title can't expand into the page.
-  const html = template.replace("/*__VENDOR__*/", () => vendor).replace("/*__DATA__*/null", () => json);
+  // Retro backdrops (generated once with an image model, shipped in the package) inlined as data URIs.
+  const assets = {};
+  for (const name of ["intro-bg", "clock-bg", "grave-bg"]) assets[name] = `data:image/jpeg;base64,${readFileSync(join(here, "..", "src", "assets", `${name}.jpg`)).toString("base64")}`;
+  const html = template.replace("/*__VENDOR__*/", () => vendor).replace("/*__ASSETS__*/{}", () => JSON.stringify(assets)).replace("/*__DATA__*/null", () => json);
   const file = join(outDir, "index.html");
   writeFileSync(file, html);
   console.log(`\n${story.totals.merged} PRs merged in ${year}. Your story: ${file}`);
