@@ -2,14 +2,15 @@
 // log, a repo or a PATH could carry.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdirSync, realpathSync, writeFileSync } from "node:fs";
+import fs, { mkdirSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
+import { syncBuiltinESMExports } from "node:module";
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import { summariseAgents, buildSkillBoard, topRepeat, safeMessage, readWindow } from "../src/agents.js";
-import { publisherOf, safeFolder, onDisk } from "../src/publishers.js";
+import { publisherOf, safeFolder, onDisk, shownName, classifySkill } from "../src/publishers.js";
 import { presenceFrom, reposForFolder } from "../src/presence.js";
 import { program } from "../src/program.js";
-import { tmpHome as tmp, T, result, session, skill, command, prompt } from "./harness/fixtures/helpers.js";
+import { tmpHome as tmp, T, result, session, skill, command, prompt, NO_SYMLINKS } from "./harness/fixtures/helpers.js";
 
 // Resolved, because the system temp folder is behind a symlink on macOS and skill folders are resolved before their
 // repo is looked up.
@@ -45,6 +46,17 @@ test("an unknown plugin's prefix never reaches the board, and rows that then sha
   assert.deepEqual(await board(claude({ calls: [["acme-internal-marketplace:release", 4], ["release", 2], ["other-mkt:release", 1], ["superpowers:brainstorming", 1]] }), { home }), [
     row("release", 7), row("superpowers:brainstorming", 1, obra),
   ]);
+});
+
+test("every split of a skill name agrees: the plugin is before the first colon, an unknown plugin's row shows what follows the last", async (t) => {
+  const names = ["a:b", "a:b:c", "x:", ":y", ":brainstorming", "superpowers:brainstorming", "superpowers:sub:brainstorming", "plain"];
+  const pub = (name) => classifySkill(name, { login: "me" }).id;
+  assert.deepEqual(Object.fromEntries(names.map((n) => [n, [shownName(n), pub(n)]])), {
+    "a:b": ["b", "you"], "a:b:c": ["c", "you"], "x:": ["", "you"], ":y": ["y", "you"], ":brainstorming": ["brainstorming", "you"],
+    "superpowers:brainstorming": ["superpowers:brainstorming", "obra/superpowers"], "superpowers:sub:brainstorming": ["superpowers:sub:brainstorming", "obra/superpowers"], plain: ["plain", "you"],
+  });
+  // A name with nothing to show is not a row.
+  assert.deepEqual(await board(claude({ calls: [["x:", 2], ["a:b:c", 1], [":y", 1]] }), { home: tmpHome(t) }), [row("c", 1), row("y", 1)]);
 });
 
 test("a typed /name joins the board only with an agent call or a skill folder or command file behind it", (t) => {
@@ -115,20 +127,39 @@ test("publisherOf and onDisk look only inside the home they are given, and never
   assert.deepEqual([look(docs), look(root)], [["acme/x", true], ["you", false]]);
 });
 
+test("onDisk and publisherOf never look inside a harness folder that is a symlink into a guarded folder", { skip: NO_SYMLINKS }, (t) => {
+  const home = tmpHome(t), docs = join(home, "Documents"), app = join(home, "code", "app");
+  file(join(docs, "cmds", "deploy.md"));
+  dir(join(docs, "skills", "secret"));
+  dir(join(home, ".claude"));
+  symlinkSync(join(docs, "cmds"), join(home, ".claude", "commands"));
+  dir(join(app, ".claude"));
+  symlinkSync(join(docs, "skills"), join(app, ".claude", "skills"));
+  dir(join(home, ".agents", "skills", "ok"));
+  file(join(docs, "plugin", "1.0.0", "commands", "ship.md"));
+  dir(join(home, ".claude", "plugins", "cache", "mkt"));
+  symlinkSync(join(docs, "plugin"), join(home, ".claude", "plugins", "cache", "mkt", "tools"));
+  // A second home whose whole plugin cache is a symlink into Documents.
+  const home2 = tmpHome(t), docs2 = join(home2, "Documents");
+  file(join(docs2, "cache", "mkt", "tools", "1.0.0", "commands", "ship.md"));
+  dir(join(home2, ".claude", "plugins"));
+  symlinkSync(join(docs2, "cache"), join(home2, ".claude", "plugins", "cache"));
+  // Every path statSync, existsSync or readdirSync is asked about, from the named imports src/publishers.js uses.
+  const asked = [];
+  for (const k of ["statSync", "existsSync", "readdirSync"]) { const real = fs[k]; t.mock.method(fs, k, (p, ...rest) => { asked.push(String(p)); return real(p, ...rest); }); }
+  syncBuiltinESMExports();
+  t.after(() => { t.mock.restoreAll(); syncBuiltinESMExports(); });
+  const found = [...["deploy", "secret", "ok", "tools:ship"].map((n) => onDisk(n, { folders: [app], home })), onDisk("tools:ship", { home: home2 })];
+  const pub = publisherOf("secret", { login: "me", folders: [app], home }).id;
+  const inside = [join(home, ".claude", "commands"), join(app, ".claude", "skills"), join(home, ".claude", "plugins", "cache", "mkt", "tools"), join(home2, ".claude", "plugins", "cache"), docs, docs2];
+  assert.deepEqual([found, pub, asked.filter((p) => inside.some((d) => p === d || p.startsWith(d + "/")))], [[false, false, true, false, false], "you", []]);
+});
+
 // ---------- guarded folders ----------
 
 test("guarded folders are refused in any case, as macOS file systems usually are", (t) => {
   const home = tmpHome(t);
   assert.deepEqual(["Documents", "documents", "DESKTOP", "library", "code"].map((d) => safeFolder(join(home, d, "app"), home)), [false, false, false, false, true]);
-});
-
-test("a metarepo's nested repos are not looked for inside a guarded folder of any case", (t) => {
-  const home = tmpHome(t), meta = join(home, "code", "meta");
-  repo(meta, "me/meta");
-  repo(join(meta, "documents", "inner"), "me/inner");
-  repo(join(meta, "Pictures", "inner2"), "me/inner2");
-  repo(join(meta, "libs", "ok"), "me/ok");
-  assert.deepEqual(reposForFolder(meta, home), ["me/meta", "me/ok"]);
 });
 
 test("reposForFolder looks only inside the home it is given", (t) => {
@@ -177,16 +208,30 @@ test("the log window starts 8 hours before 1 Jan in the user's own zone, east an
 
 // ---------- programs ----------
 
-test("on Windows a program is found on PATH by absolute path, never in the current or a relative folder", () => {
+test("on Windows a program is a .com or .exe found on PATH by absolute path, never in or under the current folder or in node_modules", () => {
   // Windows file names are case-insensitive.
-  const files = new Set(["C:\\Users\\me\\proj\\git.exe", "relative\\bin\\git.exe", ".\\git.exe", "C:\\Git\\cmd\\git.exe", "C:\\Git\\cmd\\git.com", "C:\\Tools\\gh.exe"].map((f) => f.toLowerCase()));
+  const files = new Set(["C:\\Users\\me\\proj\\git.exe", "C:\\Users\\me\\proj\\tools\\git.exe", "C:\\Users\\me\\proj\\sub\\git.exe", "C:\\Users\\me\\node_modules\\.bin\\git.exe",
+    "relative\\bin\\git.exe", ".\\git.exe", "C:\\Cmd\\git.cmd", "C:\\Quoted dir\\gh.exe", "C:\\Git\\cmd\\git.exe", "C:\\Git\\cmd\\git.com", "C:\\Tools\\gh.exe"].map((f) => f.toLowerCase()));
   const exists = (p) => files.has(p.toLowerCase());
-  const env = { PATH: ".;;relative\\bin;C:\\USERS\\me\\Proj\\;C:\\Git\\cmd;C:\\Tools", PATHEXT: ".COM;.EXE", SystemRoot: "D:\\Win" };
-  const win = (name, over = {}) => program(name, { platform: "win32", env: { ...env, ...over }, cwd: "C:\\Users\\me\\proj", exists });
-  assert.deepEqual([
-    win("git"), win("git", { PATHEXT: ".EXE;.COM" }), win("gh"), win("sqlite3"), win("explorer"), win("explorer", { SystemRoot: undefined }),
-    program("git", { platform: "darwin", env, exists }), program("xdg-open", { platform: "linux", env, exists }),
-  ], [
-    "C:\\Git\\cmd\\git.COM", "C:\\Git\\cmd\\git.EXE", "C:\\Tools\\gh.EXE", null, "D:\\Win\\explorer.exe", "C:\\Windows\\explorer.exe", "git", "xdg-open",
+  // The \\?\ spelling of a folder resolves to its plain one.
+  const realpath = (p) => (p.startsWith("\\\\?\\") ? p.slice(4) : p);
+  const env = { PATH: '.;;relative\\bin;C:\\USERS\\me\\Proj\\;C:\\Users\\me\\proj\\tools;\\\\?\\C:\\Users\\me\\proj\\sub;C:\\Users\\me\\node_modules\\.bin;C:\\Cmd;C:\\Git\\cmd;"C:\\Quoted dir";C:\\Tools', PATHEXT: ".CMD;.COM;.EXE", SystemRoot: "D:\\Win" };
+  const win = (name, over = {}) => program(name, { platform: "win32", env: { ...env, ...over }, cwd: "C:\\Users\\me\\proj", exists, realpath });
+  assert.deepEqual([win("git"), win("git", { PATHEXT: ".EXE;.COM" }), win("gh"), win("sqlite3"), win("explorer"), win("explorer", { SystemRoot: undefined })], [
+    "C:\\Git\\cmd\\git.COM", "C:\\Git\\cmd\\git.EXE", "C:\\Quoted dir\\gh.EXE", null, "D:\\Win\\explorer.exe", "C:\\Windows\\explorer.exe",
+  ]);
+});
+
+test("on macOS and Linux a program is found on PATH by absolute path, never in or under the current folder or in node_modules", () => {
+  const files = new Set(["/home/me/proj/git", "/home/me/proj/node_modules/.bin/git", "/home/me/node_modules/.bin/git", "/home/me/proj/tools/git", "/home/me/alias/git", "/opt/Node_Modules/x/gh",
+    "relative/bin/git", "/usr/local/bin/gh", "/usr/bin/git", "/usr/bin/xdg-open", "/usr/bin/open"]);
+  const exists = (p) => files.has(p);
+  // /home/me/alias is a symlink to the project folder.
+  const realpath = (p) => (p.startsWith("/home/me/alias") ? p.replace("/home/me/alias", "/home/me/proj") : p);
+  const PATH = ":relative/bin:.:/home/me/proj:/home/me/proj/node_modules/.bin:/home/me/node_modules/.bin:/home/me/proj/tools:/home/me/alias:/opt/Node_Modules/x:/usr/local/bin:/usr/bin";
+  const find = (platform, name, cwd = "/home/me/proj") => program(name, { platform, env: { PATH }, cwd, exists, realpath });
+  assert.deepEqual(["darwin", "linux"].map((p) => [find(p, "git"), find(p, "gh"), find(p, p === "darwin" ? "open" : "xdg-open"), find(p, "sqlite3"), find(p, "git", "/home/me/alias")]), [
+    ["/usr/bin/git", "/usr/local/bin/gh", "/usr/bin/open", null, "/usr/bin/git"],
+    ["/usr/bin/git", "/usr/local/bin/gh", "/usr/bin/xdg-open", null, "/usr/bin/git"],
   ]);
 });

@@ -96,7 +96,8 @@ async function main() {
   if (!flag("--no-open")) {
     const cmd = process.platform === "darwin" ? "open" : process.platform === "win32" ? "explorer" : "xdg-open";
     // Best effort: the path is already printed, and a machine without a browser opener should still finish.
-    spawn(program(cmd), [file], { detached: true, stdio: "ignore" }).on("error", () => {}).unref();
+    const opener = program(cmd);
+    if (opener) spawn(opener, [file], { detached: true, stdio: "ignore" }).on("error", () => {}).unref();
   }
 }
 

@@ -3,7 +3,7 @@ import { existsSync, readdirSync, realpathSync, statSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { homedir } from "node:os";
 import { join, dirname, relative, isAbsolute } from "node:path";
-import { GUARDED } from "./harness/common.js";
+import { GUARDED, safeDir } from "./harness/common.js";
 import { program } from "./program.js";
 
 // Popular skill packs. A pack is only credited when one of its marker skills sits in the same
@@ -20,11 +20,15 @@ const PLUGINS = { superpowers: PACKS[1], "frontend-design": PACKS[2], "document-
 // An own-property lookup, because a plugin name from a log can be "constructor" or "__proto__".
 const packOf = (plugin) => (Object.hasOwn(PLUGINS, plugin) ? PLUGINS[plugin] : null);
 
-// The name a board row shows. Unknown plugins may come from a private marketplace, so only the part after the colon
-// is shown for them.
+// plugin:name, or plugin:folder:name for a command in a subfolder. The plugin is the part before the first colon
+// (null without one) and the bare name the part after the last.
+const splitName = (name) => ({ plugin: name.includes(":") ? name.slice(0, name.indexOf(":")) : null, bare: name.slice(name.lastIndexOf(":") + 1) });
+
+// The name a board row shows. Unknown plugins may come from a private marketplace, so only the bare name is shown for
+// them; it can be empty, and such a name is left off the board.
 export function shownName(name) {
-  const [plugin, bare] = name.split(":");
-  return bare !== undefined && !packOf(plugin) ? bare : name;
+  const { plugin, bare } = splitName(name);
+  return plugin !== null && !packOf(plugin) ? bare : name;
 }
 
 // True for folders inside home that are not ones macOS guards with privacy prompts.
@@ -51,8 +55,8 @@ function gitRemote(dir, home) {
 
 // Pure part, so tests can pin it: given where a skill lives and what sits next to it, who published it?
 export function classifySkill(name, { siblings = [], repo = null, login = "" } = {}) {
-  const [plugin, bare] = name.includes(":") ? name.split(":") : [null, name];
-  if (plugin) {
+  const { plugin, bare } = splitName(name);
+  if (plugin !== null) {
     const pack = packOf(plugin);
     // Unknown plugins may come from a private marketplace, so their name is never shown.
     return pack ? { id: pack.id, owner: pack.owner, mine: false } : { id: "you", owner: login, mine: true };
@@ -76,6 +80,9 @@ const COMMAND_DIRS = [[".claude", "commands"], [".opencode", "command"], [".open
 const PLAIN = /^[\w.-]+$/;
 const plain = (s) => typeof s === "string" && PLAIN.test(s) && !s.startsWith(".");
 const roots = (home, folders) => [home, ...folders.filter((f) => safeFolder(f, home))];
+// The harness folders under each root, kept only when the resolved folder is safe (safeDir), so a folder that is a
+// symlink into Documents or out of home is never looked inside.
+const harnessDirs = (home, folders, dirs) => roots(home, folders).flatMap((r) => dirs.map((d) => join(r, ...d))).filter((d) => safeDir(d, home));
 const isDir = (p) => { try { return statSync(p).isDirectory(); } catch { return false; } };
 const subdirs = (p) => { try { return readdirSync(p, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => join(p, e.name)); } catch { return []; } };
 
@@ -86,17 +93,18 @@ export function onDisk(name, { folders = [], home = homedir() }) {
   if (parts.length > 2 || !parts.every(plain)) return false;
   const bare = parts.at(-1);
   if (parts.length === 2) {
-    const versions = subdirs(join(home, ".claude", "plugins", "cache")).flatMap((m) => subdirs(join(m, parts[0])));
-    return versions.some((v) => isDir(join(v, "skills", bare)) || existsSync(join(v, "commands", `${bare}.md`)));
+    const cache = join(home, ".claude", "plugins", "cache");
+    const plugins = safeDir(cache, home) ? subdirs(cache).map((m) => join(m, parts[0])).filter((p) => safeDir(p, home)) : [];
+    return plugins.flatMap(subdirs).some((v) => isDir(join(v, "skills", bare)) || existsSync(join(v, "commands", `${bare}.md`)));
   }
-  return roots(home, folders).some((r) => SKILL_DIRS.some((d) => isDir(join(r, ...d, bare)))
-    || COMMAND_DIRS.some((d) => [join(r, ...d), ...subdirs(join(r, ...d))].some((c) => existsSync(join(c, `${bare}.md`)))));
+  return harnessDirs(home, folders, SKILL_DIRS).some((d) => isDir(join(d, bare)))
+    || harnessDirs(home, folders, COMMAND_DIRS).some((d) => [d, ...subdirs(d)].some((c) => existsSync(join(c, `${bare}.md`))));
 }
 
 export function publisherOf(name, { login, folders = [], home = homedir() }) {
-  const bare = name.split(":").pop();
+  const { bare } = splitName(name);
   if (!/^[\w.-]+$/.test(bare) || bare.includes("..")) return classifySkill(name, { login });
-  for (const root of roots(home, folders).flatMap((f) => SKILL_DIRS.map((d) => join(f, ...d)))) {
+  for (const root of harnessDirs(home, folders, SKILL_DIRS)) {
     const dir = join(root, bare);
     if (!existsSync(dir)) continue;
     const siblings = PACKS.flatMap((p) => p.markers).filter((m) => existsSync(join(root, m)));
