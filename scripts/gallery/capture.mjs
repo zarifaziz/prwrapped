@@ -186,6 +186,8 @@ export const TEXTS = String.raw`(() => {
 
 // Rotated and tilting things are laid flat while text is measured: a rotated pill's axis-aligned box pokes outside
 // the pill, though the letters never leave it.
+// Every entrance is fully visible; text is compared between two looks to see that count-ups have stopped.
+const SETTLED = `(() => { const sec = document.querySelector(".slide:last-child"); return { entered: sec.classList.contains("on") && [...sec.querySelectorAll(".in, .pop")].every((n) => Number(getComputedStyle(n).opacity) > 0.99), text: sec.innerText }; })()`;
 const FLAT = `(() => { const s = document.createElement("style"); s.id = "qa-flat"; s.textContent = ".punch,.seal{rotate:none!important}.tcard{transform:none!important;transition:none!important}"; document.head.append(s); return 1; })()`;
 const HIDE_TEXT = `(() => { const s = document.createElement("style"); s.id = "qa-hide"; s.textContent = "*{color:transparent!important;-webkit-text-fill-color:transparent!important;text-shadow:none!important;caret-color:transparent!important} svg text,svg textPath{fill:transparent!important;stroke:transparent!important} .ctrl svg{fill:transparent!important}"; document.head.append(s); return 1; })()`;
 const SHOW_TEXT = `(document.getElementById("qa-hide")?.remove(), document.getElementById("qa-flat")?.remove(), 1)`;
@@ -259,7 +261,7 @@ export function legibility(texts, img, dsf) {
 
 export async function openChrome() {
   const port = 9600 + Math.floor(Math.random() * 300), profile = mkdtempSync(join(tmpdir(), "prwrapped-chrome-"));
-  const proc = spawn(CHROME, ["--headless=new", `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, "--hide-scrollbars", "--no-first-run", "--disable-extensions", "--allow-file-access-from-files", "about:blank"], { stdio: "ignore" });
+  const proc = spawn(CHROME, ["--headless=new", `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, "--hide-scrollbars", "--no-first-run", "--disable-extensions", "--disable-renderer-backgrounding", "--disable-background-timer-throttling", "--disable-backgrounding-occluded-windows", "--allow-file-access-from-files", "about:blank"], { stdio: "ignore" });
   let url;
   for (let i = 0; i < 80 && !url; i++) { try { url = (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()).find((x) => x.type === "page")?.webSocketDebuggerUrl; } catch {} if (!url) await sleep(200); }
   if (!url) throw new Error("Chrome did not start");
@@ -290,6 +292,16 @@ export async function capture(chrome, file, outDir, { settle = 4200, sizes = Obj
       if (only && !only.includes(id)) continue;
       await ev(`cur = -1; go(${i}); setPaused(true); pinned = true; 1`);
       await sleep(settle);
+      // A machine that is asleep or busy can starve the page of frames, which leaves entrances invisible and
+      // count-ups at 0. Wait until the slide stops changing rather than screenshot a half-entered slide.
+      let seen = null, settled = false;
+      for (let n = 0; n < 40 && !settled; n++) {
+        const now = await ev(SETTLED);
+        settled = now.entered && now.text === seen;
+        seen = now.text;
+        if (!settled) await sleep(400);
+      }
+      if (!settled) throw new Error(`${name} ${id}: the slide never settled`);
       const box = await ev(`(() => { const r = document.getElementById("player").getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; })()`);
       const shot = await send("Page.captureScreenshot", { format: "png", clip: { ...box, scale: 1 } });
       writeFileSync(join(outDir, png), Buffer.from(shot.data, "base64"));
