@@ -1106,15 +1106,20 @@ if (D.graveyard.closed) add({ id: "graveyard", bg: bgImg("grave-bg", "#161827"),
   </div>${sig()}`;
 }, enter(el) {
   // Stones are as large as the yard allows for however many there are: the fewest columns whose rows still fit.
-  const yard = el.querySelector(".yard"), n = yard.children.length, gap = parseFloat(getComputedStyle(yard).columnGap) || 0;
-  for (let cols = 1; cols <= n; cols++) {
-    const w = Math.min((yard.clientWidth - (cols - 1) * gap) / cols, yard.clientWidth * 0.2), rows = Math.ceil(n / cols);
-    if (rows * w * 1.3 + (rows - 1) * gap > yard.clientHeight && cols < n) continue;
-    yard.style.setProperty("--sw", `${Math.floor(w * 10) / 10}px`); break;
-  }
+  const yard = el.querySelector(".yard"), n = yard.children.length;
+  const fit = () => {
+    const gap = parseFloat(getComputedStyle(yard).columnGap) || 0;
+    for (let cols = 1; cols <= n; cols++) {
+      const w = Math.min((yard.clientWidth - (cols - 1) * gap) / cols, yard.clientWidth * 0.2), rows = Math.ceil(n / cols);
+      if (rows * w * 1.3 + (rows - 1) * gap > yard.clientHeight && cols < n) continue;
+      yard.style.setProperty("--sw", `${Math.floor(w * 10) / 10}px`); break;
+    }
+  };
+  fit();
   const { g, W, H } = canvas(el, "#c");
   const F = Array.from({ length: 14 }, (_, i) => ({ x: rnd(i) * W, y: H * (0.5 + rnd(i + 1) * 0.5), r: 60 + rnd(i + 2) * 120, v: 0.01 + rnd(i + 3) * 0.02 }));
   loop((ms) => { g.clearRect(0, 0, W, H); for (const f of F) { const x = ((f.x + ms * f.v) % (W + 2 * f.r)) - f.r, gr = g.createRadialGradient(x, f.y, 0, x, f.y, f.r); gr.addColorStop(0, "rgba(180,190,230,.13)"); gr.addColorStop(1, "rgba(180,190,230,0)"); g.fillStyle = gr; g.fillRect(x - f.r, f.y - f.r, f.r * 2, f.r * 2); } });
+  return fit;
 } });
 
 // SUMMARY: the share card is the slide itself

@@ -25,8 +25,9 @@ const pr = (repo) => ({
   mergedAt: "2026-03-02T12:00:00Z", closedAt: null, state: "MERGED", additions: 1, deletions: 0, changedFiles: 1, headRefName: "x",
   repository: { nameWithOwner: repo, isPrivate: false }, commits: { nodes: [] }, comments: { totalCount: 0, nodes: [] }, reviews: { totalCount: 0, nodes: [] },
 });
-function page(counts = [1]) {
+function page(counts = [1], closed = 0) {
   const prs = counts.flatMap((n, i) => Array.from({ length: n }, () => pr(`me/r${i}`)));
+  for (let i = 0; i < closed; i++) prs.push({ ...pr("me/r0"), state: "CLOSED", mergedAt: null, closedAt: "2026-03-03T10:00:00Z" });
   const D = { ...redactPrivate(buildStory({ viewer: { login: "me", name: "Me" }, prs, year: 2026, timeZone: "UTC", now: new Date("2026-11-27T00:00:00Z") })), redacted: true };
   D.agents.local = structuredClone(LOCAL);
   D.viewer.avatar = null;
@@ -204,4 +205,19 @@ test("the slop slide hands back a refit that places the zone labels again in the
     refit: [10.6, 54.8, 27.2],
     fresh: [10.6, 54.8, 27.2],
   });
+});
+
+test("the graveyard slide hands back a refit that sizes the stones again for the yard's current size", () => {
+  const p = page([1], 7);
+  const yard = (width, height) => {
+    const y = { clientWidth: width, clientHeight: height, children: { length: 7 }, cs: { columnGap: "8px" }, sw: null, style: { setProperty: (k, v) => { if (k === "--sw") y.sw = v; } } };
+    return y;
+  };
+  const big = yard(600, 400), small = yard(240, 300);
+  const refit = p.enter("graveyard", { querySelector: (q) => (q === ".yard" ? big : stub()), getBoundingClientRect: () => rect(0, 0, 600, 750) }, { getComputedStyle });
+  const entered = big.sw;
+  Object.assign(big, { clientWidth: 240, clientHeight: 300 });
+  refit();
+  p.enter("graveyard", { querySelector: (q) => (q === ".yard" ? small : stub()), getBoundingClientRect: () => rect(0, 0, 300, 375) }, { getComputedStyle });
+  assert.deepEqual({ entered, refit: big.sw, fresh: small.sw }, { entered: "120px", refit: "48px", fresh: "48px" });
 });
