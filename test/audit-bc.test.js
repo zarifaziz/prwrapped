@@ -27,9 +27,9 @@ const stub = () => new Proxy(function () {}, {
   apply: () => stub(),
   set: () => true,
 });
-function page(built) {
+function page(built, { local = null } = {}) {
   const D = { ...redactPrivate(built), redacted: true };
-  D.agents.local = null;
+  D.agents.local = local;
   D.viewer.avatar = null;
   const code = PAGE_SCRIPT.replace("/*__DATA__*/null", () => JSON.stringify(D)).replace("/*__ASSETS__*/{}", "{}") + ";globalThis.__eval = (s) => eval(s);";
   let clock = 0;
@@ -71,13 +71,25 @@ test("biggest is the largest merged PR and records whether someone else reviewed
     pr({ title: "big merge", additions: 300, deletions: 100, reviews: reviewBy("me") }),
     pr({ title: "small", additions: 5, deletions: 1, reviews: reviewBy("alice") }),
   ]);
-  assert.deepEqual(s.biggest, { title: "big merge", additions: 300, deletions: 100, deletionShare: 0.25, files: 1, reviewed: false, repo: { name: "me/app", private: false }, url: "https://github.com/x/" + (seq - 1) });
+  assert.deepEqual(s.biggest, { title: "big merge", additions: 300, deletions: 100, deletionShare: 0.25, files: 1, reviewedBy: null, repo: { name: "me/app", private: false }, url: "https://github.com/x/" + (seq - 1) });
+});
+
+test("a PR's reviewedBy is person when any person reviewed it, bot when only bots did, and null otherwise", () => {
+  const by = (reviews) => story([pr({ reviews })]).biggest.reviewedBy;
+  const ghost = { totalCount: 1, nodes: [{ author: null, state: "APPROVED" }] };
+  assert.deepEqual([reviewBy(), reviewBy("me"), reviewBy("coderabbitai[bot]"), reviewBy("coderabbitai[bot]", "me"), reviewBy("coderabbitai[bot]", "alice"), ghost].map(by), [null, null, "bot", "bot", "person", "person"]);
 });
 
 test("biggest slide only jokes about review when the PR had one", () => {
   const lines = (reviews) => { const p = page(story([pr({ additions: 1200, deletions: 30, changedFiles: 9, reviews })])).slide("biggest"); return [p.x(), punch(p.html())]; };
   assert.deepEqual(lines(reviewBy()), ["My biggest PR this year: +1,200 lines across 9 files. It merged with zero reviews.", "Merged with zero reviews."]);
-  assert.deepEqual(lines(reviewBy("coderabbitai[bot]")), ["My biggest PR this year: +1,200 lines across 9 files. Someone reviewed it. I have questions for them.", "Someone had to review that."]);
+  assert.deepEqual(lines(reviewBy("alice")), ["My biggest PR this year: +1,200 lines across 9 files. Someone reviewed it. I have questions for them.", "Someone had to review that."]);
+  assert.deepEqual(lines(reviewBy("coderabbitai[bot]")), ["My biggest PR this year: +1,200 lines across 9 files. Only a bot reviewed it.", "Only a bot read that far."]);
+});
+
+test("biggest headline says line for one added line and lines for more", () => {
+  const head = (additions) => text(page(story([pr({ additions, deletions: 0 })])).slide("biggest").html().match(/<p class="h mega[^>]*>(.*?)<\/p>\s*<p class="h md in" style="--d:2">(.*?)<\/p>/s).slice(1).join(" "));
+  assert.deepEqual([head(1), head(2)], ["+ 1 line in one PR, −0 removed.", "+ 2 lines in one PR, −0 removed."]);
 });
 
 test("biggest diff rows are red in the same share as the PR's deleted lines", () => {
@@ -116,6 +128,26 @@ test("ring label settling returns on a narrow slide where a wide pill beside the
   p.run("settleLabels(__el)", { __el: el, DOMRect });
   // It ends up clamped to the slide's right padding, moved up the ring until it clears it.
   assert.deepEqual([pill.style.marginLeft, pill.style.marginTop].map((v) => Math.round(parseFloat(v) * 10) / 10), [160.4, 120]);
+});
+
+test("subagent dots: one per subagent up to 1,500, then each dot stands for the smallest round number that fits", () => {
+  const dots = page(story([pr({})])).ev("subagentDots");
+  assert.deepEqual([1, 1500, 1501, 5000, 1000000].map((n) => ({ n, ...dots(n) })), [
+    { n: 1, unit: 1, dots: 1 }, { n: 1500, unit: 1, dots: 1500 }, { n: 1501, unit: 2, dots: 751 }, { n: 5000, unit: 5, dots: 1000 }, { n: 1000000, unit: 1000, dots: 1000 },
+  ]);
+});
+
+test("the agents slide draws the dots its copy promises, and decorative dots without subagents", () => {
+  const drawn = (subagents) => {
+    const local = { main: "Codex", used: ["Codex"], sessions: 1, prompts: null, phrase: null, skills: null, tokens: null, subagents };
+    const el = fakeSlide({ "#c": [400, 500], ".orbit .ring": [100, 100], ".copy.t": [400, 50] });
+    Object.assign(el, { querySelectorAll: () => [], getBoundingClientRect: () => ({ x: 0, y: 0, left: 0, top: 0, right: 400, bottom: 500, width: 400, height: 500 }) });
+    page(story([pr({})]), { local }).enter("agents", el);
+    // The fills of the first frame: from its clearRect to the next one.
+    const calls = el.node("#c").calls, clears = calls.flatMap(([k], i) => (k === "clearRect" ? [i] : []));
+    return calls.slice(clears[0], clears[1]).filter(([k]) => k === "fillRect").length;
+  };
+  assert.deepEqual([drawn(null), drawn({ n: 1200, by: ["Codex"], since: "this year" }), drawn({ n: 5000, by: ["Codex"], since: "this year" })], [400, 1200, 1000]);
 });
 
 // slop
@@ -179,6 +211,15 @@ test("a short final week is drawn narrower in proportion to its days", () => {
   p.enter("opened", el);
   const bars = el.node("#c").calls.filter(([k]) => k === "roundRect").map(([, fill, ...rect]) => [fill, ...rect]);
   assert.deepEqual(bars, [["#FF5B1F", 1, 14, 68, 70, 2], ["#FF5B1F", 71, 84, 18, 0, 2], ["#FF9BC2", 71, 14, 18, 70, 2]]);
+});
+
+test("a capture's jump ahead draws the opened bars at full height 100 ms after the slide appears", () => {
+  const p = page(story([pr({ createdAt: "2026-01-02T10:00:00Z" }), closed({ createdAt: "2026-01-09T10:00:00Z" })], { now: "2026-01-09T12:00:00Z" }));
+  const el = fakeSlide({ "#c": [140, 100] });
+  p.run("ahead = 60000");
+  p.enter("opened", el, 100);
+  const bars = el.node("#c").calls.filter(([k]) => k === "roundRect").map(([, fill, ...rect]) => [fill, ...rect]);
+  assert.deepEqual(bars.slice(0, 3), [["#FF5B1F", 1, 14, 68, 70, 2], ["#FF5B1F", 71, 84, 18, 0, 2], ["#FF9BC2", 71, 14, 18, 70, 2]]);
 });
 
 // Bar widths in week order and the peak label as [text, x, y], from the opened chart drawn at width W.
@@ -250,11 +291,22 @@ test("the speed slide shows all seven tick labels when the needle sits on one", 
 });
 
 test("the fastest-merge punchline only makes a review joke when the PR was reviewed", () => {
-  const fast = (reviews) => punch(page(story([pr({ createdAt: "2026-03-02T10:00:00Z", mergedAt: "2026-03-02T10:00:30Z", reviews })])).slide("speed").html());
-  assert.deepEqual([fast(reviewBy()), fast(reviewBy("me")), fast(reviewBy("alice"))], [
+  const slow = pr({ createdAt: "2026-03-02T10:00:00Z", mergedAt: "2026-03-03T10:00:00Z" });
+  const fast = (reviews) => punch(page(story([pr({ createdAt: "2026-03-02T10:00:00Z", mergedAt: "2026-03-02T10:00:30Z", reviews }), slow])).slide("speed").html());
+  assert.deepEqual([fast(reviewBy()), fast(reviewBy("me")), fast(reviewBy("alice")), fast(reviewBy("coderabbitai[bot]"))], [
     "Fastest merge: <1 min. Reviewed by nobody.",
     "Fastest merge: <1 min. Reviewed by nobody.",
     "Fastest merge: <1 min. LGTM speedrun.",
+    "Fastest merge: <1 min. Only a bot looked.",
+  ]);
+});
+
+test("the speed slide talks about one merged PR without a median or a slowest", () => {
+  const copy = (prs) => { const p = page(story(prs)).slide("speed"), html = p.html(); return [p.x(), text(html.match(/<div class="copy t">(.*?)<\/div>/s)[1]), punch(html)]; };
+  const merged = (mergedAt) => pr({ createdAt: "2026-03-02T10:00:00Z", mergedAt });
+  assert.deepEqual([copy([merged("2026-03-02T12:00:00Z")]), copy([merged("2026-03-02T12:00:00Z"), merged("2026-03-02T16:00:00Z"), merged("2026-03-02T10:30:00Z")])], [
+    ["My only merged PR this year went from opened to merged in 2 h.", "Open to merged Your only merged PR took 2 h.", "Reviewed by nobody."],
+    ["My typical PR went from opened to merged in 2 h this year. Fastest: 30 min. Slowest: 6 h. We don't talk about that one.", "Open to merged Your PRs merge in 2 h. That's the median. 1 merged in under an hour. The slowest took 6 h .", "Fastest merge: 30 min. Reviewed by nobody."],
   ]);
 });
 
@@ -358,6 +410,11 @@ test("graveyard says how many reverts you opened", () => {
   ]);
 });
 
+test("graveyard headline says PR for one and PRs for more", () => {
+  const head = (n) => text(page(story([...Array(n)].map(() => closed({})))).slide("graveyard").html().match(/<p class="h mega[^>]*>(.*?)<\/p><p class="h md in" style="--d:2">(.*?)<\/p>/s).slice(1).join(" "));
+  assert.deepEqual([head(1), head(2)], ["1 PR never made it.", "2 PRs never made it."]);
+});
+
 test("graveyard ends with a +N more stone when the dead outnumber the slots", () => {
   const stones = (n) => {
     seq = 0;
@@ -393,6 +450,12 @@ test("summary labels match their base: merged PRs shipped, share of all PRs, em 
   const p = page(s).slide("summary"), html = p.html();
   const tile = (caption) => text(html.match(new RegExp(`<div class="tl[^>]*><b>([^<]*)</b><span>${caption}</span>`))[0]);
   assert.deepEqual([p.x(), tile("em dashes written")], ["My 2026: 1 PR shipped, 0% of my PRs with an AI agent in the loop, 2 em dashes written. I'm The Builder.", "2 em dashes written"]);
+});
+
+test("summary tiles leave out the PR personality when there is no persona slide", () => {
+  const tiles = (prs) => [...page(story(prs)).slide("summary").html().matchAll(/<div class="tl pop"[^>]*><b>([^<]*)<\/b><span>([^<]*)<\/span><\/div>/g)].map((m) => `${m[1]} ${m[2]}`);
+  assert.deepEqual([page(story([])).ids.includes("persona"), tiles([])], [false, ["0% agent in the loop", "0 repos", "0 em dashes written"]]);
+  assert.deepEqual(tiles([pr({})]), ["Builder PR personality", "0% agent in the loop", "2 h median to merge", "0 em dashes written"]);
 });
 
 // rarity link

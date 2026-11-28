@@ -205,6 +205,13 @@ test("review: Second Pair over the PRs you opened, Code Critic at twice", () => 
   ]);
 });
 
+test("review: Second Pair needs 20 or more reviews, so 19 does not earn it even when that is more than you opened", () => {
+  assert.deepEqual([traitsOf({ n: 15, m: 0, reviewed: 19 }), traitsOf({ n: 15, m: 0, reviewed: 20 })], [
+    [small(15)],
+    [t("secondPair", "Second Pair", 2, "Reviewed more than you opened."), small(15)],
+  ]);
+});
+
 test("solo: Solo Act at 80% of merges unreviewed, Peer Reviewed at 80% reviewed", () => {
   assert.deepEqual([traitsOf({ n: 10, unrev: 7 }), traitsOf({ n: 10, unrev: 8 }), traitsOf({ n: 10, unrev: 2 }), traitsOf({ n: 10, unrev: 3 })], [
     [small(10)],

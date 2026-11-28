@@ -2,8 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
-import { buildStory, userText, templateLines, wordCount, TELLS, SLOP_THRESHOLDS, SLOP_MIN_WORDS, REPEAT_MIN_PRS } from "../src/stats.js";
-import { fetchTemplates } from "../src/github.js";
+import { buildStory, userText, templateLines, wordCount, slopMeter, TELLS, SLOP_THRESHOLDS, SLOP_MIN_WORDS, REPEAT_MIN_PRS } from "../src/stats.js";
+import { fetchTemplates, fetchGitHub } from "../src/github.js";
 
 const lines = (...ls) => ls.join("\n");
 const repo = (name) => ({ nameWithOwner: name, isPrivate: false });
@@ -69,6 +69,18 @@ test(`below ${REPEAT_MIN_PRS} PR bodies nothing counts as repeated, even a line 
   ]);
 });
 
+// The bodies `repeated(n, footer)` gives back once the footer counts as repeated, or with it kept as the user's text.
+const footerStripped = (n) => Array.from({ length: n }, (_, i) => `Change number ${i}.`);
+const footerKept = (n, footer) => repeated(n, footer);
+
+test("with 17 PR bodies a line in 5 of them (29.4%) stays and a line in 6 of them (35.3%) is stripped", () => {
+  assert.deepEqual([userText(repeated(17, 5)), userText(repeated(17, 6))], [footerKept(17, 5), footerStripped(17)]);
+});
+
+test("repeated lines are stripped from 10 PR bodies but not from 9", () => {
+  assert.deepEqual([userText(repeated(9, 9)), userText(repeated(10, 10))], [footerKept(9, 9), footerStripped(10)]);
+});
+
 test("empty bodies do not count toward the 30%", () => {
   const bodies = [...repeated(10, 3), ...Array(10).fill("")];
   assert.deepEqual(userText(bodies).slice(0, 2), ["Change number 0.", "Change number 1."]);
@@ -100,6 +112,21 @@ test("a team with a tell-heavy PR template that writes by hand scores Human", ()
   const s = story(prs, { "team/app": [TEAM_TEMPLATE] });
   assert.deepEqual({ tells: tellCounts(s), descWords: s.slop.descWords, verdict: s.slop.meter.verdict }, { tells: [], descWords: 2700, verdict: "Human" });
   assert.equal(story(prs).slop.meter.verdict, "Human", "the 30% repeat rule alone also catches the template");
+});
+
+// What slopMeter returns for a rate of `per1k`; the zones follow from SLOP_THRESHOLDS on a 0 to 25 scale.
+const meter = (per1k, verdict) => ({
+  per1k, verdict, fill: Math.max(6, (per1k / 25) * 100),
+  zones: [{ label: "human", from: 0, to: 12 }, { label: "suspicious", from: 12, to: 24 }, { label: "clanker", from: 24, to: 100 }],
+});
+const tells = (n) => [{ n }];
+
+test("under 3 tells per 1,000 words is Human and exactly 3 is Suspicious", () => {
+  assert.deepEqual([slopMeter(tells(6), 2001), slopMeter(tells(6), 2000)], [meter((6 / 2001) * 1000, "Human"), meter(3, "Suspicious")]);
+});
+
+test("under 6 tells per 1,000 words is Suspicious and exactly 6 is Clanker", () => {
+  assert.deepEqual([slopMeter(tells(12), 2001), slopMeter(tells(12), 2000)], [meter((12 / 2001) * 1000, "Suspicious"), meter(6, "Clanker")]);
 });
 
 // ---------- the labelled sample ----------
@@ -151,6 +178,23 @@ async function withGitHub(reply, fn) {
   try { return { out: await fn(), calls: calls.length }; } finally { globalThis.fetch = real; }
 }
 const tree = (...entries) => ({ entries: entries.map(([name, type, object]) => ({ name, type, ...(object && { object }) })) });
+
+test("fetchGitHub searches PRs a day either side of the UTC year and counts reviews over the user's own year", async () => {
+  const queries = [];
+  await withGitHub((q, v) => {
+    if (!v.q) return { json: { data: { viewer: { login: "me", name: "Me", avatarUrl: "x" } } } };
+    queries.push(v.q);
+    return { json: { data: { search: { issueCount: 0, pageInfo: { hasNextPage: false, endCursor: null }, nodes: [] } } } };
+  }, () => fetchGitHub("t", 2026, () => {}, "Australia/Sydney"));
+  const month = (a, b) => `author:me is:pr created:${a}..${b}`;
+  assert.deepEqual(queries, [
+    month("2025-12-31", "2026-01-31"), month("2026-02-01", "2026-02-28"), month("2026-03-01", "2026-03-31"),
+    month("2026-04-01", "2026-04-30"), month("2026-05-01", "2026-05-31"), month("2026-06-01", "2026-06-30"),
+    month("2026-07-01", "2026-07-31"), month("2026-08-01", "2026-08-31"), month("2026-09-01", "2026-09-30"),
+    month("2026-10-01", "2026-10-31"), month("2026-11-01", "2026-11-30"), month("2026-12-01", "2027-01-01"),
+    "reviewed-by:me -author:me is:pr created:2025-12-31T13:00:00Z..2026-12-31T12:59:59Z",
+  ]);
+});
 
 test("fetchTemplates reads every standard location, any case, in two queries", async () => {
   const files = { "HEAD:PULL_REQUEST_TEMPLATE.md": "root", "HEAD:docs/pull_request_template.md": "docs", "HEAD:.github/Pull_Request_Template/bug.md": "bug", "HEAD:.github/Pull_Request_Template/feature.md": "feature" };

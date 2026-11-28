@@ -119,7 +119,7 @@ test("agents slide prints the subagent window and when prompt logs begin", () =>
   assert.deepEqual({ share: slide.x(), body: paras(slide.html()) }, {
     share: "100% of my PRs in 2026 had an AI agent in the loop. Claude Code spawned 40 subagents since 4 Oct alone.",
     body: [
-      "50% were signed by the agent. The rest were opened within 8 hours of you prompting one in the same repo. Logs start 20 May, so earlier PRs only count if signed.",
+      "50% were signed by the agent. Another 50% were opened within 8 hours of you prompting one in the same repo. Logs start 20 May, so earlier PRs only count if signed.",
       "Claude Code spawned 40 subagents since 4 Oct. Each dot is one.",
     ],
   });
@@ -133,10 +133,34 @@ test("agents slide names every harness that spawned subagents, says subagent for
     lines({ n: 9, by: ["Codex", "OpenCode", "Claude Code"], since: "this year" }),
     lines(null),
   ], [
-    ["0% of my PRs in 2026 had an AI agent in the loop. Codex spawned 1 subagent this year alone.", "0% were signed by the agent.", "Codex spawned 1 subagent this year. Each dot is one."],
-    ["0% of my PRs in 2026 had an AI agent in the loop. Codex and Claude Code spawned 700 subagents since 4 Oct alone.", "0% were signed by the agent.", "Codex and Claude Code spawned 700 subagents since 4 Oct. Each dot is one."],
-    ["0% of my PRs in 2026 had an AI agent in the loop. Your agents spawned 9 subagents this year alone.", "0% were signed by the agent.", "Your agents spawned 9 subagents this year. Each dot is one."],
-    ["0% of my PRs in 2026 had an AI agent in the loop.", "0% were signed by the agent."],
+    ["0% of my PRs in 2026 had an AI agent in the loop. Codex spawned 1 subagent this year alone.", "None were signed by the agent.", "Codex spawned 1 subagent this year. Each dot is one."],
+    ["0% of my PRs in 2026 had an AI agent in the loop. Codex and Claude Code spawned 700 subagents since 4 Oct alone.", "None were signed by the agent.", "Codex and Claude Code spawned 700 subagents since 4 Oct. Each dot is one."],
+    ["0% of my PRs in 2026 had an AI agent in the loop. Your agents spawned 9 subagents this year alone.", "None were signed by the agent.", "Your agents spawned 9 subagents this year. Each dot is one."],
+    ["0% of my PRs in 2026 had an AI agent in the loop.", "None were signed by the agent."],
+  ]);
+});
+
+test("agents slide says each dot stands for a round number of subagents once there are more than 1,500", () => {
+  const dots = (n) => paras(slides(story({ cl: local({ subagents: { n, by: ["Codex"], since: "this year" } }) })).agents.html())[1];
+  assert.deepEqual([1500, 1501, 5000, 1000000].map(dots), [
+    "Codex spawned 1,500 subagents this year. Each dot is one.",
+    "Codex spawned 1,501 subagents this year. Each dot is 2.",
+    "Codex spawned 5,000 subagents this year. Each dot is 5.",
+    "Codex spawned 1,000,000 subagents this year. Each dot is 1,000.",
+  ]);
+});
+
+test("agents slide's signed sentence is true with none, some and all signed, and with PRs no agent touched", () => {
+  const presence = { byRepo: { "me/app": [Date.parse("2026-06-01T08:00:00Z")] }, since: Date.parse("2026-01-01T00:00:00Z") };
+  const signed = pr({ headRefName: "codex/a" }), prompted = pr({ createdAt: "2026-06-01T10:00:00Z" }), plain = pr({ createdAt: "2026-02-01T10:00:00Z" });
+  const line = (prs) => paras(slides(story({ prs, presence, cl: local({ subagents: null }) })).agents.html())[0];
+  assert.deepEqual([[plain], [prompted, plain], [signed, plain], [signed, signed], [signed, prompted], [signed, prompted, plain]].map(line), [
+    "None were signed by the agent.",
+    "None were signed by the agent. 50% were opened within 8 hours of you prompting one in the same repo.",
+    "50% were signed by the agent.",
+    "All were signed by the agent.",
+    "50% were signed by the agent. Another 50% were opened within 8 hours of you prompting one in the same repo.",
+    "33% were signed by the agent. Another 33% were opened within 8 hours of you prompting one in the same repo.",
   ]);
 });
 
@@ -281,8 +305,26 @@ test("slop slide marks zone edges at the thresholds and rates all tells, not jus
     tiles: ["Em", "Ar", "Rb", "Ck", "Fu", "Sm"],
     ticks: ["12%", "24%"],
     labels: [["6%", "human"], ["18%", "suspicious"], ["62%", "clanker"]],
-    punch: ["Verdict: Human. 2 tells per 1,000 words."],
+    punch: ["Verdict: Human. 2.1 tells per 1,000 words."],
   });
+});
+
+test("slop verdict prints the rate rounded down to one decimal, and the meter fills to the exact rate", () => {
+  const verdict = (rate) => {
+    const s = story({ prs: [pr({ body: tellBody(2791) })] });
+    s.slop.meter = slopMeter([{ n: rate * 2 }], 2000);
+    const html = slides(s).slop.html();
+    return [punches(html)[0], all(html, /<i style="--w:([^"]*)">/g)[0][0]];
+  };
+  assert.deepEqual([1, 2.77, 2.99, 3, 5.99, 6, 12.34].map(verdict), [
+    ["Verdict: Human. 1 tell per 1,000 words.", "6%"],
+    ["Verdict: Human. 2.7 tells per 1,000 words.", "11.08%"],
+    ["Verdict: Human. 2.9 tells per 1,000 words.", "11.96%"],
+    ["Verdict: Suspicious. 3 tells per 1,000 words.", "12%"],
+    ["Verdict: Suspicious. 5.9 tells per 1,000 words.", "23.96%"],
+    ["Verdict: Clanker. 6 tells per 1,000 words.", "24%"],
+    ["Verdict: Clanker. 12.3 tells per 1,000 words.", "49.36%"],
+  ]);
 });
 
 test("slop slide shows tiles but no verdict when there is too little text", () => {

@@ -361,10 +361,11 @@ const Agents = (names) => { const s = agentsOf(names); return s[0].toUpperCase()
 const clockLine = (h) => h < 5 ? "Sleep is a suggestion." : h < 9 ? "Shipped before standup." : h < 12 ? "Coffee-powered merges." : h < 14 ? "Lunch is for people without PRs." : h < 17 ? "Post-lunch lock-in." : h < 20 ? "One more PR before dinner." : h < 22 ? "The evening shift is real." : "Ship now, sleep later.";
 const sig = (color) => `<div class="sig"${color ? ` style="color:${color}"` : ""}><span>${AV ? `<img src="${AV}" alt="">` : ""}<b>@${esc(D.viewer.login)} · Shipyear ${D.year}</b></span><em>npx shipyear</em></div>`;
 
-let token = 0;
+// ahead moves every canvas loop of the current slide forward in time, so a capture can draw them as they end.
+let token = 0, ahead = 0;
 function loop(draw) {
   const my = token, st = performance.now();
-  const f = (now) => { if (my !== token) return; if (draw(now - st) !== false) requestAnimationFrame(f); };
+  const f = (now) => { if (my !== token) return; if (draw(now - st + ahead) !== false) requestAnimationFrame(f); };
   requestAnimationFrame(f);
 }
 function canvas(el, sel) {
@@ -405,7 +406,22 @@ function trimToFit(box, sel, min = 1) {
 // Shrinks one line of text until it fits its box, for values whose length the data decides (a login, a count).
 function fitText(n) {
   if (!n || !(n.scrollWidth > n.clientWidth)) return;
+  if (n.fitFrom === undefined) n.fitFrom = n.style.fontSize;
   n.style.fontSize = `${(parseFloat(getComputedStyle(n).fontSize) * n.clientWidth) / n.scrollWidth}px`;
+}
+// Puts back the size a line had before fitText, so a box that has grown can fit it again from the full size.
+function unfit(n) { if (n.fitFrom !== undefined) n.style.fontSize = n.fitFrom; }
+// Calls refit 120 ms after the slide last changed size, and returns a function that stops watching. An observer
+// reports once as soon as it starts, with the size the slide already has, which is not a resize.
+function watchSize(el, refit) {
+  let w = el.clientWidth, h = el.clientHeight, timer;
+  const ro = new ResizeObserver(() => {
+    if (el.clientWidth === w && el.clientHeight === h) return;
+    w = el.clientWidth; h = el.clientHeight;
+    clearTimeout(timer); timer = setTimeout(() => el.isConnected && refit(), 120);
+  });
+  ro.observe(el);
+  return () => { ro.disconnect(); clearTimeout(timer); };
 }
 
 const S = [];
@@ -512,6 +528,12 @@ function settleLabels(el) {
 // AGENTS: signed by the agent, or opened soon after you prompted an agent in that repo
 const SUB = L?.subagents, subSince = SUB?.since ? ` ${SUB.since}` : "";
 const spawned = () => `${Agents(SUB.by)} spawned ${SUB.n === 1 ? "1 subagent" : `${fmt(SUB.n)} subagents`}`;
+// Past 1,500 dots the orbit is a smear, so each dot then stands for the smallest of 2, 5, 10, 20, 50, ... that fits.
+function subagentDots(n) {
+  for (let u = 1; ; u *= 10) for (const k of [1, 2, 5]) if (n / (u * k) <= 1500) return { unit: u * k, dots: Math.round(n / (u * k)) };
+}
+// A share of all PRs that rounds to 0 still shows that there were some.
+const prShare = (n) => (Math.round((n / t.opened) * 100) || "<1") + "%";
 if (A.prs || L) add({ id: "agents", bg: bgImg("agents-bg", "var(--ink)"), fg: "var(--cream)", sigBg: "var(--ink)",
   x: () => `${A.pct}% of my PRs in ${D.year} had an AI agent in the loop.${SUB ? ` ${spawned()}${subSince ? `${subSince} alone` : ""}.` : ""}`,
   html: () => {
@@ -538,8 +560,8 @@ if (A.prs || L) add({ id: "agents", bg: bgImg("agents-bg", "var(--ink)"), fg: "v
       ${pills}
     </div></div>
     <div class="copy b" style="background:var(--ink);border-radius:14px;padding:1.4cqh 2.4cqw;margin:0 -2.4cqw">
-      <p class="p in" style="--d:4;max-width:none"><b>${A.signedPct}%</b> were signed by the agent.${A.inLoopOnly ? ` The rest were opened within 8 hours of you prompting one in the same repo.` : ""}${A.logsFrom ? ` Logs start ${esc(A.logsFrom)}, so earlier PRs only count if signed.` : ""}</p>
-      ${SUB ? `<p class="p in" style="--d:5;max-width:none">${Agents(SUB.by)} spawned <b>${fmt(SUB.n)}</b> ${SUB.n === 1 ? "subagent" : "subagents"}${esc(subSince)}. Each dot is one.</p>` : ""}
+      <p class="p in" style="--d:4;max-width:none">${!A.signed ? "<b>None</b>" : A.signed === t.opened ? "<b>All</b>" : `<b>${prShare(A.signed)}</b>`} were signed by the agent.${A.inLoopOnly ? ` ${A.signed ? "Another " : ""}<b>${prShare(A.inLoopOnly)}</b> were opened within 8 hours of you prompting one in the same repo.` : ""}${A.logsFrom ? ` Logs start ${esc(A.logsFrom)}, so earlier PRs only count if signed.` : ""}</p>
+      ${SUB ? `<p class="p in" style="--d:5;max-width:none">${Agents(SUB.by)} spawned <b>${fmt(SUB.n)}</b> ${SUB.n === 1 ? "subagent" : "subagents"}${esc(subSince)}. Each dot is ${subagentDots(SUB.n).unit === 1 ? "one" : fmt(subagentDots(SUB.n).unit)}.</p>` : ""}
       ${pct < 100 ? `<span class="punch in" style="--d:6">The other ${100 - pct}% were artisanal.</span>` : ""}
     </div>
   </div>${sig()}`;
@@ -547,7 +569,7 @@ if (A.prs || L) add({ id: "agents", bg: bgImg("agents-bg", "var(--ink)"), fg: "v
   settleLabels(el);
   // The dots orbit the ring wherever the layout put it, and are only drawn below the headline. The body copy
   // sits on a solid panel above the canvas, so no dot runs through text.
-  const { g, W, H } = canvas(el, "#c"), n = Math.min(1500, SUB?.n || 400);
+  const { g, W, H } = canvas(el, "#c"), n = SUB?.n ? subagentDots(SUB.n).dots : 400;
   const slide = el.getBoundingClientRect(), ring = el.querySelector(".orbit .ring").getBoundingClientRect();
   const cx = ring.x + ring.width / 2 - slide.x, cy = ring.y + ring.height / 2 - slide.y, top = el.querySelector(".copy.t").getBoundingClientRect().bottom - slide.y + 4;
   const P = Array.from({ length: n }, (_, i) => ({ r: ring.width * (0.6 + rnd(i) * 0.55), a: rnd(i + 1) * 6.283, s: 0.00008 + rnd(i + 2) * 0.00025, z: 0.8 + rnd(i + 3) * 1.6 }));
@@ -579,10 +601,10 @@ if (P && P.total && promptBubbles().length) add({ id: "prompts", bg: "var(--lila
     return said.length ? `Things I said to ${TO} ${P.since}: ${said.join(", ")}.` : `${nOf(P.total, "prompt", "prompts")} to ${TO} ${P.since}.`;
   },
   html: () => {
-  const b = promptBubbles();
+  const b = promptBubbles(), agentOnly = !b.some(([who]) => who === "me");
   return `
   <div class="flow">
-    <div class="copy t"><p class="k in">You vs ${TO}</p><p class="h lg in" style="--d:1">Your favourite things to say to ${TO}.</p>
+    <div class="copy t">${agentOnly ? `<p class="k in">${esc(PH.by)} vs you</p><p class="h lg in" style="--d:1">${esc(PH.by)}'s favourite thing to say to you.</p>` : `<p class="k in">You vs ${TO}</p><p class="h lg in" style="--d:1">Your favourite things to say to ${TO}.</p>`}
       <p class="p in" style="--d:2"><b>${fmt(P.total)}</b> ${P.total === 1 ? "prompt" : "prompts"}${P.images ? ` and <b>${fmt(P.images)}</b> ${P.images === 1 ? "screenshot" : "screenshots"}` : ""} ${esc(P.since)}.</p></div>
     <div class="chatwin pop mid" style="--d:1">
       <div class="chathead"><span class="cav">${P.by.length === 1 && P.by[0] === "Claude Code" ? "✳" : "&gt;_"}</span><span><b>${Agents(P.by)}</b><small>A limited vocabulary.</small></span></div>
@@ -600,14 +622,7 @@ if (P && P.total && promptBubbles().length) add({ id: "prompts", bg: "var(--lila
     [...chat.children].forEach((b, i) => b.style.setProperty("--d", stagger ? i + 2 : 0));
   };
   fit(true);
-  // The player follows the browser window, and how many bubbles fit follows the player. An observer reports once
-  // as soon as it starts, with the size the slide already has, which is not a resize.
-  let w = el.clientWidth, h = el.clientHeight, timer;
-  new ResizeObserver(() => {
-    if (el.clientWidth === w && el.clientHeight === h) return;
-    w = el.clientWidth; h = el.clientHeight;
-    clearTimeout(timer); timer = setTimeout(() => el.isConnected && fit(false), 120);
-  }).observe(el);
+  return () => fit(false);
 } });
 
 // TOKENS: every token the agents read or wrote, split the way the logs split it. A bar segment and its legend row
@@ -639,7 +654,7 @@ if (TK) add({ id: "tokens", bg: "var(--red)", fg: "var(--ink)",
     <div class="copy b" style="margin-top:auto"><p class="p in" style="--d:5;max-width:none;text-wrap:balance">${esc(TK.line)}</p><span class="punch in" style="--d:6">${esc(TK.tail)}</span></div>
   </div>${sig()}`,
   // The display face draws wider letters at smaller sizes, so one shrink can leave a long count a little too wide.
-  enter(el) { const n = el.querySelector(".mega"); fitText(n); fitText(n); },
+  enter(el) { const fit = () => { const n = el.querySelector(".mega"); fitText(n); fitText(n); }; fit(); return fit; },
 });
 
 // SKILLS: credited to whoever published them
@@ -672,9 +687,13 @@ if (SB && SB.top.length) add({ id: "skills", bg: bgImg("skills-bg", "var(--mint)
     </div>
   </div>${sig()}`;
 }, enter(el) {
-  trimToFit(el.querySelector(".skills"), ".srow");
-  const shown = new Set([...el.querySelectorAll(".srow")].map((r) => r.dataset.pub));
-  for (const p of el.querySelectorAll(".pubs .pub")) if (!shown.has(p.dataset.pub)) p.querySelector(".sw")?.remove();
+  const fit = () => {
+    trimToFit(el.querySelector(".skills"), ".srow");
+    const shown = new Set([...el.querySelectorAll(".srow")].map((r) => r.dataset.pub));
+    for (const sw of el.querySelectorAll(".pubs .pub .sw")) sw.hidden = !shown.has(sw.parentNode.dataset.pub);
+  };
+  fit();
+  return fit;
 } });
 
 // Lefts for a row of labels that each want to start at lefts[i]: a label that would meet the one before it moves
@@ -689,6 +708,8 @@ function settleRow(lefts, widths, lo, hi, gap) {
 // SLOP: the periodic table of AI writing tells found in your PR descriptions
 const plural = (w) => (/"$/.test(w) ? w : /(x|sh|ch|s)$/.test(w) ? w + "es" : w + "s");
 const TELLS = (D.slop.tells || []).slice().sort((a, b) => b.n - a.n).slice(0, 6);
+// Rounded down, so a rate just under a verdict's cut-off never prints as the cut-off itself.
+const rate1k = (v) => fmt(Math.floor(v * 10 + 1e-9) / 10);
 // Tile glyphs are flat, one-colour marks. Emoji tells get a drawn or text stand-in so no tile shows a colour emoji.
 const FLAT_GLYPH = {
   "🤖": `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="11" y="2" width="2" height="4"/><circle cx="12" cy="2.6" r="1.9"/><path fill-rule="evenodd" d="M6 6h12a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V9a3 3 0 0 1 3-3zm1 5v3h3v-3zm7 0v3h3v-3zm-6 6v1.6h8V17z"/></svg>`,
@@ -707,7 +728,7 @@ if (TELLS.length) add({ id: "slop", bg: "var(--cream)", fg: "var(--ink)",
         <span class="z">${fmt(x.n)}</span><span class="g">${FLAT_GLYPH[x.glyph] || esc(x.glyph)}</span><b>${esc(x.sym)}</b><span class="nm">${esc(x.n === 1 ? x.name : plural(x.name))}</span></div>`).join("")}</div>
     <div class="copy b" style="margin-top:auto">
       ${verdict ? `<div class="in" style="--d:10;--w:${fill}%;position:relative;display:grid;gap:4px;padding-top:10px"><u class="mp"></u><div class="meter"><i style="--w:${fill}%"></i>${zones.slice(1).map((z) => `<b style="left:${z.from}%"></b>`).join("")}</div><div class="legend mzones">${zones.map((z) => `<span style="left:${(z.from + z.to) / 2}%">${esc(z.label)}</span>`).join("")}</div></div>
-      <span class="punch in" style="--d:11">Verdict: ${esc(verdict)}. ${per1k.toFixed(0)} tells per 1,000 words.</span>` : `<span class="punch in" style="--d:10">Too few words for a verdict. Suspiciously concise.</span>`}
+      <span class="punch in" style="--d:11">Verdict: ${esc(verdict)}. ${rate1k(per1k)} ${rate1k(per1k) === "1" ? "tell" : "tells"} per 1,000 words.</span>` : `<span class="punch in" style="--d:10">Too few words for a verdict. Suspiciously concise.</span>`}
     </div>
   </div>${sig()}`;
 }, enter(el) {
@@ -772,9 +793,9 @@ add({ id: "opened", bg: "var(--ink)", fg: "var(--cream)",
     const max = Math.max(1, ...weeks.map((w) => w.o)), base = H - 16, bw = W / WEEKS, bh = (base - PEAK_LABEL_H) / max;
     const peak = weeks.findIndex((w) => w.o === max), peakLabel = `${fmt(max)} in a week`;
     let drag = null, t0 = performance.now();
-    const draw = () => {
+    const draw = (ms = performance.now() - t0) => {
       g.clearRect(0, 0, W, H);
-      const u = Math.min(1, (performance.now() - t0) / 1100);
+      const u = Math.min(1, ms / 1100);
       weeks.forEach((w, i) => {
         const on = !oRange || (i >= oRange[0] && i <= oRange[1]);
         g.globalAlpha = on ? 1 : 0.22;
@@ -796,7 +817,7 @@ add({ id: "opened", bg: "var(--ink)", fg: "var(--cream)",
       if (oRange) { g.strokeStyle = "#FFD84D"; g.lineWidth = 2; g.strokeRect(oRange[0] * bw + 1, 1, (oRange[1] - oRange[0] + 1) * bw - 2, base - 1); }
       return u < 1;
     };
-    loop(() => draw());
+    loop(draw);
     const update = () => {
       const r = rangeStats(oRange);
       el.querySelector("#ok").textContent = oRange ? `${r.from} to ${r.to}` : "Your year in PRs";
@@ -877,20 +898,20 @@ if (D.types.length) add({ id: "persona", bg: "var(--pink)", fg: "var(--ink)",
 // BIGGEST PR
 const isRedRow = (i) => rnd(i * 3.1) < D.biggest.deletionShare;
 if (D.biggest) add({ id: "biggest", bg: "#0A1410", fg: "var(--cream)",
-  x: () => `My biggest PR ${THIS_YEAR}: +${fmt(D.biggest.additions)} lines across ${nOf(D.biggest.files, "file", "files")}. ${D.biggest.reviewed ? "Someone reviewed it. I have questions for them." : "It merged with zero reviews."}`,
+  x: () => `My biggest PR ${THIS_YEAR}: +${fmt(D.biggest.additions)} lines across ${nOf(D.biggest.files, "file", "files")}. ${{ person: "Someone reviewed it. I have questions for them.", bot: "Only a bot reviewed it." }[D.biggest.reviewedBy] || "It merged with zero reviews."}`,
   html: () => `
   <canvas class="fill" id="c"></canvas>
   <div class="fill" style="background:linear-gradient(180deg,#0A1410 6%,rgba(10,20,16,.3) 42%,rgba(10,20,16,.3) 60%,#0A1410 90%)"></div>
   <div class="flow">
     <div class="copy t"><p class="k in">Your biggest PR</p>
       <p class="h mega in" style="--d:1;color:var(--mint)">+${count(D.biggest.additions)}</p>
-      <p class="h md in" style="--d:2">lines in one PR, <span style="color:var(--red)">−${fmt(D.biggest.deletions)}</span> removed.</p></div>
+      <p class="h md in" style="--d:2">${D.biggest.additions === 1 ? "line" : "lines"} in one PR, <span style="color:var(--red)">−${fmt(D.biggest.deletions)}</span> removed.</p></div>
     <div class="mid"></div>
     <div class="copy b">
       ${isHidden(D.biggest.repo) ? "" : `<p class="h md in clamp2" style="--d:3">${esc(D.biggest.title)}</p>`}
       <div class="files">${Array.from({ length: Math.min(D.biggest.files, 120) }, (_, i) => `<svg viewBox="0 0 12 15" style="--d:${i}"><path d="M1 1h6.5L11 4.5V14H1Z" fill="rgba(124,224,163,.18)" stroke="#7CE0A3" stroke-width="1.2"/><path d="M7.5 1v3.5H11" fill="none" stroke="#7CE0A3" stroke-width="1.2"/></svg>`).join("")}</div>
       <p class="p in" style="--d:4;overflow-wrap:anywhere"><b>${nOf(D.biggest.files, "file", "files")}</b> changed${D.biggest.files > 120 ? ` (${fmt(D.biggest.files - 120)} not shown)` : ""} in ${isHidden(D.biggest.repo) ? "a private repo" : `<b>${esc(D.biggest.repo.name)}</b>`}.</p>
-      <span class="punch in" style="--d:5">${D.biggest.reviewed ? "Someone had to review that." : "Merged with zero reviews."}</span></div>
+      <span class="punch in" style="--d:5">${{ person: "Someone had to review that.", bot: "Only a bot read that far." }[D.biggest.reviewedBy] || "Merged with zero reviews."}</span></div>
   </div>${sig()}`,
   enter(el) {
     // The diff scrolls only in the gap between the headline and the body copy, so no line runs behind text.
@@ -925,8 +946,9 @@ function gaugeLabelAngle(tickA, needleA) {
   return Math.abs(away) <= 90 ? away : needleA - Math.sign(away) * GAUGE_GAP;
 }
 if (D.speed.medianHours != null) add({ id: "speed", bg: bgImg("speed-bg", "var(--butter)", "center bottom"), fg: "var(--ink)", sigBg: "var(--butter)",
-  x: () => `My typical PR went from opened to merged in ${dur(D.speed.medianHours)} ${THIS_YEAR}. Fastest: ${dur(D.speed.fastest.hours)}. Slowest: ${dur(D.speed.slowest.hours)}. We don't talk about that one.`,
+  x: () => (t.merged === 1 ? `My only merged PR ${THIS_YEAR} went from opened to merged in ${dur(D.speed.medianHours)}.` : `My typical PR went from opened to merged in ${dur(D.speed.medianHours)} ${THIS_YEAR}. Fastest: ${dur(D.speed.fastest.hours)}. Slowest: ${dur(D.speed.slowest.hours)}. We don't talk about that one.`),
   html: () => {
+  const review = { person: "LGTM speedrun.", bot: "Only a bot looked." }[D.speed.fastest.reviewedBy] || "Reviewed by nobody.";
   const needleA = gaugeAngle(D.speed.medianHours);
   const ticks = GAUGE_TICKS.map(([h, l]) => {
     const a = (gaugeAngle(h) - 90) * Math.PI / 180, la = (gaugeLabelAngle(gaugeAngle(h), needleA) - 90) * Math.PI / 180;
@@ -936,7 +958,7 @@ if (D.speed.medianHours != null) add({ id: "speed", bg: bgImg("speed-bg", "var(-
   }).join("");
   return `
   <div class="flow">
-  <div class="copy t"><p class="k in">Open to merged</p><p class="h xl in" style="--d:1">Your PRs merge in ${dur(D.speed.medianHours)}.</p><p class="p in" style="--d:2">That's the median.${D.speed.under1h ? ` <b>${fmt(D.speed.under1h)}</b> merged in under an hour.` : ""} The slowest took <b>${dur(D.speed.slowest.hours)}</b>.</p></div>
+  <div class="copy t"><p class="k in">Open to merged</p>${t.merged === 1 ? `<p class="h xl in" style="--d:1">Your only merged PR took ${dur(D.speed.medianHours)}.</p>` : `<p class="h xl in" style="--d:1">Your PRs merge in ${dur(D.speed.medianHours)}.</p><p class="p in" style="--d:2">That's the median.${D.speed.under1h ? ` <b>${fmt(D.speed.under1h)}</b> merged in under an hour.` : ""} The slowest took <b>${dur(D.speed.slowest.hours)}</b>.</p>`}</div>
   <div class="mid c" style="align-items:start"><svg viewBox="0 0 400 218" style="height:100%;max-height:44cqw;max-width:100%" role="img" aria-label="Speedometer of time to merge">
     <path d="M 20 200 A 180 180 0 0 1 380 200" fill="none" stroke="rgba(17,20,42,.12)" stroke-width="26"/>
     <path d="M 20 200 A 180 180 0 0 1 380 200" fill="none" stroke="#11142A" stroke-width="26" pathLength="1" stroke-dasharray="1" stroke-dashoffset="${1 - (needleA + 90) / 180}"/>
@@ -944,7 +966,7 @@ if (D.speed.medianHours != null) add({ id: "speed", bg: bgImg("speed-bg", "var(-
     <g class="needle" id="needle"><line x1="200" y1="200" x2="200" y2="34" stroke="#FF5B1F" stroke-width="6" stroke-linecap="round"/></g>
     <circle cx="200" cy="200" r="14" fill="#11142A"/>
   </svg></div>
-  <div class="copy b"><span class="punch in" style="--d:4;background:var(--cream)">Fastest merge: ${dur(D.speed.fastest.hours)}. ${D.speed.fastest.reviewed ? "LGTM speedrun." : "Reviewed by nobody."}</span></div>
+  <div class="copy b"><span class="punch in" style="--d:4;background:var(--cream)">${t.merged === 1 ? review : `Fastest merge: ${dur(D.speed.fastest.hours)}. ${review}`}</span></div>
   </div>${sig()}`;
 }, enter(el) {
   const a = gaugeAngle(D.speed.medianHours);
@@ -1059,7 +1081,7 @@ if (D.graveyard.closed) add({ id: "graveyard", bg: bgImg("grave-bg", "#161827"),
   return `
   <canvas class="fill" id="c"></canvas>
   <div class="flow">
-  <div class="copy t" style="padding-right:24cqw"><p class="k in">The graveyard</p><p class="h mega in" style="--d:1;color:var(--pink)">${count(D.graveyard.closed)}</p><p class="h md in" style="--d:2">PRs never made it.</p><p class="p in" style="--d:3">Closed without merging.${D.graveyard.reverts ? ` You also opened ${nOf(D.graveyard.reverts, "revert", "reverts")}.` : " Not one revert."}</p>${D.graveyard.reverts ? `<svg class="ghost" viewBox="0 0 60 70"><path d="M8 66 V28 a22 22 0 0 1 44 0 V66 l-7 -6 -7 6 -8 -6 -7 6 -8 -6 Z" fill="#F2ECDD" opacity=".92"/><circle cx="23" cy="28" r="3.5" fill="#161827"/><circle cx="37" cy="28" r="3.5" fill="#161827"/><ellipse cx="30" cy="40" rx="4" ry="5" fill="#161827"/></svg>` : ""}</div>
+  <div class="copy t" style="padding-right:24cqw"><p class="k in">The graveyard</p><p class="h mega in" style="--d:1;color:var(--pink)">${count(D.graveyard.closed)}</p><p class="h md in" style="--d:2">${D.graveyard.closed === 1 ? "PR" : "PRs"} never made it.</p><p class="p in" style="--d:3">Closed without merging.${D.graveyard.reverts ? ` You also opened ${nOf(D.graveyard.reverts, "revert", "reverts")}.` : " Not one revert."}</p>${D.graveyard.reverts ? `<svg class="ghost" viewBox="0 0 60 70"><path d="M8 66 V28 a22 22 0 0 1 44 0 V66 l-7 -6 -7 6 -8 -6 -7 6 -8 -6 Z" fill="#F2ECDD" opacity=".92"/><circle cx="23" cy="28" r="3.5" fill="#161827"/><circle cx="37" cy="28" r="3.5" fill="#161827"/><ellipse cx="30" cy="40" rx="4" ry="5" fill="#161827"/></svg>` : ""}</div>
   <div class="mid yard">${Array.from({ length: shown }, (_, i) => stone(i)).join("")}${more ? stone(shown, `+${fmt(more)}`, "more") : ""}</div>
   <div class="copy b"><span class="punch in" style="--d:5;background:var(--pink)">Gone, but not force-pushed.</span></div>
   </div>${sig()}`;
@@ -1103,7 +1125,7 @@ add({ id: "summary", bg: "var(--ink)", fg: "var(--cream)", hold: true,
     <p class="k in" style="--d:4">PRs merged per day, 1 Jan to ${day(new Date(Y0 + todayIdx * DAY).toISOString().slice(0, 10))}</p>
   </div>` : ""}
   <div class="tiles" style="margin:auto 6cqw 0">
-    <div class="tl pop" style="--d:5;background:var(--pink)"><b>${esc(D.persona.name.replace("The ", ""))}</b><span>PR personality</span></div>
+    ${D.types.length ? `<div class="tl pop" style="--d:5;background:var(--pink)"><b>${esc(D.persona.name.replace("The ", ""))}</b><span>PR personality</span></div>` : ""}
     <div class="tl pop" style="--d:6;background:var(--butter)"><b>${A.pct}%</b><span>agent in the loop</span></div>
     <div class="tl pop" style="--d:7;background:var(--mint)"><b>${PLEASE ? `×${fmt(PLEASE)}` : D.speed.medianHours != null ? dur(D.speed.medianHours) : fmt(t.repos)}</b><span>${PLEASE ? `said "please" ${esc(L.prompts.since)}` : D.speed.medianHours != null ? "median to merge" : t.repos === 1 ? "repo" : "repos"}</span></div>
     <div class="tl pop" style="--d:8;background:var(--cream)"><b>${fmt(D.slop.emDashes)}</b><span>em dashes written</span></div>
@@ -1146,10 +1168,11 @@ function playClock(t, held = false) {
 // Reduced motion starts paused: content that moves on by itself is what that setting asks to avoid.
 const clock = playClock(performance.now(), matchMedia("(prefers-reduced-motion: reduce)").matches);
 
+let stopWatch = null;
 function render(i, x = "50%", y = "50%", animate = true) {
-  token++;
-  pinned = false;
-  clock.set("pinned", false, performance.now());
+  const my = ++token;
+  ahead = 0;
+  if (stopWatch) { stopWatch(); stopWatch = null; }
   const s = S[i], sec = document.createElement("section");
   sec.className = "slide" + (animate ? " enter" : "");
   sec.style.cssText = `--bg:${s.bg};--fg:${s.fg};--x:${x};--y:${y}`;
@@ -1162,12 +1185,24 @@ function render(i, x = "50%", y = "50%", animate = true) {
   document.getElementById("again").hidden = !s.hold;
   pauseBtn.hidden = !!s.hold;
   document.querySelector(".tap").style.display = s.hold ? "none" : "grid";
-  requestAnimationFrame(() => { sec.classList.add("on"); sec.querySelectorAll(".mega, .fit").forEach(fitText); s.enter && s.enter(sec); countUp(sec); });
+  requestAnimationFrame(() => {
+    sec.classList.add("on");
+    const lines = sec.querySelectorAll(".mega, .fit");
+    lines.forEach(fitText);
+    const refit = s.enter && s.enter(sec);
+    countUp(sec);
+    // The player follows the browser window, so a phone turned on its side or a window made narrower refits the slide.
+    if (my === token) stopWatch = watchSize(sec, () => { lines.forEach((n) => { unfit(n); fitText(n); }); if (refit) refit(); });
+  });
 }
 function go(i, x, y) {
   const next = Math.max(0, Math.min(S.length - 1, i));
   if (next === cur) return;
   cur = next;
+  // A pin and the share sheet belong to the slide they were made on.
+  pinned = false;
+  clock.set("pinned", false, performance.now());
+  closeSheet();
   [...barsEl.children].forEach((b, j) => (b.firstChild.style.width = j < cur ? "100%" : "0"));
   render(cur, x, y);
   clock.restart(performance.now());
@@ -1195,7 +1230,7 @@ function countUp(root) {
   for (const el of root.querySelectorAll("[data-count]")) {
     const n = Number(el.dataset.count), st = performance.now() + 250;
     el.textContent = "0";
-    const step = (now) => { const k = Math.min(1, Math.max(0, (now - st) / 1400)); el.textContent = fmt(Math.round(n * ease(k))); if (k < 1) requestAnimationFrame(step); };
+    const step = (now) => { if ("done" in el.dataset) return; const k = Math.min(1, Math.max(0, (now - st) / 1400)); el.textContent = fmt(Math.round(n * ease(k))); if (k < 1) requestAnimationFrame(step); };
     requestAnimationFrame(step);
   }
 }
@@ -1250,15 +1285,31 @@ async function fontEmbedCSS() {
   }));
   return css.join("\n");
 }
+// The image is drawn from the slide as it stands, so a Share pressed mid-entrance first puts the slide in the state
+// its animations end in. An endless animation has no end state, and finish() throws on it.
+function finishSlide(sec) {
+  for (const a of sec.getAnimations({ subtree: true })) try { a.finish(); } catch {}
+  // The copy in the image restarts SMIL from zero, so a fade-in would be captured invisible.
+  for (const n of sec.querySelectorAll("animate[fill=freeze]")) { n.parentNode.setAttribute(n.getAttribute("attributeName"), n.getAttribute("to")); n.remove(); }
+  for (const n of sec.querySelectorAll("[data-count]")) { n.dataset.done = ""; n.textContent = fmt(Number(n.dataset.count)); }
+}
+// A minute is past the end of every entrance; the loops that run forever only move on.
+const SETTLE_MS = 60000;
 async function snapshot() {
   const sec = slidesEl.lastElementChild;
+  ahead = SETTLE_MS;
+  // One frame draws the canvas loops at their end and runs any entrance still waiting for a frame.
+  await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+  finishSlide(sec);
   return htmlToImage.toPng(sec, { pixelRatio: 1080 / sec.offsetWidth, cacheBust: false, fontEmbedCSS: await fontEmbedCSS().catch(() => ""), filter: (n) => !(n.classList && n.classList.contains("noexport")) });
 }
 function intent(text) { return open("https://x.com/intent/post?text=" + encodeURIComponent(text + "\n\nGet yours: npx shipyear"), "_blank", "noopener"); }
 // X's post link can only carry text, so the image goes on the clipboard and the user pastes it into the composer.
-let sheetUrl = null, sheetName = "";
+let sheetUrl = null, sheetName = "", shot = 0;
 const sheet = document.getElementById("sheet");
+function closeSheet() { shot++; sheet.classList.remove("open"); clock.set("sheet", false, performance.now()); }
 document.getElementById("share").onclick = () => {
+  const my = ++shot;
   clock.set("sheet", true, performance.now());
   sheetName = `shipyear-${D.year}-${String(cur + 1).padStart(2, "0")}.png`;
   sheet.dataset.text = S[cur].x();
@@ -1266,18 +1317,18 @@ document.getElementById("share").onclick = () => {
   document.getElementById("sheetMsg").textContent = "One second.";
   document.getElementById("sheetImg").removeAttribute("src");
   sheet.classList.add("open");
-  const blob = snapshot().then((url) => { sheetUrl = url; document.getElementById("sheetImg").src = url; return fetch(url).then((r) => r.blob()); });
+  const blob = snapshot().then((url) => { if (my === shot) { sheetUrl = url; document.getElementById("sheetImg").src = url; } return fetch(url).then((r) => r.blob()); });
   const title = document.getElementById("sheetTitle"), msg = document.getElementById("sheetMsg");
   const mac = /Mac|iPhone|iPad/.test(navigator.platform);
   // ClipboardItem takes the promise directly, so the copy happens inside this click's user activation.
   (navigator.clipboard && window.ClipboardItem ? navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]) : Promise.reject(new Error("no clipboard")))
-    .then(() => { title.textContent = "Image copied"; msg.innerHTML = `Open the X post, then press <kbd>${mac ? "⌘" : "Ctrl"} V</kbd> in the composer to attach it.`; })
-    .catch(() => blob.then(() => { title.textContent = "Image ready"; msg.textContent = "Save it, then drag it into the X post."; }))
-    .catch(() => { title.textContent = "Could not make the image"; msg.textContent = "Take a screenshot of the slide instead."; });
+    .then(() => { if (my === shot) { title.textContent = "Image copied"; msg.innerHTML = `Open the X post, then press <kbd>${mac ? "⌘" : "Ctrl"} V</kbd> in the composer to attach it.`; } })
+    .catch(() => blob.then(() => { if (my === shot) { title.textContent = "Image ready"; msg.textContent = "Save it, then drag it into the X post."; } }))
+    .catch(() => { if (my === shot) { title.textContent = "Could not make the image"; msg.textContent = "Take a screenshot of the slide instead."; } });
 };
 document.getElementById("openX").onclick = () => intent(sheet.dataset.text);
 document.getElementById("saveImg").onclick = () => { if (!sheetUrl) return; const a = document.createElement("a"); a.href = sheetUrl; a.download = sheetName; a.click(); toast("Saved"); };
-document.getElementById("closeSheet").onclick = () => { sheet.classList.remove("open"); clock.set("sheet", false, performance.now()); };
+document.getElementById("closeSheet").onclick = closeSheet;
 document.getElementById("again").onclick = () => go(0, "50%", "50%");
 document.fonts.ready.then(() => { go(0, "50%", "50%"); requestAnimationFrame(tick); fontEmbedCSS().catch(() => {}); });
 </script>

@@ -39,13 +39,32 @@ test("buildStory summarises a tiny year exactly", () => {
   assert.deepEqual({ name: s.clock.name, weekend: s.clock.weekend, weekdays: s.clock.weekdays }, { name: "Night Owl", weekend: 1, weekdays: [1, 1, 0, 0, 0, 1, 0] });
   assert.deepEqual(s.speed, {
     medianHours: 24.3, medianHoursRaw: 24.25, fastestSeconds: 1800, under1h: 1,
-    fastest: { title: "fix: crash on save", hours: 0.5, reviewed: false, repo: { name: "me/app", private: false }, url: prs[0].url },
-    slowest: { title: "feat: dark mode", hours: 48, reviewed: false, repo: { name: "work/secret", private: true }, url: prs[1].url },
+    fastest: { title: "fix: crash on save", hours: 0.5, reviewedBy: null, repo: { name: "me/app", private: false }, url: prs[0].url },
+    slowest: { title: "feat: dark mode", hours: 48, reviewedBy: null, repo: { name: "work/secret", private: true }, url: prs[1].url },
   });
   assert.deepEqual(s.agents.by, [{ agent: "Claude Code", n: 1 }, { agent: "Codex", n: 1 }]);
   assert.deepEqual({ prs: s.agents.prs, pct: s.agents.pct, signed: s.agents.signed, inLoopOnly: s.agents.inLoopOnly }, { prs: 2, pct: 67, signed: 2, inLoopOnly: 0 });
   assert.deepEqual(s.bots, { comments: 1, humanComments: 1, share: { label: "50%", cells: 50 }, top: [{ login: "coderabbitai", n: 1 }] });
   assert.deepEqual(s.graveyard, { closed: 1, reverts: 1, revertTitles: [{ title: "Revert \"feat: dark mode\"", repo: { name: "me/app", private: false } }] });
+});
+
+test("only PRs opened in the story year on the user's clock count, the same set on every slide, east and west of UTC", () => {
+  const at = (createdAt, mergedAt = createdAt) => pr({ createdAt, mergedAt });
+  const prs = [
+    at("2025-12-31T20:00:00Z"), // 1 Jan 2026 07:00 in Sydney, 31 Dec 2025 12:00 in Los Angeles
+    at("2026-01-01T05:00:00Z"), // 1 Jan 2026 16:00 in Sydney, 31 Dec 2025 21:00 in Los Angeles
+    at("2026-06-01T00:00:00Z"),
+    at("2026-12-31T20:00:00Z"), // 1 Jan 2027 07:00 in Sydney, 31 Dec 2026 12:00 in Los Angeles
+    at("2027-01-01T05:00:00Z"), // 1 Jan 2027 16:00 in Sydney, 31 Dec 2026 21:00 in Los Angeles
+  ];
+  const sum = (xs) => xs.reduce((a, b) => a + b, 0);
+  const counts = (timeZone) => {
+    const s = buildStory({ viewer: { login: "me" }, prs, year: 2026, timeZone, now: new Date("2027-02-01T00:00:00Z") });
+    const days = s.calendar.openedDaily;
+    return [s.totals.opened, s.totals.merged, sum(days), sum(s.calendar.daily), sum(s.clock.hours), s.repos[0].n, days.findIndex(Boolean), days.findLastIndex(Boolean)];
+  };
+  // Days are counted from 1 Jan: 150 is 31 May, 151 is 1 Jun and 364 is 31 Dec.
+  assert.deepEqual([counts("Australia/Sydney"), counts("America/Los_Angeles"), counts("UTC")], [[3, 3, 3, 3, 3, 3, 0, 151], [3, 3, 3, 3, 3, 3, 150, 364], [3, 3, 3, 3, 3, 3, 0, 364]]);
 });
 
 test("workdaysSoFar counts Mon to Fri up to today, or the whole of a past year", () => {
@@ -94,7 +113,7 @@ test("redactPrivate removes titles, urls and names of private repos and keeps pu
     pr({ title: "public fix", body: "", repository: repo("me/app"), additions: 1 }),
   ];
   const s = redactPrivate(buildStory({ viewer: { login: "me" }, prs, year: 2026, now: new Date("2026-04-05T00:00:00Z") }));
-  assert.deepEqual(s.biggest, { title: null, additions: 999, deletions: 2, deletionShare: 0.002, files: 1, reviewed: false, repo: { name: "private", private: true }, url: null, quote: null });
+  assert.deepEqual(s.biggest, { title: null, additions: 999, deletions: 2, deletionShare: 0.002, files: 1, reviewedBy: null, repo: { name: "private", private: true }, url: null, quote: null });
   assert.deepEqual(s.repos, [{ name: "private", private: true, n: 1 }, { name: "me/app", private: false, n: 1 }]);
   assert.equal(JSON.stringify(s).includes("acme") || JSON.stringify(s).includes("secret"), false);
 });

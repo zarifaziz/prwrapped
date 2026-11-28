@@ -46,10 +46,17 @@ test("prompts slide is left out when there is no bubble to show", () => {
   assert.deepEqual(page({ ...SIX, absolutelyRight: 33, total: 0 }).ids.includes("prompts"), false);
 });
 
-test("prompts slide with no user bubble shows the agent's bubble alone", () => {
+// The kicker, headline and body line above the chat window, as text.
+const heading = (html) => [...html.match(/<div class="copy t">(.*?)<\/div>/s)[1].matchAll(/<p [^>]*>(.*?)<\/p>/gs)].map((m) => m[1].replace(/<[^>]+>/g, "").replace(/&#39;/g, "'"));
+
+test("prompts slide with no user bubble shows the agent's bubble alone, headed as the agent's line to you", () => {
   const p = page({ absolutelyRight: 33 });
   assert.deepEqual(p.ids.includes("prompts"), true);
-  assert.deepEqual(bubbles(p.slide.html()), [ai(2, "33")]);
+  assert.deepEqual({ heading: heading(p.slide.html()), bubbles: bubbles(p.slide.html()) }, {
+    heading: ["Claude Code vs you", "Claude Code's favourite thing to say to you.", "40 prompts and 3 screenshots since 20 May."],
+    bubbles: [ai(2, "33")],
+  });
+  assert.deepEqual(heading(page({ words: { wtf: 77 }, absolutelyRight: 33 }).slide.html()), ["You vs Claude Code", "Your favourite things to say to Claude Code.", "40 prompts and 3 screenshots since 20 May."]);
 });
 
 test("prompts slide with one user bubble, with and without the agent's", () => {
@@ -158,14 +165,26 @@ test("trimToFit ends on an empty box, zero-height rows and a zero-height box", (
 
 // ---------- the slide's own fit ----------
 
-// Enters the prompts slide on a fake element whose chat is box, and returns a resize(room) that changes the slide's
-// size, fires the observer and runs the timer it set.
+// A ResizeObserver and timers the test fires by hand. Each observer records what it watches and whether it was
+// disconnected; fire(el) reports a resize to every live observer of el, and flush() runs the timers that are due.
+function resizeWorld() {
+  const observers = [], timers = new Map();
+  let seq = 0;
+  class ResizeObserver { constructor(fn) { Object.assign(this, { fn, els: [], off: false }); observers.push(this); } observe(el) { this.els.push(el); } disconnect() { this.off = true; } }
+  return {
+    observers,
+    globals: { ResizeObserver, setTimeout: (fn) => (timers.set(++seq, fn), seq), clearTimeout: (id) => timers.delete(id) },
+    fire: (el) => observers.filter((o) => !o.off && o.els.includes(el)).forEach((o) => o.fn()),
+    flush: () => { const due = [...timers.values()]; timers.clear(); due.forEach((f) => f()); return due.length; },
+  };
+}
+
+// Enters the prompts slide on a fake element whose chat is box and watches it the way the player does, and returns
+// a resize(room, width) that changes the slide's size, fires the observer and runs the timer it set.
 function enter(box) {
-  const el = { clientWidth: 720, clientHeight: 900, isConnected: true, querySelector: () => box };
-  let observed = null, timer = null;
-  class ResizeObserver { constructor(fn) { observed = fn; } observe() {} }
-  P.run(`S.find((s) => s.id === "prompts").enter(el)`, { el, getComputedStyle, ResizeObserver, setTimeout: (fn) => (timer = fn), clearTimeout: () => (timer = null) });
-  const fire = () => { timer = null; observed(); const pending = timer !== null; if (timer) timer(); return pending; };
+  const el = { clientWidth: 720, clientHeight: 900, isConnected: true, querySelector: () => box }, world = resizeWorld();
+  P.run(`watchSize(el, S.find((s) => s.id === "prompts").enter(el))`, { el, getComputedStyle, ...world.globals });
+  const fire = () => { world.fire(el); return world.flush() > 0; };
   return { fire, resize: (room, width) => { box.resize(room); el.clientWidth = width; return fire(); } };
 }
 // The bubbles left in the chat as [id, entrance order].
@@ -201,4 +220,39 @@ test("prompts slide refits from the full list when the slide changes size, and n
     [true, [["r1", 0], ["agent", 0]]],
     [true, [["r1", 0], ["r2", 0], ["r3", 0], ["r4", 0], ["agent", 0]]],
   ]);
+});
+
+// ---------- watchSize and fitText ----------
+
+test("watchSize refits once, 120 ms after the last change of size, and never after it is stopped", () => {
+  const el = { clientWidth: 720, clientHeight: 900, isConnected: true }, world = resizeWorld(), calls = [];
+  const stop = P.run(`watchSize(el, () => calls.push([el.clientWidth, el.clientHeight]))`, { el, calls, ...world.globals });
+  const step = (w, h) => { [el.clientWidth, el.clientHeight] = [w, h]; world.fire(el); };
+  step(720, 900);
+  const first = world.flush();
+  step(360, 900); step(360, 740);
+  const burst = world.flush();
+  step(1400, 900);
+  stop();
+  const stopped = [world.flush(), world.observers.map((o) => o.off)];
+  step(720, 900);
+  assert.deepEqual({ first, burst, stopped, after: world.flush(), calls: calls.map((c) => [...c]) }, { first: 0, burst: 1, stopped: [0, [true]], after: 0, calls: [[360, 740]] });
+});
+
+test("the player watches each slide it shows and stops watching the one it leaves", () => {
+  const world = resizeWorld(), frames = [];
+  const run = (src) => { P.run(src, { ...world.globals, getComputedStyle, requestAnimationFrame: (f) => frames.push(f) }); frames.splice(0).forEach((f) => { try { f(0); } catch {} }); };
+  run(`cur = -1; go(0)`);
+  run(`go(1)`);
+  assert.deepEqual(world.observers.map((o) => [o.els.length, o.off]), [[1, true], [1, false]]);
+});
+
+test("fitText shrinks an overflowing line in proportion and leaves one that fits, and unfit puts back the size it had", () => {
+  const line = (scroll, client, inline = "") => ({ scrollWidth: scroll, clientWidth: client, style: { fontSize: inline }, cs: { fontSize: "100px" } });
+  const wide = line(634, 317), fits = line(300, 317), styled = line(400, 200, "9cqw");
+  const sizes = () => [wide, fits, styled].map((n) => n.style.fontSize);
+  P.run(`fitText(a); fitText(b); fitText(c)`, { a: wide, b: fits, c: styled, getComputedStyle });
+  const fitted = sizes();
+  P.run(`unfit(a); unfit(b); unfit(c)`, { a: wide, b: fits, c: styled });
+  assert.deepEqual([fitted, sizes()], [["50px", "", "50px"], ["", "", "9cqw"]]);
 });

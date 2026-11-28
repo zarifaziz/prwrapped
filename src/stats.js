@@ -226,7 +226,9 @@ export function slopScore(body) {
   return { score: Math.round((raw * 100) / Math.max(words, 120)), hits };
 }
 
-// The first signature that matches names the agent: PR body and commit messages, then branch, then commit authors.
+// The first signature in table order that matches names the agent: every signature of the first harness (Claude Code)
+// before any of the next, then Copilot, Cursor and Devin. Text is the PR body and commit messages; a committer
+// signature is checked against the commit authors' and committers' logins.
 function agentOf(pr) {
   const commits = (pr.commits?.nodes || []).map((n) => n.commit);
   const text = [pr.body || "", ...commits.map((c) => c.message)].join("\n");
@@ -271,7 +273,10 @@ export function redactPrivate(story) {
   return s;
 }
 
-export function buildStory({ viewer, prs, reviewedCount = 0, local = null, presence = null, templates = {}, year, timeZone = "UTC", now = new Date() }) {
+export function buildStory({ viewer, prs: fetched, reviewedCount = 0, local = null, presence = null, templates = {}, year, timeZone = "UTC", now = new Date() }) {
+  // GitHub is searched by UTC day with a day either side, so the year is cut here on the user's clock.
+  const from = yearStart(year, timeZone), to = yearStart(year + 1, timeZone);
+  const prs = fetched.filter((p) => { const t = Date.parse(p.createdAt); return t >= from && t < to; });
   const workdays = workdaysSoFar(year, now);
   const merged = prs.filter((p) => p.mergedAt);
   const closed = prs.filter((p) => !p.mergedAt && p.state === "CLOSED");
@@ -334,11 +339,11 @@ export function buildStory({ viewer, prs, reviewedCount = 0, local = null, prese
   // Speed.
   const mergeHours = merged.map((p) => (Date.parse(p.mergedAt) - Date.parse(p.createdAt)) / 3600000);
   const byMergeTime = merged.map((p, i) => ({ p, h: mergeHours[i] })).sort((a, b) => a.h - b.h);
-  const reviewed = (p) => (p.reviews?.nodes || []).some((r) => r.author?.login !== viewer.login);
   const fastestSeconds = merged.length ? Math.min(...merged.map((p) => (Date.parse(p.mergedAt) - Date.parse(p.createdAt)) / 1000)) : null;
   // Any review node counts, whatever its state. One with no author (a deleted account) counts as a person's.
   const humanReviewed = (p) => (p.reviews?.nodes || []).some((r) => !r.author || (r.author.login !== viewer.login && !isBot(r.author.login)));
-  const pick = (x) => x && { title: x.p.title, hours: Math.round(x.h * 100) / 100, reviewed: reviewed(x.p), repo: repoLabel(x.p), url: x.p.url };
+  const reviewedBy = (p) => (humanReviewed(p) ? "person" : (p.reviews?.nodes || []).some((r) => r.author.login !== viewer.login) ? "bot" : null);
+  const pick = (x) => x && { title: x.p.title, hours: Math.round(x.h * 100) / 100, reviewedBy: reviewedBy(x.p), repo: repoLabel(x.p), url: x.p.url };
 
   // Biggest PR.
   const biggest = [...merged].sort((a, b) => b.additions + b.deletions - (a.additions + a.deletions))[0];
@@ -418,7 +423,7 @@ export function buildStory({ viewer, prs, reviewedCount = 0, local = null, prese
       fastest: pick(byMergeTime[0]),
       slowest: pick(byMergeTime[byMergeTime.length - 1]),
     },
-    biggest: biggest && { title: biggest.title, additions: biggest.additions, deletions: biggest.deletions, deletionShare: biggest.additions + biggest.deletions ? Math.round((biggest.deletions / (biggest.additions + biggest.deletions)) * 1000) / 1000 : 0, files: biggest.changedFiles, reviewed: reviewed(biggest), repo: repoLabel(biggest), url: biggest.url },
+    biggest: biggest && { title: biggest.title, additions: biggest.additions, deletions: biggest.deletions, deletionShare: biggest.additions + biggest.deletions ? Math.round((biggest.deletions / (biggest.additions + biggest.deletions)) * 1000) / 1000 : 0, files: biggest.changedFiles, reviewedBy: reviewedBy(biggest), repo: repoLabel(biggest), url: biggest.url },
     repos: repos.slice(0, 8),
     otherRepoPrs: repos.slice(8).reduce((n, r) => n + r.n, 0),
     agents: {
