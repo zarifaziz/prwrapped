@@ -79,6 +79,13 @@ test("claude: CLAUDE_CONFIG_DIR replaces ~/.claude", async (t) => {
   assert.deepEqual([r.prompts.length, r.sessions.length], [2, 4]);
 });
 
+test("claude: a folder named subagents above the transcripts does not make every session a subagent", async (t) => {
+  const home = tmpHome(t), dir = `${home}/subagents/claude`;
+  writeJsonl(`${dir}/projects/-w/s9.jsonl`, [{ type: "user", timestamp: "2026-03-01T10:00:00.000Z", cwd: "/w", message: { role: "user", content: "hi" } }]);
+  const r = await claude.read({ home, env: { CLAUDE_CONFIG_DIR: dir }, ...YEAR });
+  assert.deepEqual([r.sessions, r.subagents], [[session("s9", { cwd: "/w", start: T("2026-03-01T10:00:00Z"), end: T("2026-03-01T10:00:00Z") })], []]);
+});
+
 test("claude: an unreadable transcript is skipped and counted, and the rest is still read", { skip: CANT_LOCK }, async (t) => {
   const home = tmpHome(t);
   makeClaudeHome(home);

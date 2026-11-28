@@ -1,9 +1,9 @@
 // Amp keeps threads on its servers, so locally there is only a prompt history without dates,
 // per-thread client logs (when a thread was open), and threads saved by older builds.
 // Never read secrets.json, never call the amp CLI or the network.
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { join, basename } from "node:path";
-import { newResult, finish, cover, window, within, overlaps, toMs, parse, lines, toolName, eachFile, safeFile, listFiles } from "./common.js";
+import { newResult, finish, cover, window, within, overlaps, toMs, parse, lines, toolName, eachFile, safeFile, listFiles, readSmall } from "./common.js";
 
 export const id = "amp";
 export const name = "Amp";
@@ -48,7 +48,7 @@ export async function read(opts) {
 
 // Older builds saved threads as T-<id>.json. The format is unverified, so each field is used only if it has the expected type.
 function legacyThread(file, w, r, seen) {
-  const x = parse(readFileSync(file, "utf8"));
+  const x = parse(readSmall(file));
   const sid = typeof x?.id === "string" ? x.id : basename(file, ".json");
   const created = toMs(x?.created);
   const s = { id: sid, cwd: null, branch: null, start: created, end: created, parentId: null, model: null };

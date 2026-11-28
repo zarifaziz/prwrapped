@@ -98,15 +98,18 @@ For whoever connects these results to the HTML story:
 - Reduce to aggregates in Node. Never pass `merge()` output, `prompts`, `sessions`, `skills[].path` or raw
   `notes` to the page; pass counts, dates and the few strings a slide prints.
 - Skill paths become bare names (`/home/me/.codex/skills/tdd/SKILL.md` becomes `tdd`).
+- A typed `/name` joins the skills board only when the agents ran a skill of that name or a skill folder or
+  custom command file of that name exists (`onDisk()` in `src/publishers.js`). An unknown plugin's prefix is
+  never shown: `acme-marketplace:release` is printed as `release` (`shownName()`).
 - Names from logs (skills, commands, tools, subagent types, models) can name private things or carry markup a
   prompt-injected repo steered the model into writing. Skill, command and subagent names have already passed
   `safeName()`, and MCP tools are already `mcp`; any other name from a log goes through `safeName()` before it
   is printed. Every name must still be HTML-escaped on the page.
 - The one message shown on a slide (the most-repeated short message) is picked in Node by `topRepeat()` in
   `src/agents.js`, after leaving out `!` and `#` input and after redaction. Redaction drops a message, it does not edit it: a message is left out
-  if it is longer than 40 characters or contains anything that looks like a secret or token (`sk-...`,
-  `ghp_...`, a long run of letters and digits), an email address, a URL, a file path, or a number longer than
-  6 digits. If no message passes, the page does not show the slide or any placeholder for it.
+  if it is longer than 40 characters, holds anything but letters, spaces, apostrophes and `, . ! ?` (so no
+  digit or other symbol), or contains anything that looks like a secret or token (`sk-...`, `ghp_...`, a long
+  run of letters), an email address, a URL or a file path. If no message passes, the page does not show the slide or any placeholder for it.
 - Count names (tools, skills, commands, agents, harnesses) in a `Map`, never a plain object: `constructor`
   or `__proto__` can be a name in a log.
 - Print `coverage` dates, never a fixed window such as "30 days".
@@ -120,7 +123,8 @@ For whoever connects these results to the HTML story:
 - No network calls and no harness CLIs. A subprocess (only `sqlite3`) gets an argument array, a
   timeout and no shell.
 - Prompt text stays in memory: never log it, put it in a note or put it in an error. The only disk writes
-  are the private SQLite copies described below.
+  are in the private SQLite folder described below: the database copies and, when the `sqlite3` tool reads
+  them, its query results (`out.json`), which can hold prompt text. Both are deleted with the folder.
 - Stream big logs line by line with `lines(file)`.
 - Scan folders with `listFiles(dir, ext, since, home, r)`: after resolving symlinks it refuses home,
   anything above it, and folders macOS guards (Documents, Desktop, Downloads, Library, ..., in any

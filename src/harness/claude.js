@@ -1,6 +1,6 @@
 // Claude Code: typed prompts from history.jsonl, everything else from the per-session transcripts.
 import { existsSync, readFileSync } from "node:fs";
-import { join, basename, dirname, sep } from "node:path";
+import { join, basename, dirname } from "node:path";
 import { newResult, finish, cover, window, within, overlaps, toMs, parse, lines, listFiles, countPhrases, toolName, eachFile, safeDir, nameOf, str, tok, tokenRow, spent } from "./common.js";
 
 export const id = "claude";
@@ -64,7 +64,7 @@ async function readHistory(file, w, r) {
 
 // Subagent transcripts live at projects/<project>/<sessionId>/subagents/agent-<id>.jsonl, next to agent-<id>.meta.json.
 async function readTranscript(file, w, r, ids, usage) {
-  const sub = file.split(sep).includes("subagents");
+  const sub = basename(dirname(file)) === "subagents";
   const sessionId = sub ? basename(dirname(dirname(file))) : basename(file, ".jsonl");
   const s = { id: sub ? basename(file, ".jsonl").replace(/^agent-/, "") : sessionId, cwd: null, branch: null, start: null, end: null, parentId: sub ? sessionId : null, model: null };
   let firstIn = null;

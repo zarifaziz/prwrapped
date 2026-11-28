@@ -1,6 +1,6 @@
 // Pi: one JSONL file per session, a header line then tree entries linked by id/parentId.
 import { existsSync } from "node:fs";
-import { join, basename, dirname } from "node:path";
+import { join, basename } from "node:path";
 import { newResult, finish, cover, window, within, overlaps, toMs, parse, lines, listFiles, countPhrases, toolName, eachFile, dirProblem, nameOf, str, tok, tokenRow, spent } from "./common.js";
 
 export const id = "pi";
@@ -63,10 +63,10 @@ async function readSession(file, w, r, seen) {
     s.start ??= t;
     if (s.end === null || t > s.end) s.end = t;
     if (m.role === "assistant") s.model ||= str(m.model);
-    // A fork copies its parent's entries, ids and all, into the new file.
-    const key = `${e.id}@${e.timestamp}`;
-    if (!within(t, w) || seen.has(key)) continue;
-    seen.add(key);
+    // A fork copies its parent's entries, ids and all, into the new file. An entry with no id cannot be matched.
+    const key = str(e.id) && `${e.id}@${e.timestamp}`;
+    if (!within(t, w) || (key && seen.has(key))) continue;
+    if (key) seen.add(key);
     if (m.role === "user") userMessage(r, t, s, m.content);
     if (m.role !== "assistant" || !Array.isArray(m.content)) continue;
     cover(r, "tools", t);
@@ -79,7 +79,11 @@ async function readSession(file, w, r, seen) {
       if (b?.type !== "toolCall" || typeof b.name !== "string") continue;
       r.toolCalls.push({ t, sessionId: s.id, name: toolName(b.name) });
       const path = b.arguments?.path;
-      const skill = b.name === "read" && typeof path === "string" && path.endsWith("SKILL.md") ? nameOf(r, basename(dirname(path))) : null;
+      // Split on both separators so a Windows path reads the same anywhere. A folder name never holds ":", so a
+      // drive such as "C:" is not a skill.
+      const parts = b.name === "read" && typeof path === "string" ? path.split(/[\\/]/) : [];
+      const folder = parts.length > 1 && parts.at(-1) === "SKILL.md" && !parts.at(-2).includes(":") ? parts.at(-2) : null;
+      const skill = nameOf(r, folder);
       if (skill) r.skills.push({ t, name: skill, by: "agent", path });
     }
   }

@@ -56,6 +56,21 @@ test("pi: tokensSince starts the token count later than the rest of the read", a
   assert.deepEqual([r.tokens, r.sessions.length], [[tokens("2026-07-02T09:00:10Z", "s-fork", { input: 5, output: 2 })], 2]);
 });
 
+test("pi: entries with no id are never taken for copies of each other, even in the same millisecond", async (t) => {
+  const home = tmpHome(t), at = "2026-03-01T10:00:10Z";
+  writeJsonl(`${home}/.pi/agent/sessions/--w--/2026-03-01T10-00-00-000Z_s1.jsonl`, [
+    { type: "session", version: 3, id: "s1", timestamp: "2026-03-01T10:00:00.000Z", cwd: APP },
+    { type: "message", timestamp: at, message: { role: "user", content: "first", timestamp: T(at) } },
+    { type: "message", timestamp: at, message: { role: "user", content: "second", timestamp: T(at) } },
+  ]);
+  assert.deepEqual(await pi.read({ home, ...YEAR }), result("pi", "Pi", {
+    coverage: coverage(at, at, null, null),
+    sessions: [session("s1", { cwd: APP, start: T("2026-03-01T10:00:00Z"), end: T(at) })],
+    prompts: [prompt(at, "s1", APP, "first"), prompt(at, "s1", APP, "second")],
+    notes: NOTES,
+  }));
+});
+
 test("pi: not detected without a sessions folder", () => {
   assert.equal(pi.detect({ home: "/nonexistent-home" }), false);
 });
@@ -112,6 +127,22 @@ test("pi: fields with the wrong type skip that entry, and the rest is still read
     sessions: [session("h-main", { start: T("2026-07-05T10:00:00Z"), end: T("2026-07-05T10:00:06Z"), model: "m" })],
     prompts: [prompt("2026-07-05T10:00:03Z", "h-main", null, "typed"), prompt("2026-07-05T10:00:04Z", "h-main", null, "after")],
     toolCalls: [tool("2026-07-05T10:00:06Z", "h-main", "read")],
+    notes: [...NOTES, "1 name was skipped because it does not look like a plain skill, command or agent name."],
+  }));
+});
+
+test("pi: a read becomes a skill only for a file named SKILL.md, named by its folder, never by a drive or other part of a path", async (t) => {
+  const home = tmpHome(t), at = (s) => `2026-07-06T10:00:0${s}Z`;
+  const paths = ["/a/b/MYSKILL.md", "/x/C:/SKILL.md", "C:\\Users\\me\\.pi\\agent\\skills\\tdd\\SKILL.md", "SKILL.md", "/k/../SKILL.md", "/k/lint/SKILL.md"];
+  writeJsonl(`${home}/.pi/agent/sessions/--k--/2026-07-06T10-00-00-000Z_k1.jsonl`, [
+    { type: "session", version: 3, id: "k1", timestamp: at(0), cwd: "/k" },
+    ...paths.map((path, i) => ({ type: "message", id: `e${i}`, parentId: null, timestamp: at(1 + i), message: { role: "assistant", content: [{ type: "toolCall", id: `c${i}`, name: "read", arguments: { path } }], timestamp: T(at(1 + i)) } })),
+  ]);
+  assert.deepEqual(await pi.read({ home, ...YEAR }), result("pi", "Pi", {
+    coverage: coverage(null, null, at(1), at(6)),
+    sessions: [session("k1", { cwd: "/k", start: T(at(0)), end: T(at(6)) })],
+    toolCalls: paths.map((_, i) => tool(at(1 + i), "k1", "read")),
+    skills: [skill(at(3), "tdd", "agent", paths[2]), skill(at(6), "lint", "agent", paths[5])],
     notes: [...NOTES, "1 name was skipped because it does not look like a plain skill, command or agent name."],
   }));
 });

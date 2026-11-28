@@ -102,6 +102,31 @@ test("codex: a thread that runs past the window's edge counts only what its runn
   assert.deepEqual([(await codex.read({ home, ...YEAR })).tokens, lead.tokens, lead.sessions.length], [jan, jan, 1]);
 });
 
+test("codex: a cached count above the input count is held to the input, so no token count goes below zero", async (t) => {
+  const home = tmpHome(t);
+  const at = (iso, type, payload) => ({ timestamp: ISO(iso), type, payload });
+  writeJsonl(`${home}/.codex/sessions/2026/03/01/rollout-cache.jsonl`, [
+    at("2026-03-01T10:00:00Z", "session_meta", { id: "cache", cwd: APP, source: "cli" }),
+    at("2026-03-01T10:00:05Z", "event_msg", { type: "token_count", info: { total_token_usage: { input_tokens: 100, cached_input_tokens: 150, output_tokens: 10, total_tokens: 110 } } }),
+  ]);
+  assert.deepEqual((await codex.read({ home, ...YEAR })).tokens, [tokens("2026-03-01T10:00:05Z", "cache", { input: 0, output: 10, cacheRead: 100 })]);
+});
+
+test("codex: a state database from before agent_role, model, created_at_ms and tokens_used were added still gives its threads", async (t) => {
+  const home = tmpHome(t), dir = `${home}/.codex`, s = (iso) => Math.floor(T(iso) / 1000);
+  const ok = await makeDb(`${dir}/state_1.sqlite`, `CREATE TABLE threads (id TEXT PRIMARY KEY, cwd TEXT, git_branch TEXT, source TEXT, created_at INTEGER, updated_at INTEGER);
+    ${insert("threads", [{ id: "old", cwd: APP, git_branch: "main", source: "cli", created_at: s("2026-03-01T10:00:00Z"), updated_at: s("2026-03-01T10:10:00Z") }])}`);
+  const okItems = await makeDb(`${dir}/thread_history_1.sqlite`, `CREATE TABLE thread_items (thread_id TEXT, created_at_ms INTEGER, item_json TEXT, item_type TEXT);
+    ${insert("thread_items", [{ thread_id: "old", created_at_ms: T("2026-03-01T10:00:10Z"), item_json: { type: "userMessage", content: [{ type: "text", text: "tidy the readme" }] }, item_type: "userMessage" }])}`);
+  if (!ok || !okItems) return t.skip("no SQLite available to build the fixture");
+  assert.deepEqual(await codex.read({ home, ...YEAR }), result("codex", "Codex", {
+    coverage: coverage("2026-03-01T10:00:10Z", "2026-03-01T10:00:10Z", null, null),
+    sessions: [session("old", { cwd: APP, branch: "main", start: T("2026-03-01T10:00:00Z"), end: T("2026-03-01T10:10:00Z") })],
+    prompts: [prompt("2026-03-01T10:00:10Z", "old", APP, "tidy the readme")],
+    notes: NOTES,
+  }));
+});
+
 test("codex: a SQLite thread's one total counts whole when the thread started inside the window, and not at all before it", async (t) => {
   const home = tmpHome(t), dir = `${home}/.codex`;
   const thread = (id, iso, tokens_used) => ({ id, cwd: APP, source: "cli", created_at_ms: T(iso), updated_at_ms: T(iso) + 600000, tokens_used });

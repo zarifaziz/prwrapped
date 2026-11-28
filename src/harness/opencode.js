@@ -1,10 +1,10 @@
 // OpenCode has stored sessions three ways. Newest first, each read only for session ids the earlier ones did not have:
-//   2.x  SQLite session_v2 / session_message / session_part
+//   2.x  SQLite session_v2 / session_message / session_part (1.18 builds: session / session_message)
 //   1.2+ SQLite session / message / part (kept after the 2.x migration)
 //   1.1  JSON files under storage/{session,message,part}
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { newResult, finish, cover, window, within, overlaps, parse, countPhrases, phraseSql, addPhrases, toolName, safeDir, safeFile, listFiles, eachFile, nameOf, str, num, tok, tokenRow, spent } from "./common.js";
+import { newResult, finish, cover, window, within, overlaps, toMs, parse, countPhrases, phraseSql, addPhrases, toolName, safeDir, safeFile, listFiles, eachFile, nameOf, str, num, tok, tokenRow, spent, readSmall } from "./common.js";
 import { openSqlite, json as J, tableNames, columnNames, sqlNum, sqliteNote, wholeSql } from "./sqlite.js";
 
 export const id = "opencode";
@@ -45,9 +45,15 @@ async function readDb(path, w, r, seen) {
   const { db, problem } = await openSqlite(path);
   if (!db) { r.notes.push(sqliteNote(label, problem)); return; }
   try {
-    const tables = tableNames(db);
-    if (tables.has("session_v2") && tables.has("session_message")) readV2(db, tables, w, r, seen);
+    const tables = tableNames(db), before = [r.sessions.length, r.prompts.length, r.toolCalls.length];
+    // 2.x keeps sessions in session_v2. 1.18 builds already write some sessions' messages to session_message, keyed
+    // to session, and the rest to message and part.
+    const sessionTable = tables.has("session_v2") ? "session_v2" : tables.has("session") ? "session" : null;
+    if (sessionTable && tables.has("session_message")) readV2(db, tables, sessionTable, w, r, seen);
     if (tables.has("session") && tables.has("message") && tables.has("part")) readV1(db, w, r, seen);
+    if (r.sessions.length > before[0] && r.prompts.length === before[1] && r.toolCalls.length === before[2]) {
+      r.notes.push("OpenCode's database has sessions in this period but none of their messages could be read, so its prompts and tool calls are not counted.");
+    }
   } catch (e) {
     r.notes.push(sqliteNote(label, e?.code));
   } finally { db.close(); }
@@ -97,12 +103,14 @@ function addTokens(r, sessions, rows) {
 
 const modelId = (m) => str(typeof m === "string" ? parse(m)?.id : m?.id);
 
-function readV2(db, tables, w, r, seen) {
+// Only sessions with rows in session_message are taken here, so a session kept the 1.x way is left to readV1.
+function readV2(db, tables, sessionTable, w, r, seen) {
   const win = (col) => `${col} BETWEEN ${sqlNum(w.since)} AND ${sqlNum(w.until)}`;
+  const model = columnNames(db, sessionTable).has("model") ? "model" : "NULL AS model";
   const sessions = new Map();
-  for (const x of db.all("SELECT id, parent_id, directory, time_created, time_updated, model FROM session_v2")) {
+  for (const x of db.all(`SELECT id, parent_id, directory, time_created, time_updated, ${model} FROM ${sessionTable} WHERE id IN (SELECT session_id FROM session_message)`)) {
     seen.add(x.id);
-    const s = { id: x.id, cwd: str(x.directory), branch: null, start: x.time_created, end: x.time_updated, parentId: str(x.parent_id), model: modelId(x.model) };
+    const s = { id: x.id, cwd: str(x.directory), branch: null, start: toMs(num(x.time_created)), end: toMs(num(x.time_updated)), parentId: str(x.parent_id), model: modelId(x.model) };
     sessions.set(x.id, s);
     addSession(r, w, s);
   }
@@ -144,7 +152,7 @@ function readV1(db, w, r, seen) {
   for (const x of db.all(`SELECT id, parent_id, directory, time_created, time_updated${hasModel ? ", model" : ""} FROM session`)) {
     if (seen.has(x.id)) continue;
     seen.add(x.id);
-    const s = { id: x.id, cwd: str(x.directory), branch: null, start: x.time_created, end: x.time_updated, parentId: str(x.parent_id), model: modelId(x.model) };
+    const s = { id: x.id, cwd: str(x.directory), branch: null, start: toMs(num(x.time_created)), end: toMs(num(x.time_updated)), parentId: str(x.parent_id), model: modelId(x.model) };
     sessions.set(x.id, s);
   }
   const rows = db.all(`SELECT p.session_id AS sid, p.message_id AS mid, json_extract(${J("m.data")}, '$.role') AS role, m.time_created AS mt,
@@ -200,15 +208,15 @@ async function readJson(storage, w, r, seen, home) {
   const json = (dir) => listFiles(dir, ".json", 0, home, r);
   const sessions = new Map();
   await eachFile(r, json(join(storage, "session")), (f) => {
-    const x = parse(readFileSync(f, "utf8"));
+    const x = parse(readSmall(f));
     if (!isId(x?.id) || seen.has(x.id)) return;
     seen.add(x.id);
-    sessions.set(x.id, { id: x.id, cwd: str(x.directory), branch: null, start: num(x.time?.created), end: num(x.time?.updated), parentId: str(x.parentID), model: null });
+    sessions.set(x.id, { id: x.id, cwd: str(x.directory), branch: null, start: toMs(num(x.time?.created)), end: toMs(num(x.time?.updated)), parentId: str(x.parentID), model: null });
   });
   const rows = [], used = new Map();
   for (const sid of sessions.keys()) {
     await eachFile(r, json(join(storage, "message", sid)), async (mf) => {
-      const m = parse(readFileSync(mf, "utf8")), mt = num(m?.time?.created);
+      const m = parse(readSmall(mf)), mt = num(m?.time?.created);
       if (!isId(m?.id) || !within(mt, w)) return;
       if (m.role === "assistant" && typeof m.tokens === "object" && m.tokens && spent(mt, w)) {
         const u = used.get(sid) ?? used.set(sid, { sid, t: mt, input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }).get(sid), k = m.tokens;
@@ -216,7 +224,7 @@ async function readJson(storage, w, r, seen, home) {
         u.input += tok(k.input); u.output += tok(k.output) + tok(k.reasoning); u.cacheRead += tok(k.cache?.read); u.cacheWrite += tok(k.cache?.write);
       }
       await eachFile(r, json(join(storage, "part", m.id)), (pf) => {
-        const p = parse(readFileSync(pf, "utf8"));
+        const p = parse(readSmall(pf));
         if (typeof p?.type !== "string") return;
         if (m.role === "assistant" && p.type === "text") countPhrases(p.text, r.phrases);
         rows.push({

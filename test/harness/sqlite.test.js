@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { chmodSync, copyFileSync, existsSync, lutimesSync, mkdirSync, mkdtempSync, readdirSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { openSqlite, openWithNode, openWithCli, sqliteNote } from "../../src/harness/sqlite.js";
@@ -138,6 +138,15 @@ test("sqlite: errors carry a code, never SQLite's message, and a missing table r
     [via, "layout", "SQLite read failed (layout)"],
     [via, "read", "SQLite read failed (read)"],
   ]));
+});
+
+test("sqlite: loading node:sqlite prints no experimental warning, and other warnings still print", async (t) => {
+  const db = join(tmpHome(t), "w.db");
+  if (!(await makeDb(db, "CREATE TABLE x (a INTEGER);"))) return t.skip("no SQLite available");
+  const code = `const { openWithNode } = await import(${JSON.stringify(new URL("../../src/harness/sqlite.js", import.meta.url).href)});
+    const h = await openWithNode(${JSON.stringify(db)}); if (h) h.close(); process.emitWarning("kept", "ExperimentalWarning");`;
+  const r = spawnSync(process.execPath, ["--input-type=module", "-e", code], { encoding: "utf8", timeout: 30000 });
+  assert.deepEqual(r.stderr.replace(/\(node:\d+\)/g, "(node)").trim().split("\n"), ["(node) ExperimentalWarning: kept", "(Use `node --trace-warnings ...` to show where the warning was created)"]);
 });
 
 test("sqlite: a database that does not exist is a copy failure, not a throw", async (t) => {
@@ -283,6 +292,21 @@ test("sqlite: opening sweeps this user's own shipyear-sqlite folders older than 
     ["other-old", "shipyear-sqlite-fil001", "shipyear-sqlite-lnk001", "shipyear-sqlite-new001", "shipyear-sqlite-toolong"],
     ["keep.txt"],
   ]);
+});
+
+test("sqlite: the sweep leaves another user's old shipyear-sqlite folders alone", { skip: POSIX_ONLY }, async (t) => {
+  const path = await walDb(t);
+  if (!path) return t.skip("no SQLite");
+  const tmp = privateTmp(t), old = new Date(Date.now() - 2 * 60 * 60 * 1000);
+  writeFile(join(tmp, "shipyear-sqlite-oth001", "db.sqlite"), "");
+  utimesSync(join(tmp, "shipyear-sqlite-oth001"), old, old);
+  // Only root can make a folder another user owns, so this run plays another user instead.
+  const real = process.getuid;
+  process.getuid = () => real.call(process) + 1;
+  t.after(() => { process.getuid = real; });
+  const { db } = await openSqlite(path);
+  db.close();
+  assert.deepEqual(readdirSync(tmp), ["shipyear-sqlite-oth001"]);
 });
 
 test("sqlite: on Windows the sqlite3 tool is never run, and the note says Node 22.13 is needed", { skip: POSIX_ONLY }, async (t) => {

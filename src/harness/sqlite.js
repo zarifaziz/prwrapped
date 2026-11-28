@@ -17,7 +17,15 @@ const classify = (text) => (/no such (table|column)|no such function/i.test(Stri
 
 export async function openWithNode(copy) {
   let DatabaseSync;
-  try { ({ DatabaseSync } = await import("node:sqlite")); } catch { return null; }
+  // Node 22.13 to 22.x warns that node:sqlite is experimental when it loads, in the middle of the progress line.
+  // Only that one warning is dropped, and only while the module loads.
+  const emit = process.emitWarning;
+  process.emitWarning = function (warning, ...rest) {
+    const type = typeof rest[0] === "string" ? rest[0] : rest[0]?.type;
+    if (type === "ExperimentalWarning" && /^SQLite is an experimental feature/.test(String(warning?.message ?? warning))) return;
+    return emit.call(this, warning, ...rest);
+  };
+  try { ({ DatabaseSync } = await import("node:sqlite")); } catch { return null; } finally { process.emitWarning = emit; }
   const db = new DatabaseSync(copy);
   try { db.exec("PRAGMA query_only = ON"); } catch (e) { try { db.close(); } catch {} throw e; }
   return {

@@ -1,5 +1,5 @@
 // Shared helpers for harness adapters. Every adapter returns the shape built by newResult().
-import { createReadStream, readdirSync, realpathSync, statSync } from "node:fs";
+import { createReadStream, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { createInterface } from "node:readline";
 import * as nodePath from "node:path";
 import { join, isAbsolute, dirname, resolve } from "node:path";
@@ -72,9 +72,10 @@ export const within = (t, w) => t !== null && t >= w.since && t <= w.until;
 // A session counts when any part of it falls inside the window.
 export const overlaps = (s, w) => s.start !== null && s.start <= w.until && (s.end ?? s.start) >= w.since;
 
+// A Date holds at most 8.64e15 ms either side of 1970; past that, formatting the time throws and stops the story.
 export function toMs(x) {
   const t = typeof x === "number" ? x : typeof x === "string" ? Date.parse(x) : NaN;
-  return Number.isFinite(t) ? t : null;
+  return Math.abs(t) <= 8.64e15 ? t : null;
 }
 
 export const str = (x) => (typeof x === "string" && x ? x : null);
@@ -89,12 +90,21 @@ export function parse(line) {
   try { return JSON.parse(line); } catch { return null; }
 }
 
+// Whole-file reads are for small JSON records. A bigger file is skipped and counted like an unreadable one, so a
+// planted huge file never takes memory. An object so tests can lower the limit.
+export const FILE_LIMITS = { maxBytes: 64 * 1024 ** 2 };
+export function readSmall(file) {
+  if (statSync(file).size > FILE_LIMITS.maxBytes) throw Object.assign(new Error("file over the size limit"), { code: "EFBIG" });
+  return readFileSync(file, "utf8");
+}
+
 export async function* lines(file) {
   const rl = createInterface({ input: createReadStream(file), crlfDelay: Infinity });
   for await (const line of rl) if (line) yield line;
 }
 
-const GUARDED = new Set(["library", "documents", "desktop", "downloads", "pictures", "movies", "music", "applications"]);
+// Home folders macOS guards with privacy prompts, lowercase: compare against lowercased path parts.
+export const GUARDED = new Set(["library", "documents", "desktop", "downloads", "pictures", "movies", "music", "applications"]);
 const realOrNull = (p) => { try { return realpathSync(p); } catch { return null; } };
 
 // The decision behind safeDir, on resolved lowercase paths; p is node:path, or path.win32 in tests.

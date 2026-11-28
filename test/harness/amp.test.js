@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { chmodSync, mkdirSync, renameSync, rmSync, symlinkSync } from "node:fs";
 import * as amp from "../../src/harness/amp.js";
+import { FILE_LIMITS } from "../../src/harness/common.js";
 import { T, tmpHome, result, session, prompt, tool, coverage, writeJson, writeJsonl, CANT_LOCK, NO_SYMLINKS } from "./fixtures/helpers.js";
 import { makeAmpHome, makeHostileAmpHome, APP } from "./fixtures/amp.js";
 
@@ -106,4 +107,13 @@ test("amp: thread files reached through a symlink are not read", { skip: NO_SYML
   symlinkSync(`${outside}/T-linked.json`, `${home}/.local/share/amp/threads/T-linked.json`);
   symlinkSync(`${outside}/T-linked.log`, `${home}/.cache/amp/logs/threads/T-linked.log`);
   assert.deepEqual(await amp.read({ home, ...YEAR }), expected());
+});
+
+test("amp: a legacy thread file over the size limit is skipped and counted, not read into memory", async (t) => {
+  const home = tmpHome(t), limit = FILE_LIMITS.maxBytes;
+  t.after(() => { FILE_LIMITS.maxBytes = limit; });
+  FILE_LIMITS.maxBytes = 4096;
+  makeAmpHome(home);
+  writeJson(`${home}/.local/share/amp/threads/T-big.json`, { id: "T-big", created: "2026-02-01T08:00:00Z", messages: [], pad: "x".repeat(5000) });
+  assert.deepEqual(await amp.read({ home, ...YEAR }), expected(["1 file could not be read."]));
 });

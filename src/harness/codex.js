@@ -5,7 +5,7 @@
 //   3. history.jsonl, typed prompts only, with no folder.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { newResult, finish, cover, window, within, overlaps, toMs, parse, lines, listFiles, countPhrases, phraseSql, addPhrases, toolName, eachFile, safeDir, nameOf, str, tok, tokenRow, TOKEN_FIELDS, spent } from "./common.js";
+import { newResult, finish, cover, window, within, overlaps, toMs, parse, lines, listFiles, countPhrases, phraseSql, addPhrases, toolName, eachFile, safeDir, nameOf, str, num, tok, tokenRow, TOKEN_FIELDS, spent } from "./common.js";
 import { openSqlite, json as J, columnNames, sqlNum, sqliteNote, wholeSql } from "./sqlite.js";
 
 export const id = "codex";
@@ -108,8 +108,10 @@ async function readSqlite(dir, w, r, skip, done) {
   try {
     hist = await openSqlite(historyPath);
     if (!hist.db) { r.notes.push(sqliteNote(label, hist.problem, then)); return; }
+    // Later Codex builds added these columns, so an older store lacks them.
+    const cols = columnNames(state.db, "threads"), or = (c) => (cols.has(c) ? c : "NULL");
     rows = {
-      threads: state.db.all(`SELECT id, cwd, git_branch, model, source, agent_role, coalesce(created_at_ms, created_at * 1000) AS start, coalesce(updated_at_ms, updated_at * 1000) AS end, ${columnNames(state.db, "threads").has("tokens_used") ? `${wholeSql("tokens_used")} AS tokens_used` : "0 AS tokens_used"} FROM threads`),
+      threads: state.db.all(`SELECT id, cwd, git_branch, ${or("model")} AS model, source, ${or("agent_role")} AS agent_role, coalesce(${or("created_at_ms")}, created_at * 1000) AS start, coalesce(${or("updated_at_ms")}, updated_at * 1000) AS end, ${cols.has("tokens_used") ? wholeSql("tokens_used") : "0"} AS tokens_used FROM threads`),
       withItems: hist.db.all("SELECT DISTINCT thread_id FROM thread_items"),
       users: hist.db.all(`SELECT thread_id, created_at_ms AS t, json_extract(${J("item_json")}, '$.content') AS content FROM thread_items WHERE item_type = 'userMessage' AND ${win}`),
       tools: hist.db.all(`SELECT thread_id, item_type, created_at_ms AS t, json_extract(${J("item_json")}, '$.server') AS server, json_extract(${J("item_json")}, '$.tool') AS tool, CASE WHEN item_type = 'commandExecution' AND item_json LIKE '%SKILL.md%' THEN json_extract(${J("item_json")}, '$.command') END AS command FROM thread_items WHERE item_type IN (${tools}) AND ${win}`),
@@ -125,7 +127,7 @@ async function readSqlite(dir, w, r, skip, done) {
   for (const x of threads.values()) {
     if (!done.has(x.id)) continue;
     const spawn = spawnOf(x.source);
-    const s = { id: x.id, cwd: str(x.cwd), branch: str(x.git_branch), start: x.start, end: x.end, parentId: str(spawn?.parent_thread_id), model: str(x.model) };
+    const s = { id: x.id, cwd: str(x.cwd), branch: str(x.git_branch), start: toMs(num(x.start)), end: toMs(num(x.end)), parentId: str(spawn?.parent_thread_id), model: str(x.model) };
     if (!overlaps(s, w)) continue;
     r.sessions.push(s);
     if (spent(s.start, w) && tok(x.tokens_used)) r.tokens.push({ ...tokenRow(s.start, s.id), unsplit: tok(x.tokens_used) });

@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { chmodSync, mkdirSync, renameSync, symlinkSync, truncateSync, writeFileSync } from "node:fs";
 import { SQLITE_LIMITS } from "../../src/harness/sqlite.js";
 import * as opencode from "../../src/harness/opencode.js";
-import { T, tmpHome, result, session, prompt, tool, skill, command, subagent, tokens, coverage, writeJson, CANT_LOCK, NO_SYMLINKS } from "./fixtures/helpers.js";
+import { FILE_LIMITS } from "../../src/harness/common.js";
+import { T, tmpHome, result, session, prompt, tool, skill, command, subagent, tokens, coverage, writeJson, makeDb, insert, CANT_LOCK, NO_SYMLINKS } from "./fixtures/helpers.js";
 import { makeOpenCodeHome, makeHostileOpenCodeHome, APP, WEB, OLD } from "./fixtures/opencode.js";
 
 const YEAR = { since: T("2026-01-01T00:00:00Z"), until: T("2026-12-31T23:59:59Z") };
@@ -96,6 +97,45 @@ test("opencode: tokensSince starts the token count later than the rest of the re
     [["ses_app", "ses_app_child", "ses_new"], 5], [["ses_app_child", "ses_new"], 5], [["ses_new"], 5],
     [tokens("2026-08-01T10:00:30Z", "ses_new", { input: 1, output: 1 })],
   ]);
+});
+
+// The tables of an OpenCode 1.18 database: sessions in session, and each session's messages either in message and
+// part (sessions run the 1.x way) or in session_message, keyed to session (sessions run the 2.x way).
+const V118 = `
+  CREATE TABLE session (id TEXT PRIMARY KEY, project_id TEXT, parent_id TEXT, directory TEXT, title TEXT, time_created INTEGER, time_updated INTEGER);
+  CREATE TABLE message (id TEXT PRIMARY KEY, session_id TEXT, time_created INTEGER, time_updated INTEGER, data TEXT);
+  CREATE TABLE part (id TEXT PRIMARY KEY, message_id TEXT, session_id TEXT, time_created INTEGER, time_updated INTEGER, data TEXT);
+  CREATE TABLE session_message (id TEXT PRIMARY KEY, session_id TEXT, type TEXT, seq INTEGER, time_created INTEGER, time_updated INTEGER, data TEXT);`;
+const v118Session = (id, t) => ({ id, project_id: "p1", parent_id: null, directory: APP, title: "t", time_created: T(t), time_updated: T(t) + 60000 });
+async function v118(t, rows) {
+  const home = tmpHome(t);
+  if (!(await makeDb(`${home}${DATA}/opencode.db`, V118 + rows))) { t.skip("no SQLite available to build the fixture (needs node:sqlite or sqlite3)"); return null; }
+  return home;
+}
+
+test("opencode: a 1.18 database reads session_message for the sessions that have rows there, and message and part for the rest", async (t) => {
+  const at = (x) => T(x);
+  const home = await v118(t, `
+    ${insert("session", [v118Session("ses_old", "2026-06-01T09:00:00Z"), v118Session("ses_new", "2026-07-01T09:00:00Z")])}
+    ${insert("message", [{ id: "m1", session_id: "ses_old", time_created: at("2026-06-01T09:00:10Z"), time_updated: at("2026-06-01T09:00:10Z"), data: { role: "user", time: { created: at("2026-06-01T09:00:10Z") } } }])}
+    ${insert("part", [{ id: "p1", message_id: "m1", session_id: "ses_old", time_created: at("2026-06-01T09:00:10Z"), time_updated: at("2026-06-01T09:00:10Z"), data: { type: "text", text: "the 1.x way" } }])}
+    ${insert("session_message", [{ id: "sm1", session_id: "ses_new", type: "user", seq: 1, time_created: at("2026-07-01T09:00:10Z"), time_updated: at("2026-07-01T09:00:10Z"), data: { text: "the 2.x way", time: { created: at("2026-07-01T09:00:10Z") } } }])}`);
+  if (!home) return;
+  assert.deepEqual(await opencode.read({ home, ...YEAR }), result("opencode", "OpenCode", {
+    coverage: coverage("2026-06-01T09:00:10Z", "2026-07-01T09:00:10Z", null, null),
+    sessions: [session("ses_old", { cwd: APP, ...minute("2026-06-01T09:00:00Z") }), session("ses_new", { cwd: APP, ...minute("2026-07-01T09:00:00Z") })],
+    prompts: [prompt("2026-06-01T09:00:10Z", "ses_old", APP, "the 1.x way"), prompt("2026-07-01T09:00:10Z", "ses_new", APP, "the 2.x way")],
+    notes: NOTES,
+  }));
+});
+
+test("opencode: sessions read with no messages found anywhere get a note instead of silently counting no prompts", async (t) => {
+  const home = await v118(t, insert("session", [v118Session("ses_a", "2026-06-01T09:00:00Z")]));
+  if (!home) return;
+  assert.deepEqual(await opencode.read({ home, ...YEAR }), result("opencode", "OpenCode", {
+    sessions: [session("ses_a", { cwd: APP, ...minute("2026-06-01T09:00:00Z") })],
+    notes: ["OpenCode's database has sessions in this period but none of their messages could be read, so its prompts and tool calls are not counted.", ...NOTES],
+  }));
 });
 
 test("opencode: OPENCODE_DB points at a database elsewhere", async (t) => {
@@ -192,5 +232,15 @@ test("opencode: JSON-era files are listed without following symlinks, and an unr
   symlinkSync(`${outside}/part.json`, `${st}/part/mj1/linked.json`);
   writeJson(`${st}/part/mj1/locked.json`, { type: "text", text: "locked" });
   chmodSync(`${st}/part/mj1/locked.json`, 0o000);
+  assert.deepEqual(await opencode.read({ home, ...YEAR }), { ...EXPECTED, notes: [...NOTES, "1 file could not be read."] });
+});
+
+test("opencode: a JSON-era file over the size limit is skipped and counted, not read into memory", async (t) => {
+  const home = await fixture(t);
+  if (!home) return;
+  const limit = FILE_LIMITS.maxBytes;
+  t.after(() => { FILE_LIMITS.maxBytes = limit; });
+  FILE_LIMITS.maxBytes = 4096;
+  writeJson(`${home}${DATA}/storage/session/proj/ses_big.json`, { id: "ses_big", directory: "/big", time: { created: T("2026-03-01T08:00:00Z"), updated: T("2026-03-01T08:01:00Z") }, pad: "x".repeat(5000) });
   assert.deepEqual(await opencode.read({ home, ...YEAR }), { ...EXPECTED, notes: [...NOTES, "1 file could not be read."] });
 });
