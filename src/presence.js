@@ -47,13 +47,23 @@ export function reposForFolder(folder, home = homedir()) {
 }
 
 // The nearest existing folder of a logged path, resolved, or null when it leaves home or enters a guarded folder.
-// The logged spelling is checked against the home as given, the resolved one against the resolved home.
+// The logged spelling may be under either spelling of a symlinked home, because harnesses record the real path; the
+// resolved one is checked against the resolved home. Every folder walked through keeps the answer, so a log of many
+// nested paths walks each shared folder once.
 function resolved(p, home) {
   if (typeof p !== "string") return null;
-  while (safeFolder(p, home) && !memo("exists", home, p, () => existsSync(p))) p = dirname(p);
-  if (!safeFolder(p, home)) return null;
-  const real = memo("real", home, p, () => realOrNull(p));
-  return real && safeFolder(real, homeOf(home)) ? real : null;
+  const key = (q) => `resolved\0${home}\0${q}`, safe = (q) => safeFolder(q, home) || safeFolder(q, homeOf(home));
+  const walked = [];
+  let answer;
+  for (;;) {
+    if (cache.has(key(p))) { answer = cache.get(key(p)); break; }
+    walked.push(p);
+    if (!safe(p)) { answer = null; break; }
+    if (existsSync(p)) { const real = realOrNull(p); answer = real && safeFolder(real, homeOf(home)) ? real : null; break; }
+    p = dirname(p);
+  }
+  for (const q of walked) cache.set(key(q), answer);
+  return answer;
 }
 
 // The git top level of the repo a folder is in, or null. Home is never a parent, even when it is a dotfiles repo.
@@ -67,6 +77,20 @@ export function parentOf(folder, home = homedir()) {
 const strictlyInside = (p, parent) => { const rel = relative(parent, p); return !!rel && !rel.startsWith("..") && !isAbsolute(rel); };
 const remote = (home, p) => memo("remote", home, p, () => remoteOf(p));
 
+// The nearest folder from d up to, but not including, parent that holds a .git, or null. Like resolved, every folder
+// walked through keeps the answer.
+function innerRepo(d, parent, home, realHome) {
+  const key = (q) => `inner\0${home}\0${parent}\0${q}`, walked = [];
+  let answer = null, p = d;
+  for (; p !== parent && safeFolder(p, realHome); p = dirname(p)) {
+    if (cache.has(key(p))) { answer = cache.get(key(p)); break; }
+    walked.push(p);
+    if (existsSync(join(p, ".git"))) { answer = p; break; }
+  }
+  for (const q of walked) cache.set(key(q), answer);
+  return answer;
+}
+
 // touched: [{ cwd, dir }] from the adapters. Maps a parent repo's top level to the GitHub repos inside it that a
 // session started in the parent opened, edited or ran a command in.
 export function learnedRepos(touched, home = homedir()) {
@@ -74,11 +98,7 @@ export function learnedRepos(touched, home = homedir()) {
   for (const { cwd, dir } of touched) {
     const parent = parentOf(cwd, home), d = parent && resolved(dir, home);
     if (!d || !strictlyInside(d, parent)) continue;
-    let inner = null;
-    for (let p = d; p !== parent && safeFolder(p, realHome); p = dirname(p)) {
-      if (memo("exists", home, join(p, ".git"), () => existsSync(join(p, ".git")))) { inner = p; break; }
-    }
-    const r = inner && remote(home, inner);
+    const inner = innerRepo(d, parent, home, realHome), r = inner && remote(home, inner);
     if (!r || r === remote(home, parent)) continue;
     (out.get(parent) ?? out.set(parent, new Set()).get(parent)).add(r);
   }

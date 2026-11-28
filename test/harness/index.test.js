@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readAll, merge, SIGNATURES } from "../../src/harness/index.js";
 import { mkdirSync, symlinkSync, utimesSync, realpathSync } from "node:fs";
 import { join, win32 } from "node:path";
-import { safeDir, allowedDir, listFiles, eachFile, finish, newResult, countPhrases, phraseSql, toolName, safeName, nameOf } from "../../src/harness/common.js";
+import { safeDir, allowedDir, listFiles, eachFile, finish, newResult, countPhrases, phraseSql, toolName, safeName, nameOf, touch } from "../../src/harness/common.js";
 import { openSqlite } from "../../src/harness/sqlite.js";
 import { T, tmpHome, result, session, prompt, tokens, noPhrases, makeDb, insert, writeFile, NO_SYMLINKS } from "./fixtures/helpers.js";
 
@@ -179,4 +179,28 @@ test("safeDir: a folder named ..x is inside home, so the protected-folder check 
 
 test("readAll: an empty home finds nothing", async (t) => {
   assert.deepEqual(await readAll({ home: tmpHome(t), env: {}, since: T("2026-01-01T00:00:00Z"), until: T("2026-12-31T00:00:00Z") }), []);
+});
+
+const dirsOf = (command, base = "/h/meta") => { const r = newResult("x", "X"); touch(r, "/h", base, null, { command }); return r.touched.map((p) => p.dir); };
+
+test("touch: a shell command is read to 4,096 characters, with at most 16 cd or git -C targets, and no folder over 1,024 characters or 64 levels", () => {
+  const deep = "/" + Array(64).fill("d").join("/"), long = "/h/" + "x".repeat(1021);
+  assert.deepEqual([
+    dirsOf("cd a && cd b".padEnd(4096) + " && cd late"),
+    dirsOf(Array.from({ length: 20 }, (_, i) => (i % 2 ? `git -C g${i} log` : `cd c${i}`)).join("; ")),
+    dirsOf(`ls ${deep} ${deep}/e ${long} ${long}x`),
+  ], [
+    ["/h/meta", "/h/meta/a", "/h/meta/a/b"],
+    ["/h/meta", ...Array.from({ length: 16 }, (_, i) => `/h/meta/${Array.from({ length: Math.floor(i / 2) + 1 }, (_, k) => `c${2 * k}`).join("/")}${i % 2 ? `/g${i}` : ""}`)],
+    ["/h/meta", deep, long],
+  ]);
+});
+
+test("touch: an adapter keeps its first 20,000 folders and says once that the rest were left out", () => {
+  const r = newResult("x", "X");
+  for (let i = 0; i < 20005; i++) touch(r, "/h", "/h/meta", null, { dirs: [`d${i}`] });
+  assert.deepEqual({ pairs: r.touched.length, last: r.touched.at(-1), notes: r.notes }, {
+    pairs: 20000, last: { cwd: "/h/meta", dir: "/h/meta/d19999" },
+    notes: ["X tool calls named more than 20,000 folders, so only the first 20,000 were used to find repos inside a parent folder."],
+  });
 });

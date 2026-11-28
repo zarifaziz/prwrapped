@@ -151,6 +151,19 @@ test("opencode: sessions read with no messages found anywhere get a note instead
   }));
 });
 
+test("opencode: sessions whose message rows exist but none can be read, in either table, get the same note", async (t) => {
+  const at = T("2026-06-01T09:00:10Z");
+  const home = await v118(t, `
+    ${insert("session", [v118Session("ses_a", "2026-06-01T09:00:00Z"), v118Session("ses_b", "2026-06-01T09:00:00Z")])}
+    ${insert("message", [{ id: "m1", session_id: "ses_a", time_created: at, time_updated: at, data: "not json" }, { id: "m2", session_id: "ses_a", time_created: at, time_updated: at, data: { kind: "user" } }])}
+    ${insert("session_message", [{ id: "sm1", session_id: "ses_b", type: "turn", seq: 1, time_created: at, time_updated: at, data: { text: "a newer shape" } }])}`);
+  if (!home) return;
+  assert.deepEqual(await opencode.read({ home, ...YEAR }), result("opencode", "OpenCode", {
+    sessions: [session("ses_a", { cwd: APP, ...minute("2026-06-01T09:00:00Z") }), session("ses_b", { cwd: APP, ...minute("2026-06-01T09:00:00Z") })],
+    notes: ["OpenCode's database has sessions in this period but none of their messages could be read, so its prompts and tool calls are not counted.", ...NOTES],
+  }));
+});
+
 test("opencode: a session that reaches into the period with all its messages before it gets no note", async (t) => {
   const at = (x) => T(x), dec30 = "2025-12-30T09:00:10Z";
   const home = await v118(t, `

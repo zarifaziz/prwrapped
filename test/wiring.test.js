@@ -388,11 +388,17 @@ test("the most-repeated message leaves out shell and memory input and anything t
 
 test("the all-five scenario's page holds none of its logs' private strings", async () => {
   const spec = SCENARIOS.find((s) => s.id === "all-five");
-  const { html, story: st, home: h } = await renderScenario(spec);
+  const { html, story: st, home: h } = await renderScenario(spec, { keepHome: true });
+  // The folder canary must reach the adapters' touched pairs, or its absence from the page proves nothing.
+  let planted;
+  try {
+    const { touched } = await readAgents({ home: h, env: {}, year: spec.year ?? 2026, timeZone: spec.timeZone, login: spec.viewer.login, isPublic: async () => false });
+    planted = touched.some((x) => x.dir.includes(CANARY.touched));
+  } finally { rmSync(h, { recursive: true, force: true }); }
   const leaks = [CANARY.prompt, "zebracanary", CANARY.mcp, CANARY.token, CANARY.privateRepo, "canaryfolder", h, "/code/", "SKILL.md", "gpt-5.5", "claude-opus-5",
     CANARY.message, CANARY.command, CANARY.plugin, CANARY.branch, CANARY.bot, CANARY.touched].filter((s) => html.includes(s));
   // The agent half must be on the page, or a page with no agent data at all would pass.
-  assert.deepEqual([st.agents.local?.used, st.agents.local?.prompts?.total, leaks], [["Claude Code", "Codex", "OpenCode", "Pi", "Amp"], 987, []]);
+  assert.deepEqual([planted, st.agents.local?.used, st.agents.local?.prompts?.total, leaks], [true, ["Claude Code", "Codex", "OpenCode", "Pi", "Amp"], 987, []]);
 });
 
 test("the gallery's fake home is a resolved path, as a real home is, so skill folders map to their repos", async () => {

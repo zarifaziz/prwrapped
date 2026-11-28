@@ -208,30 +208,53 @@ test("the log window starts 8 hours before 1 Jan in the user's own zone, east an
 
 // ---------- programs ----------
 
-test("on Windows a program is a .com or .exe found on PATH by absolute path, never in or under the current folder or in node_modules", () => {
+// Each row: a PATH and the program found on it. A folder in the table is on PATH only in the rows that name it.
+test("on Windows a program is a .com or .exe in the first absolute PATH folder outside node_modules that holds it, and explorer comes from %SystemRoot%", () => {
   // Windows file names are case-insensitive.
-  const files = new Set(["C:\\Users\\me\\proj\\git.exe", "C:\\Users\\me\\proj\\tools\\git.exe", "C:\\Users\\me\\proj\\sub\\git.exe", "C:\\Users\\me\\node_modules\\.bin\\git.exe",
-    "relative\\bin\\git.exe", ".\\git.exe", "C:\\Cmd\\git.cmd", "C:\\Quoted dir\\gh.exe", "C:\\Git\\cmd\\git.exe", "C:\\Git\\cmd\\git.com", "C:\\Tools\\gh.exe"].map((f) => f.toLowerCase()));
+  const files = new Set([".\\git.exe", "relative\\bin\\git.exe", "C:\\Users\\me\\proj\\node_modules\\.bin\\git.exe", "C:\\x\\Node_Modules\\.bin\\git.exe",
+    "C:\\Cmd\\git.cmd", "C:\\Both\\git.cmd", "C:\\Both\\git.exe", "C:\\Git\\cmd\\git.exe", "C:\\Git\\cmd\\git.com", "C:\\Quoted dir\\gh.exe", "C:\\Users\\me\\proj\\gh.exe"].map((f) => f.toLowerCase()));
   const exists = (p) => files.has(p.toLowerCase());
-  // The \\?\ spelling of a folder resolves to its plain one.
-  const realpath = (p) => (p.startsWith("\\\\?\\") ? p.slice(4) : p);
-  const env = { PATH: '.;;relative\\bin;C:\\USERS\\me\\Proj\\;C:\\Users\\me\\proj\\tools;\\\\?\\C:\\Users\\me\\proj\\sub;C:\\Users\\me\\node_modules\\.bin;C:\\Cmd;C:\\Git\\cmd;"C:\\Quoted dir";C:\\Tools', PATHEXT: ".CMD;.COM;.EXE", SystemRoot: "D:\\Win" };
-  const win = (name, over = {}) => program(name, { platform: "win32", env: { ...env, ...over }, cwd: "C:\\Users\\me\\proj", exists, realpath });
-  assert.deepEqual([win("git"), win("git", { PATHEXT: ".EXE;.COM" }), win("gh"), win("sqlite3"), win("explorer"), win("explorer", { SystemRoot: undefined })], [
-    "C:\\Git\\cmd\\git.COM", "C:\\Git\\cmd\\git.EXE", "C:\\Quoted dir\\gh.EXE", null, "D:\\Win\\explorer.exe", "C:\\Windows\\explorer.exe",
+  const win = (PATH, name = "git", over = {}) => program(name, { platform: "win32", env: { PATH, PATHEXT: ".CMD;.COM;.EXE", SystemRoot: "D:\\Win", ...over }, exists });
+  assert.deepEqual([
+    win(".;C:\\Git\\cmd"), win(";C:\\Git\\cmd"), win("relative\\bin;C:\\Git\\cmd"),
+    win("C:\\Users\\me\\proj\\node_modules\\.bin;C:\\x\\Node_Modules\\.bin;C:\\Git\\cmd"),
+    win("C:\\Cmd;C:\\Both;C:\\Git\\cmd"), win("C:\\Git\\cmd", "git", { PATHEXT: ".EXE;.COM" }),
+    win('"C:\\Quoted dir";C:\\Users\\me\\proj', "gh"), win("C:\\Users\\me\\proj", "gh"), win("C:\\Git\\cmd", "sqlite3"),
+    win("C:\\Git\\cmd", "explorer"), win("C:\\Git\\cmd", "explorer", { SystemRoot: undefined }),
+  ], [
+    "C:\\Git\\cmd\\git.COM", "C:\\Git\\cmd\\git.COM", "C:\\Git\\cmd\\git.COM",
+    "C:\\Git\\cmd\\git.COM",
+    "C:\\Both\\git.EXE", "C:\\Git\\cmd\\git.EXE",
+    "C:\\Quoted dir\\gh.EXE", "C:\\Users\\me\\proj\\gh.EXE", null,
+    "D:\\Win\\explorer.exe", "C:\\Windows\\explorer.exe",
   ]);
 });
 
-test("on macOS and Linux a program is found on PATH by absolute path, never in or under the current folder or in node_modules", () => {
-  const files = new Set(["/home/me/proj/git", "/home/me/proj/node_modules/.bin/git", "/home/me/node_modules/.bin/git", "/home/me/proj/tools/git", "/home/me/alias/git", "/opt/Node_Modules/x/gh",
-    "relative/bin/git", "/usr/local/bin/gh", "/usr/bin/git", "/usr/bin/xdg-open", "/usr/bin/open"]);
+test("on macOS and Linux a program is in the first absolute PATH folder outside node_modules that holds it", () => {
+  const files = new Set(["git", "relative/bin/git", "/home/me/proj/node_modules/.bin/git", "/opt/Node_Modules/x/git", "/home/me/.local/bin/gh", "/home/me/proj/tools/git", "/usr/bin/git", "/usr/bin/open", "/usr/bin/xdg-open"]);
   const exists = (p) => files.has(p);
-  // /home/me/alias is a symlink to the project folder.
-  const realpath = (p) => (p.startsWith("/home/me/alias") ? p.replace("/home/me/alias", "/home/me/proj") : p);
-  const PATH = ":relative/bin:.:/home/me/proj:/home/me/proj/node_modules/.bin:/home/me/node_modules/.bin:/home/me/proj/tools:/home/me/alias:/opt/Node_Modules/x:/usr/local/bin:/usr/bin";
-  const find = (platform, name, cwd = "/home/me/proj") => program(name, { platform, env: { PATH }, cwd, exists, realpath });
-  assert.deepEqual(["darwin", "linux"].map((p) => [find(p, "git"), find(p, "gh"), find(p, p === "darwin" ? "open" : "xdg-open"), find(p, "sqlite3"), find(p, "git", "/home/me/alias")]), [
-    ["/usr/bin/git", "/usr/local/bin/gh", "/usr/bin/open", null, "/usr/bin/git"],
-    ["/usr/bin/git", "/usr/local/bin/gh", "/usr/bin/xdg-open", null, "/usr/bin/git"],
+  const find = (platform, PATH, name = "git") => program(name, { platform, env: { PATH }, exists });
+  assert.deepEqual(["darwin", "linux"].map((p) => [
+    find(p, ":/usr/bin"), find(p, ".:/usr/bin"), find(p, "relative/bin:/usr/bin"),
+    find(p, "/home/me/proj/node_modules/.bin:/opt/Node_Modules/x:/usr/bin"),
+    find(p, "/home/me/.local/bin:/usr/bin", "gh"), find(p, "/home/me/proj/tools:/usr/bin"),
+    find(p, "/usr/bin", p === "darwin" ? "open" : "xdg-open"), find(p, "/usr/bin", "sqlite3"),
+  ]), [
+    ["/usr/bin/git", "/usr/bin/git", "/usr/bin/git", "/usr/bin/git", "/home/me/.local/bin/gh", "/home/me/proj/tools/git", "/usr/bin/open", null],
+    ["/usr/bin/git", "/usr/bin/git", "/usr/bin/git", "/usr/bin/git", "/home/me/.local/bin/gh", "/home/me/proj/tools/git", "/usr/bin/xdg-open", null],
   ]);
+});
+
+test("where the run starts does not change which program is found: home, the root folder, or a folder deleted after the run started", { skip: process.platform === "win32" && "deleting the current folder is refused on Windows" }, (t) => {
+  const start = process.cwd();
+  t.after(() => process.chdir(start));
+  const home = tmpHome(t), gone = join(home, "gone");
+  dir(gone);
+  const files = new Set([join(home, ".local", "bin", "gh"), "/usr/bin/git"]);
+  const env = { PATH: `${join(home, ".local", "bin")}:/usr/bin` };
+  const both = () => ["gh", "git"].map((name) => program(name, { platform: "linux", env, exists: (p) => files.has(p) }));
+  const from = (folder) => { process.chdir(folder); return both(); };
+  const deleted = () => { process.chdir(gone); fs.rmSync(gone, { recursive: true }); return both(); };
+  const want = [join(home, ".local", "bin", "gh"), "/usr/bin/git"];
+  assert.deepEqual([from(home), from("/"), deleted()], [want, want, want]);
 });

@@ -2,11 +2,12 @@
 // the logs show a session started in that parent working in.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { learnedRepos, presenceFrom } from "../src/presence.js";
+import { newResult, touch } from "../src/harness/common.js";
 import { tmpHome as tmp, T, NO_SYMLINKS } from "./harness/fixtures/helpers.js";
 
 const tmpHome = (t) => realpathSync(tmp(t));
@@ -167,5 +168,37 @@ test("a pair whose path cannot be resolved is dropped and the other pairs still 
   symlinkSync(join(meta, "loop1"), join(meta, "loop2"));
   assert.deepEqual(run([ev(meta)], [pair(meta, join(meta, "loop1", "x")), pair(meta, join(meta, "b"))], home), {
     learned: { [meta]: ["me/b"] }, byRepo: credited(["me/meta", "me/b"]),
+  });
+});
+
+test("a home given as a symlink, with the real paths logged, still credits the session's repo and its inner repos", { skip: NO_SYMLINKS }, (t) => {
+  const real = tmpHome(t), meta = metarepo(real), link = join(tmpHome(t), "home");
+  symlinkSync(real, link);
+  assert.deepEqual(run([ev(meta)], [pair(meta, join(meta, "a", "src"))], link), { learned: { [meta]: ["me/a"] }, byRepo: credited(["me/meta", "me/a"]) });
+});
+
+// Only a case-insensitive file system lets one folder be logged in two letter cases.
+const caseInsensitive = (home) => { writeFileSync(join(home, "probe"), ""); return existsSync(join(home, "PROBE")); };
+
+test("an event and a pair logged with the parent folder in another letter case still get the parent's inner repos", (t) => {
+  const home = tmpHome(t);
+  if (!caseInsensitive(home)) return t.skip("the file system is case-sensitive");
+  const meta = metarepo(home), upper = join(home, "code", "META");
+  assert.deepEqual(run([ev(upper)], [pair(upper, join(upper, "a", "src"))], home), { learned: { [meta]: ["me/a"] }, byRepo: credited(["me/meta", "me/a"]) });
+});
+
+test("a command of 10,000 chained cds and 100,000 touched pairs, nested or under one deep folder, finish within seconds", (t) => {
+  const home = tmpHome(t), meta = metarepo(home), r = newResult("claude", "Claude Code"), deep = join(meta, "b", ...Array(30).fill("d"));
+  mkdirSync(deep, { recursive: true });
+  const started = Date.now();
+  touch(r, home, meta, null, { command: "cd n && ".repeat(10000) });
+  const nested = Array.from({ length: 1000 }, (_, i) => pair(meta, join(meta, "a", "src", ...Array(i + 1).fill("n"))));
+  const wide = Array.from({ length: 99000 }, (_, i) => pair(meta, join(deep, `g${i % 100}`, `h${i}`)));
+  const got = { pairs: r.touched, ...run([ev(meta)], [...r.touched, ...nested, ...wide], home) };
+  // Walking each shared folder once keeps this to seconds; walking it once per pair takes minutes.
+  assert.ok(Date.now() - started < 10000, `took ${Date.now() - started} ms`);
+  assert.deepEqual(got, {
+    pairs: Array.from({ length: 17 }, (_, i) => pair(meta, join(meta, ...Array(i).fill("n")))),
+    learned: { [meta]: ["me/a", "me/b"] }, byRepo: credited(["me/meta", "me/a", "me/b"]),
   });
 });

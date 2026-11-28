@@ -51,7 +51,6 @@ export function openWithCli(copy, dir) {
   // sqlite3.exe. There, only node:sqlite reads.
   if (process.platform === "win32") return null;
   const bin = program("sqlite3");
-  if (!bin) return null;
   let version;
   try { version = execFileSync(bin, ["-version"], { stdio: ["ignore", "pipe", "ignore"], timeout: 5000 }); } catch { return null; }
   if (!hasJson(version)) return null;

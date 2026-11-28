@@ -68,11 +68,27 @@ export function finish(r) {
 // Records the folders one tool call named as { cwd, dir } pairs on r, deduped. cwd is the folder the session started
 // in; base is the folder the call itself ran in, when the harness records one, and relative paths resolve against it
 // (else against cwd). files are file paths, dirs folders, command a shell command and patch an apply_patch body.
+// Real folders and commands are far inside these limits; they keep one hostile command or log from stalling the
+// presence walk or filling memory.
+export const TOUCH_LIMITS = { maxChars: 4096, maxTargets: 16, maxDirChars: 1024, maxDepth: 64, maxPairs: 20000 };
+
 export function touch(r, home, cwd, base, { files = [], dirs = [], command = null, patch = null }) {
   if (typeof cwd !== "string" || !isAbsolute(cwd)) return;
   const here = typeof base === "string" && isAbsolute(base) ? base : cwd;
   const keys = touchedKeys.get(r) ?? touchedKeys.set(r, new Set()).get(r);
-  const add = (dir) => { const k = `${cwd}\0${dir}`; if (!keys.has(k)) { keys.add(k); r.touched.push({ cwd, dir }); } };
+  const { maxDirChars, maxDepth, maxPairs } = TOUCH_LIMITS;
+  const add = (dir) => {
+    if (dir.length > maxDirChars || dir.split(/[\\/]/).filter(Boolean).length > maxDepth) return;
+    const k = `${cwd}\0${dir}`;
+    if (keys.has(k)) return;
+    if (keys.size >= maxPairs) {
+      const note = `${r.name} tool calls named more than ${maxPairs.toLocaleString("en-US")} folders, so only the first ${maxPairs.toLocaleString("en-US")} were used to find repos inside a parent folder.`;
+      if (!r.notes.includes(note)) r.notes.push(note);
+      return;
+    }
+    keys.add(k);
+    r.touched.push({ cwd, dir });
+  };
   const at = (p) => (typeof p === "string" && p ? resolve(here, p) : null);
   for (const f of [...files, ...patchFiles(patch)]) { const p = at(f); if (p) add(dirname(p)); }
   for (const d of dirs) { const p = at(d); if (p) add(p); }
@@ -93,18 +109,39 @@ function shellPath(word, home) {
   return w;
 }
 
+// The parts of a command between ;, &&, || and newlines outside quotes. A heredoc body is text, so reading stops at
+// the first << outside quotes, and a # that starts a word outside quotes comments out the rest of its line.
+function segments(command) {
+  const out = [];
+  let cur = "", quote = null, comment = false;
+  for (let i = 0; i < command.length; i++) {
+    const c = command[i];
+    if (comment) { if (c === "\n") { out.push(cur); cur = ""; comment = false; } continue; }
+    if (quote) { if (c === quote) quote = null; cur += c; continue; }
+    if (c === "\n" || c === ";") { out.push(cur); cur = ""; continue; }
+    if ((c === "&" || c === "|") && command[i + 1] === c) { out.push(cur); cur = ""; i++; continue; }
+    if (c === "<" && command[i + 1] === "<") break;
+    if (c === "#" && (!cur || /\s/.test(cur.at(-1)))) { comment = true; continue; }
+    if (c === '"' || c === "'") quote = c;
+    cur += c;
+  }
+  out.push(cur);
+  return out;
+}
+
 // The folder the command ran in, every `cd` and `git -C` target (each cd applied in turn, so `cd a && cd b` is a/b),
 // and every argument that is an absolute path. Nothing else is parsed.
 function shellDirs(command, base, home) {
   const out = [base];
-  let here = base;
-  for (const part of command.split(/&&|\|\||;|\n/)) {
+  let here = base, targets = 0;
+  const follow = () => targets++ < TOUCH_LIMITS.maxTargets;
+  for (const part of segments(command.slice(0, TOUCH_LIMITS.maxChars))) {
     const words = part.match(WORD) ?? [];
     const to = words[0] === "cd" && words[1] !== "-" ? shellPath(words[1], home) : null;
-    if (to) out.push((here = resolve(here, to)));
+    if (to && follow()) out.push((here = resolve(here, to)));
     for (let i = 0; i < words.length; i++) {
       const git = words[i] === "git" && words[i + 1] === "-C" ? shellPath(words[i + 2], home) : null;
-      if (git) out.push(resolve(here, git));
+      if (git && follow()) out.push(resolve(here, git));
       const p = shellPath(words[i], home);
       if (p && isAbsolute(p)) out.push(resolve(p));
     }

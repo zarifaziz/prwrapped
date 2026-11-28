@@ -57,9 +57,12 @@ run learns only from that year's logs. A file path gives its folder; a search pa
 `cd` or `git -C` target and any absolute shell argument are taken as folders. Relative paths resolve against the
 folder the call ran in when the harness records one (a Claude Code line's `cwd`, a Codex call's `workdir` or
 `cwd`), else the session's. Shell parsing is only that: one level of quotes off, a leading `~` expanded, anything
-holding `$`, a backtick or `(` skipped, and `cd -` and a bare `cd` ignored. Fields per harness: Claude Code
+holding `$`, a backtick or `(` skipped, and `cd -` and a bare `cd` ignored. A command splits on `;`, `&&`, `||`
+and newlines outside quotes, stops at the first `<<` outside quotes, and drops a `#` comment to the end of its line.
+Only the first 4,096 characters and 16 `cd` or `git -C` targets of a command are read, a folder over 1,024 characters
+or 64 levels is skipped, and each harness keeps at most 20,000 folders, with a note when it drops more. Fields per harness: Claude Code
 `file_path`, `notebook_path`, `path` and `Bash` `command`; Codex SQLite `commandExecution` `command` and `cwd` and
-`fileChange` `changes[].path`, rollouts `exec_command` `cmd`/`command` and `workdir` and `apply_patch` headers;
+`fileChange` `changes[].path`, rollouts `exec_command` `cmd` and `workdir` and `apply_patch` headers;
 OpenCode `state.input` `filePath`, `path`, `workdir`, `patchText` and the shell `command`, in all three eras; Pi
 `arguments.path` (a file for `read`, `edit` and `write`) and `bash` `command`. Amp records no folder for its tool
 calls, so it has none; a session started in a parent still gets the repos the other harnesses learned for it.

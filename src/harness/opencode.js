@@ -52,9 +52,13 @@ async function readDb(path, w, r, seen, home) {
     if (sessionTable && tables.has("session_message")) readV2(db, tables, sessionTable, w, r, seen, home);
     if (tables.has("session") && tables.has("message") && tables.has("part")) readV1(db, w, r, seen, home);
     // Decided over the whole store, not the period: a session that reaches into it may have all its messages before it.
-    const added = r.sessions.slice(before);
-    const found = added.length ? new Set(db.all(["message", "session_message"].filter((x) => tables.has(x)).map((x) => `SELECT DISTINCT session_id FROM ${x}`).join(" UNION ")).map((x) => x.session_id)) : null;
-    if (found && !added.some((x) => found.has(x.id))) {
+    // A message counts when it has a shape the reads above take, so a newer format is noticed, not counted as zero.
+    const readable = [
+      tables.has("message") && `SELECT 1 FROM message WHERE json_extract(${J("data")}, '$.role') IN ('user', 'assistant')`,
+      tables.has("session_message") && `SELECT 1 FROM session_message WHERE json_valid(data) AND type IN ('user', 'skill', 'assistant')`,
+    ].filter(Boolean);
+    const none = !readable.length || !db.all(`SELECT 1 AS x FROM (${readable.join(" UNION ALL ")}) LIMIT 1`).length;
+    if (r.sessions.length > before && none) {
       r.notes.push("OpenCode's database has sessions in this period but none of their messages could be read, so its prompts and tool calls are not counted.");
     }
   } catch (e) {
