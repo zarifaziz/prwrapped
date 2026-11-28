@@ -119,6 +119,10 @@ body{background:radial-gradient(1200px 800px at 50% 30%,#151a3a,var(--dock));col
 .sig span{display:flex;align-items:center;gap:8px;min-width:0}
 /* A long login stays on one line, so the footer never grows up into the slide. */
 .sig b{font-weight:inherit;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.sig i{flex:none;font-style:normal;white-space:nowrap}
+.sig u{text-decoration:none}
+/* A phone-width footer has no room for the name twice: the pill on the right already carries it. */
+@container (max-width:480px){.sig u{display:none}}
 .sig img{flex:none;width:clamp(18px,3.4cqw,26px);height:clamp(18px,3.4cqw,26px);border-radius:50%;border:2px solid currentColor;object-fit:cover}
 .sig em{flex:none;white-space:nowrap;font-style:normal;padding:4px 8px;border-radius:6px;border:1.5px solid currentColor}
 /* On a slide with a busy backdrop the footer's two parts sit on solid pills. */
@@ -360,7 +364,7 @@ const agentsOf = (names) => (names.length === 1 ? esc(names[0]) : names.length =
 const Agents = (names) => { const s = agentsOf(names); return s[0].toUpperCase() + s.slice(1); };
 // One punchline per stretch of the day, so the clock slide fits whoever opens it.
 const clockLine = (h) => h < 5 ? "Sleep is a suggestion." : h < 9 ? "Shipped before standup." : h < 12 ? "Coffee-powered merges." : h < 14 ? "Lunch is for people without PRs." : h < 17 ? "Post-lunch lock-in." : h < 20 ? "One more PR before dinner." : h < 22 ? "The evening shift is real." : "Ship now, sleep later.";
-const sig = (color) => `<div class="sig"${color ? ` style="color:${color}"` : ""}><span>${AV ? `<img src="${AV}" alt="">` : ""}<b>@${esc(D.viewer.login)} · PR Wrapped ${D.year}</b></span><em>npx prwrapped</em></div>`;
+const sig = (color) => `<div class="sig"${color ? ` style="color:${color}"` : ""}><span>${AV ? `<img src="${AV}" alt="">` : ""}<b>@${esc(D.viewer.login)}</b><i>· <u>PR Wrapped </u>${D.year}</i></span><em>npx prwrapped</em></div>`;
 
 // ahead moves every canvas loop of the current slide forward in time, so a capture can draw them as they end.
 let token = 0, ahead = 0;

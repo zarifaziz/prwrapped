@@ -564,3 +564,13 @@ test("the page keeps its content security policy", () => {
   assert.equal(TEMPLATE.match(/<meta http-equiv="Content-Security-Policy"[^>]*>/)[0],
     `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com data:; img-src data: blob:; connect-src https://fonts.googleapis.com https://fonts.gstatic.com data: blob:; form-action 'none'; base-uri 'none'">`);
 });
+
+test("the footer shortens a long handle, never the name, and at phone width leaves the name to the pill", () => {
+  assert.deepEqual({
+    markup: TEMPLATE.match(/^const sig = .*<span>(.*)<\/span><em>/m)[1],
+    css: TEMPLATE.split("\n").filter((l) => l.startsWith(".sig b{") || l.startsWith(".sig i{") || l.includes(".sig u{")),
+  }, {
+    markup: '${AV ? `<img src="${AV}" alt="">` : ""}<b>@${esc(D.viewer.login)}</b><i>· <u>PR Wrapped </u>${D.year}</i>',
+    css: [".sig b{font-weight:inherit;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}", ".sig i{flex:none;font-style:normal;white-space:nowrap}", ".sig u{text-decoration:none}", "@container (max-width:480px){.sig u{display:none}}"],
+  });
+});
