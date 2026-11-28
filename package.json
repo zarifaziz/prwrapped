@@ -1,10 +1,10 @@
 {
-  "name": "shipyear",
+  "name": "prwrapped",
   "version": "0.1.0",
   "description": "Your year in pull requests and AI coding agents, as a story you can share. Runs locally; nothing is uploaded.",
   "type": "module",
   "bin": {
-    "shipyear": "bin/shipyear.js"
+    "prwrapped": "bin/prwrapped.js"
   },
   "files": [
     "bin",
@@ -30,11 +30,11 @@
   ],
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/zarifaziz/shipyear.git"
+    "url": "git+https://github.com/zarifaziz/prwrapped.git"
   },
-  "homepage": "https://github.com/zarifaziz/shipyear#readme",
+  "homepage": "https://github.com/zarifaziz/prwrapped#readme",
   "bugs": {
-    "url": "https://github.com/zarifaziz/shipyear/issues"
+    "url": "https://github.com/zarifaziz/prwrapped/issues"
   },
   "author": "Zarif Aziz"
 }

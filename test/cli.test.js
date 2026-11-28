@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { tmpHome } from "./harness/fixtures/helpers.js";
 
-const BIN = fileURLToPath(new URL("../bin/shipyear.js", import.meta.url));
+const BIN = fileURLToPath(new URL("../bin/prwrapped.js", import.meta.url));
 const NOT_POSIX = process.platform === "win32" && "uses a shell script as a fake program";
 
 const pr = (year) => ({
@@ -52,7 +52,7 @@ test("--out keeps a .gitignore the folder already has, and writes one of * where
 });
 
 test("a machine with no program to open the story still finishes the run, with the path printed", (t) => {
-  const r = run(t, ["--year", "2025", "--no-agents", "--out", "$HOME/out"], { open: true, env: { PATH: "/nonexistent-shipyear-path" } });
+  const r = run(t, ["--year", "2025", "--no-agents", "--out", "$HOME/out"], { open: true, env: { PATH: "/nonexistent-prwrapped-path" } });
   assert.deepEqual([r.code, r.out, r.err], [0, STORY, ""]);
 });
 
@@ -87,7 +87,7 @@ test("an unexpected error while reading agent logs still writes the GitHub story
 });
 
 test("--from-json needs no GitHub login: with no gh and no GITHUB_TOKEN the story is still written", (t) => {
-  const r = run(t, ["--year", "2025", "--no-agents", "--out", "$HOME/out"], { env: { GITHUB_TOKEN: "", PATH: "/nonexistent-shipyear-path" } });
+  const r = run(t, ["--year", "2025", "--no-agents", "--out", "$HOME/out"], { env: { GITHUB_TOKEN: "", PATH: "/nonexistent-prwrapped-path" } });
   assert.deepEqual([r.code, r.out, r.err], [0, STORY, ""]);
 });
 

@@ -112,7 +112,7 @@ function sheet(all) {
   }).join("\n");
   const bySlide = ALL.map((id) => `<section id="slide-${id}"><h2>${id}</h2><div class="row">${all.map((r) => `<figure>${shot(r, "desk", id)}<figcaption>${esc(r.spec.name)}</figcaption></figure>`).join("")}</div></section>`).join("\n");
   return `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Shipyear scenario gallery</title>
+<title>PR Wrapped scenario gallery</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
 <style>
 :root{--ink:#11142A;--cream:#F2ECDD;--orange:#FF5B1F;--mint:#7CE0A3;--pink:#FF9BC2}
@@ -135,7 +135,7 @@ section{border-top:2px solid var(--ink);padding-top:14px;margin-top:28px;scroll-
 body.byslide #scenarios{display:none}body:not(.byslide) #slides{display:none}
 .ok{background:var(--mint);padding:2px 6px;border-radius:4px}.no{background:var(--pink);padding:2px 6px;border-radius:4px}
 </style>
-<header><h1>Shipyear scenario gallery</h1>
+<header><h1>PR Wrapped scenario gallery</h1>
 <p>${all.length} made-up users, each rendered through the real pipeline: harness adapters reading made-up logs in a fake home, the aggregation step, <code>buildStory</code>, redaction and the template. Only the network is replaced (identicon avatars, no GitHub calls). No owner data is used.</p>
 <p>Every slide was screenshotted in its settled state at the desktop player size (900×1000) and on a 360-wide phone, then checked for collisions (boxes leaving the slide, clipped text, text over text, text over marks) and legibility: each line of text against every background pixel behind it, from a second screenshot with the text made transparent. Thresholds: contrast at least 4.5:1 for text under 24px (under 18.66px when bold) and 3:1 for larger text, and a spread of at most ${VARIATION} in CIE L* across the pixels behind any line, so a busy pattern fails even when its average contrast passes. Text drawn into a canvas (the month labels and peak label on the weeks chart) is not covered. Result: ${clean ? `<span class="ok">every slide passed both checks</span>` : `<span class="no">some slides fail; they are marked in red below</span>`}.</p>
 <p>Click any screenshot for the live story. Regenerate with <code>node scripts/gallery.mjs</code>.</p></header>

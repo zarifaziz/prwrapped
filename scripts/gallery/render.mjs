@@ -9,7 +9,7 @@ import { makeHome, makePrs, identicon } from "./build.mjs";
 export async function renderScenario(spec, { keepHome = false } = {}) {
   // Resolved like a real home: on macOS the temp folder is behind a symlink, and skill folders are resolved before
   // their repo is looked up, so an unresolved home would never find a skill's repo.
-  const home = realpathSync(mkdtempSync(join(tmpdir(), `shipyear-gallery-${spec.id}-`)));
+  const home = realpathSync(mkdtempSync(join(tmpdir(), `prwrapped-gallery-${spec.id}-`)));
   try {
     const viewer = { ...spec.viewer, avatarUrl: `https://avatars.githubusercontent.com/${spec.viewer.login}` };
     const prs = makePrs(spec, viewer);

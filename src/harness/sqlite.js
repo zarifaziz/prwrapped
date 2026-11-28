@@ -119,11 +119,11 @@ function track(dir) { if (!live.size) hook(); live.add(dir); }
 function release(dir) { removeDir(dir); live.delete(dir); if (!live.size) unhook(); }
 
 // mkdtemp appends six letters or digits.
-const OURS = /^shipyear-sqlite-[A-Za-z0-9]{6}$/;
+const OURS = /^prwrapped-sqlite-[A-Za-z0-9]{6}$/;
 const STALE_MS = 60 * 60 * 1000;
 
 // Removes folders a killed run left behind. Only this user's own real folders (lstat, so a symlink is never
-// followed), and only old ones, so another Shipyear run's open copy is not pulled from under it.
+// followed), and only old ones, so another PR Wrapped run's open copy is not pulled from under it.
 function sweep() {
   try {
     const base = tmpdir(), now = Date.now(), uid = process.getuid?.();
@@ -177,7 +177,7 @@ export async function openSqlite(path, readers = [openWithNode, openWithCli], co
   let dir = null;
   const cleanup = () => { if (dir) release(dir); };
   try {
-    dir = mkdtempSync(join(tmpdir(), "shipyear-sqlite-"));
+    dir = mkdtempSync(join(tmpdir(), "prwrapped-sqlite-"));
     track(dir);
     const copy = join(dir, "db.sqlite");
     if (!copyConsistent(path, copy, copyFile)) { cleanup(); return { problem: "busy" }; }

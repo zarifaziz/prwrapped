@@ -1,6 +1,6 @@
 # Overfit audit (27 Nov 2026), pending Zarif's review
 
-Shipyear was built and tuned against one person's data (Zarif: 806 PRs, Claude Code heavy, a metarepo, his own PR-description skill). Each item below lists what is fitted to him, how it breaks for a typical user, and the proposed generalization. **Decision** is blank until Zarif reviews.
+PR Wrapped was built and tuned against one person's data (Zarif: 806 PRs, Claude Code heavy, a metarepo, his own PR-description skill). Each item below lists what is fitted to him, how it breaks for a typical user, and the proposed generalization. **Decision** is blank until Zarif reviews.
 
 ## High risk: wrong or embarrassing for many users
 

@@ -16,7 +16,7 @@ async function gql(token, query, variables, attempt = 0) {
   try {
     res = await fetch("https://api.github.com/graphql", {
       method: "POST",
-      headers: { Authorization: `bearer ${token}`, "Content-Type": "application/json", "User-Agent": "shipyear" },
+      headers: { Authorization: `bearer ${token}`, "Content-Type": "application/json", "User-Agent": "prwrapped" },
       body: JSON.stringify({ query, variables }),
       signal: AbortSignal.timeout(30000),
     });

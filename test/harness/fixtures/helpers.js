@@ -12,7 +12,7 @@ export const NO_SYMLINKS = process.platform === "win32" && "creating symlinks ne
 export const ISO = (iso) => new Date(T(iso)).toISOString();
 
 export function tmpHome(t) {
-  const home = mkdtempSync(join(tmpdir(), "shipyear-harness-"));
+  const home = mkdtempSync(join(tmpdir(), "prwrapped-harness-"));
   t?.after(() => rmSync(home, { recursive: true, force: true }));
   return home;
 }

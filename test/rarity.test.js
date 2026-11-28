@@ -490,7 +490,7 @@ test("persona slide with a one-trait card", () => {
     tier: "r1", seal: false,
     rows: [["Small Batch", "4 PRs. Presumably artisanal."]],
     footer: "Standard Issue · 1 of 5",
-    sig: "@me · Shipyear 2026 npx shipyear",
+    sig: "@me · PR Wrapped 2026 npx prwrapped",
   });
 });
 
@@ -503,7 +503,7 @@ test("persona slide with a three-trait card", () => {
     tier: "r2", seal: false,
     rows: [["Blink Merge", "A PR merged within 2 seconds."], ["Nomad", "PRs in 32 repos."], ["Metronome", "PRs opened in 36 of 48 weeks."]],
     footer: "Uncommon · 2 of 5",
-    sig: "@me · Shipyear 2026 npx shipyear",
+    sig: "@me · PR Wrapped 2026 npx prwrapped",
   });
 });
 
@@ -530,7 +530,7 @@ test("persona slide escapes the login and survives a missing card", () => {
     share: "The Fixer.",
     eyebrow: "Your PR personality · 75% fixes",
     sub: null, tier: "r1", seal: false, rows: [], footer: null,
-    sig: "@&lt;b&gt;x&lt;/b&gt; · Shipyear 2026 npx shipyear",
+    sig: "@&lt;b&gt;x&lt;/b&gt; · PR Wrapped 2026 npx prwrapped",
   });
 });
 

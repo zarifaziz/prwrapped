@@ -18,7 +18,7 @@ const reviewBy = (...logins) => ({ totalCount: logins.length, nodes: logins.map(
 const story = (prs, { year = 2026, now = "2026-04-05T00:00:00Z" } = {}) =>
   buildStory({ viewer: { login: "me", name: "Me" }, prs, year, timeZone: "UTC", now: new Date(now) });
 
-// Runs the page script the way bin/shipyear.js inlines it, with a do-nothing DOM, so tests can read
+// Runs the page script the way bin/prwrapped.js inlines it, with a do-nothing DOM, so tests can read
 // each slide's share text and markup and call the page's own helpers.
 const TEMPLATE = readFileSync(new URL("../src/story.html", import.meta.url), "utf8");
 const PAGE_SCRIPT = TEMPLATE.split("<script>").find((s) => s.includes("/*__DATA__*/null")).split("</script>")[0];
@@ -61,7 +61,7 @@ function fakeSlide(sizes) {
 }
 const text = (html) => html.replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/\s+/g, " ").trim();
 const punch = (html) => text(html.match(/<span class="punch[^>]*>(.*?)<\/span>/s)[1]);
-const sig = "@me · Shipyear 2026 npx shipyear";
+const sig = "@me · PR Wrapped 2026 npx prwrapped";
 
 // biggest
 

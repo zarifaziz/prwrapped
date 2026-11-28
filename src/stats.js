@@ -56,7 +56,7 @@ export function yearStart(year, timeZone) {
   return guess - offset(guess - offset(guess));
 }
 
-// Agents that sign PRs but leave no logs Shipyear reads. Same shape as the harness SIGNATURES.
+// Agents that sign PRs but leave no logs PR Wrapped reads. Same shape as the harness SIGNATURES.
 const OTHER_SIGNATURES = [
   { name: "Copilot", where: "text", re: /co-authored-by: copilot|copilot-swe-agent/i }, { name: "Copilot", where: "branch", re: /^copilot\//i },
   { name: "Cursor", where: "text", re: /cursor agent|cursor\.com|co-authored-by: cursor/i }, { name: "Cursor", where: "branch", re: /^cursor\//i },

@@ -101,7 +101,7 @@ test("sqlite: the copy lives in a private 0700 folder that is gone after close, 
   t.after(() => { if (saved === undefined) delete process.env.TMPDIR; else process.env.TMPDIR = saved; });
   const { db } = await openSqlite(path, [found[0][1]]);
   const [dir] = readdirSync(tmp);
-  const during = [dir.startsWith("shipyear-sqlite-"), (statSync(join(tmp, dir)).mode & 0o777).toString(8), readdirSync(join(tmp, dir)).includes("db.sqlite")];
+  const during = [dir.startsWith("prwrapped-sqlite-"), (statSync(join(tmp, dir)).mode & 0o777).toString(8), readdirSync(join(tmp, dir)).includes("db.sqlite")];
   db.close();
   const afterClose = readdirSync(tmp);
   const failed = await openSqlite(path, [async () => { throw new Error("boom"); }]);
@@ -274,39 +274,39 @@ test("sqlite: exit and signal listeners are attached only while a copy is open",
   assert.deepEqual([added(both), added(one), added(counts())], [[1, 1, 1, 1], [1, 1, 1, 1], [0, 0, 0, 0]]);
 });
 
-test("sqlite: opening sweeps this user's own shipyear-sqlite folders older than an hour, and nothing else", { skip: NO_SYMLINKS }, async (t) => {
+test("sqlite: opening sweeps this user's own prwrapped-sqlite folders older than an hour, and nothing else", { skip: NO_SYMLINKS }, async (t) => {
   const path = await walDb(t), outside = tmpHome(t);
   if (!path) return t.skip("no SQLite");
   writeFile(join(outside, "keep.txt"), "not ours to delete");
   const tmp = privateTmp(t), old = new Date(Date.now() - 2 * 60 * 60 * 1000);
-  for (const d of ["shipyear-sqlite-old001", "shipyear-sqlite-new001", "shipyear-sqlite-toolong", "other-old"]) writeFile(join(tmp, d, "db.sqlite"), "");
-  writeFile(join(tmp, "shipyear-sqlite-fil001"), "");
-  symlinkSync(outside, join(tmp, "shipyear-sqlite-lnk001"));
-  for (const d of ["shipyear-sqlite-old001", "shipyear-sqlite-toolong", "other-old", "shipyear-sqlite-fil001"]) utimesSync(join(tmp, d), old, old);
+  for (const d of ["prwrapped-sqlite-old001", "prwrapped-sqlite-new001", "prwrapped-sqlite-toolong", "other-old"]) writeFile(join(tmp, d, "db.sqlite"), "");
+  writeFile(join(tmp, "prwrapped-sqlite-fil001"), "");
+  symlinkSync(outside, join(tmp, "prwrapped-sqlite-lnk001"));
+  for (const d of ["prwrapped-sqlite-old001", "prwrapped-sqlite-toolong", "other-old", "prwrapped-sqlite-fil001"]) utimesSync(join(tmp, d), old, old);
   // The link and its target are both old, so only lstat keeps the sweep from treating it as a stale folder.
-  lutimesSync(join(tmp, "shipyear-sqlite-lnk001"), old, old);
+  lutimesSync(join(tmp, "prwrapped-sqlite-lnk001"), old, old);
   utimesSync(outside, old, old);
   const { db } = await openSqlite(path);
   db.close();
   assert.deepEqual([readdirSync(tmp).sort(), readdirSync(outside)], [
-    ["other-old", "shipyear-sqlite-fil001", "shipyear-sqlite-lnk001", "shipyear-sqlite-new001", "shipyear-sqlite-toolong"],
+    ["other-old", "prwrapped-sqlite-fil001", "prwrapped-sqlite-lnk001", "prwrapped-sqlite-new001", "prwrapped-sqlite-toolong"],
     ["keep.txt"],
   ]);
 });
 
-test("sqlite: the sweep leaves another user's old shipyear-sqlite folders alone", { skip: POSIX_ONLY }, async (t) => {
+test("sqlite: the sweep leaves another user's old prwrapped-sqlite folders alone", { skip: POSIX_ONLY }, async (t) => {
   const path = await walDb(t);
   if (!path) return t.skip("no SQLite");
   const tmp = privateTmp(t), old = new Date(Date.now() - 2 * 60 * 60 * 1000);
-  writeFile(join(tmp, "shipyear-sqlite-oth001", "db.sqlite"), "");
-  utimesSync(join(tmp, "shipyear-sqlite-oth001"), old, old);
+  writeFile(join(tmp, "prwrapped-sqlite-oth001", "db.sqlite"), "");
+  utimesSync(join(tmp, "prwrapped-sqlite-oth001"), old, old);
   // Only root can make a folder another user owns, so this run plays another user instead.
   const real = process.getuid;
   process.getuid = () => real.call(process) + 1;
   t.after(() => { process.getuid = real; });
   const { db } = await openSqlite(path);
   db.close();
-  assert.deepEqual(readdirSync(tmp), ["shipyear-sqlite-oth001"]);
+  assert.deepEqual(readdirSync(tmp), ["prwrapped-sqlite-oth001"]);
 });
 
 test("sqlite: on Windows the sqlite3 tool is never run, and the note says Node 22.13 is needed", { skip: POSIX_ONLY }, async (t) => {

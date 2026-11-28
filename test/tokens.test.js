@@ -147,7 +147,7 @@ const headline = (html) => Number(text(html.match(/<p class="h mega[^>]*>(.*?)<\
 test("the slide's words: the count, what was counted, who by, since when, and the comparison", () => {
   const s = slide(data({ input: 95686, output: 28608181, cacheRead: 5630449380, cacheWrite: 209336439, unsplit: 1550615122 }, ["Claude Code", "Codex"], "since 7 Oct"));
   assert.deepEqual([text(s.html()), s.x()], [
-    "Token spend 7,419,104,808 tokens read and written by Claude Code and Codex since 7 Oct. Re-read from cache 5,630,449,380 New input 209,432,125 Written by the model 28,608,181 No split in the logs 1,550,615,122 At one token a metre, that is to the Moon and back 9.6 times. No flag was planted. @me · Shipyear 2026 npx shipyear",
+    "Token spend 7,419,104,808 tokens read and written by Claude Code and Codex since 7 Oct. Re-read from cache 5,630,449,380 New input 209,432,125 Written by the model 28,608,181 No split in the logs 1,550,615,122 At one token a metre, that is to the Moon and back 9.6 times. No flag was planted. @me · PR Wrapped 2026 npx prwrapped",
     "I put 7,419,104,808 tokens through Claude Code and Codex since 7 Oct. At one token a metre, that is to the Moon and back 9.6 times.",
   ]);
 });

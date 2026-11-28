@@ -7,9 +7,9 @@ import { getToken, fetchGitHub } from "../src/github.js";
 import { makePage } from "../src/page.js";
 import { program } from "../src/program.js";
 
-const HELP = `shipyear: your year in pull requests, as a story you can share.
+const HELP = `prwrapped: your year in pull requests, as a story you can share.
 
-Usage: npx shipyear [--year 2026] [--no-agents] [--include-private] [--out dir] [--no-open] [--from-json file]
+Usage: npx prwrapped [--year 2026] [--no-agents] [--include-private] [--out dir] [--no-open] [--from-json file]
 
 Reads your PRs from GitHub with your gh CLI login (or GITHUB_TOKEN), and your
 Claude Code, Codex, OpenCode, Pi and Amp logs from this machine. Nothing is uploaded anywhere.`;
@@ -29,7 +29,7 @@ const yearArg = String(opt("--year", new Date().getFullYear()));
 if (!/^\d{4}$/.test(yearArg)) { console.error("--year needs a four-digit year, such as --year 2025."); process.exit(1); }
 const year = Number(yearArg);
 // Outside any repo by default, so the raw data can never be committed by accident.
-const outDir = resolve(opt("--out", join(homedir(), ".shipyear", String(year))));
+const outDir = resolve(opt("--out", join(homedir(), ".prwrapped", String(year))));
 const say = (s) => process.stderr.write(s);
 const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
@@ -52,7 +52,7 @@ const publicCache = new Map();
 async function isPublicRepo(token, id) {
   if (!token) return false;
   if (!publicCache.has(id)) {
-    const res = await fetch(`https://api.github.com/repos/${id}`, { headers: { Authorization: `bearer ${token}`, "User-Agent": "shipyear" }, signal: AbortSignal.timeout(15000) }).catch(() => null);
+    const res = await fetch(`https://api.github.com/repos/${id}`, { headers: { Authorization: `bearer ${token}`, "User-Agent": "prwrapped" }, signal: AbortSignal.timeout(15000) }).catch(() => null);
     publicCache.set(id, Boolean(res && res.ok && (await res.json().catch(() => null))?.private === false));
   }
   return publicCache.get(id);
@@ -101,4 +101,4 @@ async function main() {
   }
 }
 
-main().catch((e) => { console.error(`\nshipyear failed: ${e.message}`); process.exit(1); });
+main().catch((e) => { console.error(`\nprwrapped failed: ${e.message}`); process.exit(1); });

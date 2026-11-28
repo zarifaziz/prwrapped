@@ -1,9 +1,9 @@
-# shipyear
+# prwrapped
 
 **Your year in pull requests and AI coding agents, as a story you can share.**
 
 ```sh
-npx shipyear
+npx prwrapped
 ```
 
 One command reads your GitHub pull requests and the coding-agent logs already on your machine (Claude Code, Codex, OpenCode, Pi and Amp). It opens a story of up to 15 slides in your browser. Every slide is a 4:5 card, the shape X, LinkedIn and Instagram show uncropped, and has a **Share** button.
@@ -28,12 +28,12 @@ Nothing is uploaded. There is no server, no sign-up and no tracking.
 
 Press **Share slide**. The slide is copied to your clipboard as a 1080×1350 image, and you get a button that opens an X post with matching text. Press <kbd>⌘</kbd> <kbd>V</kbd> (or <kbd>Ctrl</kbd> <kbd>V</kbd>) in the composer to attach the image. X's post link can only carry text, so this paste is the one manual step.
 
-Every image carries your avatar, your handle and `npx shipyear`.
+Every image carries your avatar, your handle and `npx prwrapped`.
 
 ## Requirements
 
 - Node 18 or newer.
-- A GitHub login. shipyear uses the [GitHub CLI](https://cli.github.com) login if you have one (`gh auth login`). Otherwise set `GITHUB_TOKEN` to a token that can read your repositories.
+- A GitHub login. prwrapped uses the [GitHub CLI](https://cli.github.com) login if you have one (`gh auth login`). Otherwise set `GITHUB_TOKEN` to a token that can read your repositories.
 - Optional: one or more coding agents. Without any, the agent slides are skipped. What each one gives the story:
 
 | Agent | Prompts and words | Phrase count | Skills | Subagents | Tokens | Sessions and presence | PR signature |
@@ -46,7 +46,7 @@ Every image carries your avatar, your handle and `npx shipyear`.
 
 ## Privacy and security
 
-shipyear runs on strangers' machines and reads personal logs, so it is built to be boring about data.
+prwrapped runs on strangers' machines and reads personal logs, so it is built to be boring about data.
 
 **What it reads, all locally:**
 
@@ -66,7 +66,7 @@ shipyear runs on strangers' machines and reads personal logs, so it is built to 
 
 The story page's Content-Security-Policy blocks scripts, fetches, images and form posts to any other host.
 
-**What it writes:** `~/.shipyear/<year>/index.html` (the story) and `raw.local.json` (data for re-rendering, owner-only permissions). The folder holds a `.gitignore` of `*`, unless it already had a `.gitignore` of its own. That folder sits outside your repos, so nothing ends up in a commit.
+**What it writes:** `~/.prwrapped/<year>/index.html` (the story) and `raw.local.json` (data for re-rendering, owner-only permissions). The folder holds a `.gitignore` of `*`, unless it already had a `.gitignore` of its own. That folder sits outside your repos, so nothing ends up in a commit.
 
 **Private repos stay private.** Before the story is written, titles, URLs and names from private repos are removed, so `index.html` is safe to share. Folders, prompt text (beyond the one vetted message), tool and MCP server names, model names and skill paths never reach it. Skill and custom command names do, as described above, including skills kept in a private repo, because they are yours and you see the slide before you share it. Those skills, and skills from unknown plugins, are credited to "you", never to a private org or repo, and custom bots show as "a custom bot". Pass `--include-private` to keep private repo details in your own copy.
 
@@ -183,12 +183,12 @@ Publish a skill pack and want it recognised? Add it to `PACKS` in [`src/publishe
 ## Options
 
 ```text
-npx shipyear [options]
+npx prwrapped [options]
 
   --year 2025          a different year (default: this year)
   --no-agents          skip coding-agent logs
   --include-private    keep private repo titles and names in your own copy
-  --out <dir>          where to write the story (default: ~/.shipyear/<year>)
+  --out <dir>          where to write the story (default: ~/.prwrapped/<year>)
   --from-json <file>   re-render from a saved raw.local.json without calling GitHub
   --no-open            do not open the browser
 ```
@@ -196,8 +196,8 @@ npx shipyear [options]
 ## Development
 
 ```sh
-git clone https://github.com/zarifaziz/shipyear && cd shipyear
-node bin/shipyear.js --no-open      # writes ~/.shipyear/<year>/index.html
+git clone https://github.com/zarifaziz/prwrapped && cd prwrapped
+node bin/prwrapped.js --no-open      # writes ~/.prwrapped/<year>/index.html
 node --test                         # snapshot-style tests for the stats
 node scripts/gallery.mjs            # renders made-up users to out/gallery/ (needs Chrome)
 ```

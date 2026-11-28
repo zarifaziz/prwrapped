@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com data:; img-src data: blob:; connect-src https://fonts.googleapis.com https://fonts.gstatic.com data: blob:; form-action 'none'; base-uri 'none'">
-<title>Shipyear</title>
+<title>PR Wrapped</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" crossorigin="anonymous" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;700&display=swap">
 <script>/*__VENDOR__*/</script>
@@ -360,7 +360,7 @@ const agentsOf = (names) => (names.length === 1 ? esc(names[0]) : names.length =
 const Agents = (names) => { const s = agentsOf(names); return s[0].toUpperCase() + s.slice(1); };
 // One punchline per stretch of the day, so the clock slide fits whoever opens it.
 const clockLine = (h) => h < 5 ? "Sleep is a suggestion." : h < 9 ? "Shipped before standup." : h < 12 ? "Coffee-powered merges." : h < 14 ? "Lunch is for people without PRs." : h < 17 ? "Post-lunch lock-in." : h < 20 ? "One more PR before dinner." : h < 22 ? "The evening shift is real." : "Ship now, sleep later.";
-const sig = (color) => `<div class="sig"${color ? ` style="color:${color}"` : ""}><span>${AV ? `<img src="${AV}" alt="">` : ""}<b>@${esc(D.viewer.login)} · Shipyear ${D.year}</b></span><em>npx shipyear</em></div>`;
+const sig = (color) => `<div class="sig"${color ? ` style="color:${color}"` : ""}><span>${AV ? `<img src="${AV}" alt="">` : ""}<b>@${esc(D.viewer.login)} · PR Wrapped ${D.year}</b></span><em>npx prwrapped</em></div>`;
 
 // ahead moves every canvas loop of the current slide forward in time, so a capture can draw them as they end.
 let token = 0, ahead = 0;
@@ -432,13 +432,13 @@ const add = (s) => S.push(s);
 // The ring holds about 33 characters at full size. A longer login shrinks the type, and once that would be too
 // small to read the ring drops the login, which the footer still carries.
 const ringFit = Math.min(15, 395 / ((String(D.viewer.login).length + 17) * 0.8)), ringFs = ringFit >= 11.5 ? ringFit : 15;
-const ringText = `${ringFit >= 11.5 ? `@${esc(D.viewer.login).toUpperCase()} ✦ ` : ""}SHIPYEAR ${D.year}`;
+const ringText = `${ringFit >= 11.5 ? `@${esc(D.viewer.login).toUpperCase()} ✦ ` : ""}PR WRAPPED ${D.year}`;
 add({ id: "intro", bg: "var(--orange)", fg: "var(--ink)",
   x: () => `I ${t.merged ? `shipped ${nOf(t.merged, "PR", "PRs")}` : `opened ${nOf(t.opened, "PR", "PRs")}`} in ${D.year}.${A.prs || L ? " My agents kept the receipts." : ""}`,
   html: () => `
   <canvas class="fill" id="c"></canvas>
   <div class="flow" style="bottom:20cqh">
-    <div class="copy t"><p class="k in">Shipyear ${D.year}</p></div>
+    <div class="copy t"><p class="k in">PR Wrapped ${D.year}</p></div>
     <div class="mid c"><div class="badge pop" style="--d:1">
       <svg viewBox="0 0 300 300" aria-hidden="true" style="overflow:visible"><defs><path id="ring" d="M 22 150 A 128 128 0 0 1 278 150"/></defs>
         <text font-family="JetBrains Mono, monospace" font-size="${ringFs}" font-weight="700" fill="#11142A"><textPath href="#ring" startOffset="50%" text-anchor="middle" letter-spacing="${ringFs * 0.2}">${ringText}</textPath></text></svg>
@@ -870,9 +870,9 @@ if (D.types.length) add({ id: "persona", bg: "var(--pink)", fg: "var(--ink)",
   <div class="flow">
   <div class="copy t"><p class="k in">Your PR personality · ${Number(D.persona.floorPct) || 0}% ${esc(D.persona.kinds)}</p><p class="h xl in" style="--d:1">You are ${esc(D.persona.name)}.</p>${RARITY ? `<p class="h md in rline" style="--d:2">${mark(tier)}${esc(RARITY.name)}. <span>${esc(RARITY.traits[0].name)}.</span></p>` : ""}</div>
   <div class="mid c"><div class="cardwrap r${tier}"><div class="tcard" id="card">
-    <div class="face back"><span>SHIPYEAR</span></div>
+    <div class="face back"><span>PR WRAPPED</span></div>
     <div class="face front"><div class="glare"></div>
-      <div class="cbar"><span>Shipyear ${D.year}</span><span>No. ${String(t.merged).padStart(4, "0")}</span></div>
+      <div class="cbar"><span>PR Wrapped ${D.year}</span><span>No. ${String(t.merged).padStart(4, "0")}</span></div>
       <div class="art">${tier === 3 ? rays(16) : tier === 5 ? rays(18, ["#FFD84D", "#FF9BC2", "#7CE0A3"]) : ""}${AV ? `<img src="${AV}" alt="">` : ""}${tier >= 3 ? `<i class="seal">${mark(3)}</i>` : ""}</div>
       <p class="cname">${esc(D.persona.name)}</p>
       ${RARITY ? RARITY.traits.map((x) => `<div class="trow"><b>${esc(x.name)}</b><span>${esc(x.line)}</span></div>`).join("") : ""}
@@ -1139,7 +1139,7 @@ add({ id: "summary", bg: "var(--ink)", fg: "var(--cream)", hold: true,
   html: () => `
   <canvas class="fill" id="conf" style="z-index:5;pointer-events:none"></canvas>
   <div class="flow" style="left:0;right:0;top:0">
-  <div class="copy t" style="padding:var(--top) 6cqw 2.6cqh;background:repeating-linear-gradient(90deg,rgba(0,0,0,.1) 0 7px,transparent 7px 22px),var(--orange)"><p class="k" style="color:var(--ink);opacity:1">Shipyear ${D.year}</p><p class="h xl fit" style="color:var(--ink);font-size:9cqw;white-space:nowrap">@${esc(D.viewer.login)}</p></div>
+  <div class="copy t" style="padding:var(--top) 6cqw 2.6cqh;background:repeating-linear-gradient(90deg,rgba(0,0,0,.1) 0 7px,transparent 7px 22px),var(--orange)"><p class="k" style="color:var(--ink);opacity:1">PR Wrapped ${D.year}</p><p class="h xl fit" style="color:var(--ink);font-size:9cqw;white-space:nowrap">@${esc(D.viewer.login)}</p></div>
   <div style="display:flex;align-items:center;gap:4.5cqw;margin:0 6cqw">
     ${AV ? `<img src="${AV}" alt="" class="pop" style="--d:1;flex:none;width:19cqw;height:19cqw;margin:1.4cqw;border-radius:50%;object-fit:cover;box-shadow:0 0 0 .8cqw var(--ink),0 0 0 1.4cqw var(--cream)">` : ""}
     <div style="flex:1;min-width:0"><p class="h mega in" style="--d:2;color:var(--orange)">${count(t.merged || t.opened)}</p><p class="h md in" style="--d:3;margin-top:.6cqh">${t.merged ? (t.merged === 1 ? "PR shipped" : "PRs shipped") : t.opened === 1 ? "PR opened" : "PRs opened"}</p></div>
@@ -1328,7 +1328,7 @@ async function snapshot() {
   finishSlide(sec);
   return htmlToImage.toPng(sec, { pixelRatio: 1080 / sec.offsetWidth, cacheBust: false, fontEmbedCSS: await fontEmbedCSS().catch(() => ""), filter: (n) => !(n.classList && n.classList.contains("noexport")) });
 }
-function intent(text) { return open("https://x.com/intent/post?text=" + encodeURIComponent(text + "\n\nGet yours: npx shipyear"), "_blank", "noopener"); }
+function intent(text) { return open("https://x.com/intent/post?text=" + encodeURIComponent(text + "\n\nGet yours: npx prwrapped"), "_blank", "noopener"); }
 // X's post link can only carry text, so the image goes on the clipboard and the user pastes it into the composer.
 let sheetUrl = null, sheetName = "", shot = 0;
 const sheet = document.getElementById("sheet");
@@ -1336,7 +1336,7 @@ function closeSheet() { shot++; sheet.classList.remove("open"); clock.set("sheet
 document.getElementById("share").onclick = () => {
   const my = ++shot;
   clock.set("sheet", true, performance.now());
-  sheetName = `shipyear-${D.year}-${String(cur + 1).padStart(2, "0")}.png`;
+  sheetName = `prwrapped-${D.year}-${String(cur + 1).padStart(2, "0")}.png`;
   sheet.dataset.text = S[cur].x();
   document.getElementById("sheetTitle").textContent = "Making your image...";
   document.getElementById("sheetMsg").textContent = "One second.";

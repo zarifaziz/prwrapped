@@ -39,14 +39,14 @@ test("the README has exactly one heading whose GitHub anchor is the rarity ancho
 });
 
 test("a --from-json render carries the rarity link into the page data", () => {
-  const dir = mkdtempSync(join(tmpdir(), "shipyear-links-"));
+  const dir = mkdtempSync(join(tmpdir(), "prwrapped-links-"));
   try {
     const pr = { number: 1, title: "feat: add thing", body: "", url: "https://github.com/x/1", createdAt: "2026-03-02T10:00:00Z", mergedAt: "2026-03-02T12:00:00Z", closedAt: null,
       state: "MERGED", additions: 10, deletions: 2, changedFiles: 1, headRefName: "feat/thing", repository: { nameWithOwner: "me/app", isPrivate: false },
       commits: { nodes: [] }, comments: { totalCount: 0, nodes: [] }, reviews: { totalCount: 0, nodes: [] } };
     writeFileSync(join(dir, "raw.json"), JSON.stringify({ viewer: { login: "me", name: "Me" }, prs: [pr] }));
     for (const flags of [[], ["--include-private"]]) {
-      execFileSync(process.execPath, [join(root, "bin", "shipyear.js"), "--from-json", join(dir, "raw.json"), "--out", join(dir, "out"), "--year", "2026", "--no-open", "--no-agents", ...flags], { stdio: "pipe" });
+      execFileSync(process.execPath, [join(root, "bin", "prwrapped.js"), "--from-json", join(dir, "raw.json"), "--out", join(dir, "out"), "--year", "2026", "--no-open", "--no-agents", ...flags], { stdio: "pipe" });
       const data = JSON.parse(readFileSync(join(dir, "out", "index.html"), "utf8").match(/const D = (\{.*\});\nconst ASSETS/s)[1]);
       assert.deepEqual(data.links, storyLinks(PKG));
     }

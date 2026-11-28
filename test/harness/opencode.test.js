@@ -205,7 +205,7 @@ test("opencode: a database over the size limit is skipped without being copied",
 test("opencode: OPENCODE_DB must be an absolute path outside home's top level and protected folders", async (t) => {
   const home = await fixture(t);
   if (!home) return;
-  const note = "OpenCode's database path is not one Shipyear reads (it must be an absolute path to a file, not in your home folder itself or a protected folder), so the database was not read.";
+  const note = "OpenCode's database path is not one PR Wrapped reads (it must be an absolute path to a file, not in your home folder itself or a protected folder), so the database was not read.";
   mkdirSync(`${home}/Documents`);
   renameSync(`${home}${DATA}/opencode.db`, `${home}/Documents/opencode.db`);
   const out = [];
@@ -218,7 +218,7 @@ test("opencode: a data folder inside a protected folder is not read at all", asy
   if (!home) return;
   renameSync(`${home}/.local/share`, `${home}/Documents`);
   assert.deepEqual(await opencode.read({ home, env: { XDG_DATA_HOME: `${home}/Documents` }, ...YEAR }), result("opencode", "OpenCode", {
-    notes: ["OpenCode's database path is not one Shipyear reads (it must be an absolute path to a file, not in your home folder itself or a protected folder), so the database was not read.", ...NOTES],
+    notes: ["OpenCode's database path is not one PR Wrapped reads (it must be an absolute path to a file, not in your home folder itself or a protected folder), so the database was not read.", ...NOTES],
   }));
 });
 

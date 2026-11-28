@@ -40,7 +40,7 @@ function metarepo(home, { parentRemote = "me/meta" } = {}) {
 
 // A git first on PATH that records the folder each call was run in (`git -C <folder> ...`).
 function watchGit(t) {
-  const bin = mkdtempSync(join(tmpdir(), "shipyear-git-")), log = join(bin, "log"), real = execFileSync("sh", ["-c", "command -v git"], { encoding: "utf8" }).trim();
+  const bin = mkdtempSync(join(tmpdir(), "prwrapped-git-")), log = join(bin, "log"), real = execFileSync("sh", ["-c", "command -v git"], { encoding: "utf8" }).trim();
   writeFileSync(join(bin, "git"), `#!/bin/sh\nprintf '%s\\n' "$2" >> '${log}'\nexec '${real}' "$@"\n`, { mode: 0o755 });
   writeFileSync(log, "");
   const path = process.env.PATH;

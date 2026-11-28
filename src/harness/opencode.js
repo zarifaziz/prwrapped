@@ -27,7 +27,7 @@ export async function read(opts) {
   const w = window(opts), r = newResult(id, name), seen = new Set();
   const path = dbOf(opts);
   if (existsSync(path) || opts.env?.OPENCODE_DB) {
-    if (!safeFile(path, opts.home)) r.notes.push("OpenCode's database path is not one Shipyear reads (it must be an absolute path to a file, not in your home folder itself or a protected folder), so the database was not read.");
+    if (!safeFile(path, opts.home)) r.notes.push("OpenCode's database path is not one PR Wrapped reads (it must be an absolute path to a file, not in your home folder itself or a protected folder), so the database was not read.");
     else await readDb(path, w, r, seen, opts.home);
   }
   const storage = join(dataOf(opts), "storage");

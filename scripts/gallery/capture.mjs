@@ -258,7 +258,7 @@ export function legibility(texts, img, dsf) {
 // ---------- Chrome ----------
 
 export async function openChrome() {
-  const port = 9600 + Math.floor(Math.random() * 300), profile = mkdtempSync(join(tmpdir(), "shipyear-chrome-"));
+  const port = 9600 + Math.floor(Math.random() * 300), profile = mkdtempSync(join(tmpdir(), "prwrapped-chrome-"));
   const proc = spawn(CHROME, ["--headless=new", `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, "--hide-scrollbars", "--no-first-run", "--disable-extensions", "--allow-file-access-from-files", "about:blank"], { stdio: "ignore" });
   let url;
   for (let i = 0; i < 80 && !url; i++) { try { url = (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()).find((x) => x.type === "page")?.webSocketDebuggerUrl; } catch {} if (!url) await sleep(200); }

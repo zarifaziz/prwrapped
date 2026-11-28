@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import { buildStory, redactPrivate } from "../src/stats.js";
 
-// Runs the page script the way bin/shipyear.js inlines it, with a do-nothing DOM, so tests can enter a slide on a
+// Runs the page script the way bin/prwrapped.js inlines it, with a do-nothing DOM, so tests can enter a slide on a
 // fake element, change the element's size and call the refit function the slide handed back.
 const TEMPLATE = readFileSync(new URL("../src/story.html", import.meta.url), "utf8");
 const PAGE_SCRIPT = TEMPLATE.split("<script>").find((s) => s.includes("/*__DATA__*/null")).split("</script>")[0];
