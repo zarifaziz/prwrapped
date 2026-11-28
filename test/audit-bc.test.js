@@ -92,6 +92,14 @@ test("biggest headline says line for one added line and lines for more", () => {
   assert.deepEqual([head(1), head(2)], ["+ 1 line in one PR, −0 removed.", "+ 2 lines in one PR, −0 removed."]);
 });
 
+test("biggest share text says line for one added line and lines for more", () => {
+  const share = (additions) => page(story([pr({ additions, deletions: 0 })])).slide("biggest").x();
+  assert.deepEqual([share(1), share(2)], [
+    "My biggest PR this year: +1 line across 1 file. It merged with zero reviews.",
+    "My biggest PR this year: +2 lines across 1 file. It merged with zero reviews.",
+  ]);
+});
+
 test("biggest diff rows are red in the same share as the PR's deleted lines", () => {
   const p = page(story([pr({ additions: 75, deletions: 25 })]));
   const redShare = (share) => {
@@ -310,9 +318,29 @@ test("the speed slide talks about one merged PR without a median or a slowest", 
   ]);
 });
 
+test("the only merged PR is a speedrun only when a person reviewed it and it merged in under an hour", () => {
+  const only = (createdAt, mergedAt, reviews) => {
+    const html = page(story([pr({ createdAt, mergedAt, reviews })])).slide("speed").html();
+    return [text(html.match(/<p class="h xl[^>]*>(.*?)<\/p>/s)[1]), [...html.matchAll(/<span class="punch[^>]*>(.*?)<\/span>/gs)].map((m) => text(m[1]))];
+  };
+  assert.deepEqual([
+    only("2026-03-02T10:00:00Z", "2026-03-02T10:30:00Z", reviewBy("alice")),
+    only("2026-03-02T10:00:00Z", "2026-03-02T11:00:00Z", reviewBy("alice")),
+    only("2026-01-02T10:00:00Z", "2026-03-02T10:00:00Z", reviewBy("alice")),
+    only("2026-01-02T10:00:00Z", "2026-03-02T10:00:00Z", reviewBy("coderabbitai[bot]")),
+    only("2026-01-02T10:00:00Z", "2026-03-02T10:00:00Z", reviewBy()),
+  ], [
+    ["Your only merged PR took 30 min.", ["LGTM speedrun."]],
+    ["Your only merged PR took 1 h.", []],
+    ["Your only merged PR took 59 days.", []],
+    ["Your only merged PR took 59 days.", ["Only a bot looked."]],
+    ["Your only merged PR took 59 days.", ["Reviewed by nobody."]],
+  ]);
+});
+
 // clock
 
-const at = (hour, n) => [...Array(n)].map(() => pr({ createdAt: `2026-03-02T${String(hour).padStart(2, "0")}:10:00Z` }));
+const at =(hour, n) => [...Array(n)].map(() => pr({ createdAt: `2026-03-02T${String(hour).padStart(2, "0")}:10:00Z` }));
 // Where each ray's line starts and ends, as distances from the dial centre in viewBox units. A ray is one plain
 // line of fixed width with square-cut ends, so its length is all there is to its size.
 function rays(html) {
@@ -456,6 +484,40 @@ test("summary tiles leave out the PR personality when there is no persona slide"
   const tiles = (prs) => [...page(story(prs)).slide("summary").html().matchAll(/<div class="tl pop"[^>]*><b>([^<]*)<\/b><span>([^<]*)<\/span><\/div>/g)].map((m) => `${m[1]} ${m[2]}`);
   assert.deepEqual([page(story([])).ids.includes("persona"), tiles([])], [false, ["0% agent in the loop", "0 repos", "0 em dashes written"]]);
   assert.deepEqual(tiles([pr({})]), ["Builder PR personality", "0% agent in the loop", "2 h median to merge", "0 em dashes written"]);
+});
+
+test("summary share text leaves out the persona sentence when there is no persona slide", () => {
+  assert.deepEqual([page(story([])).slide("summary").x(), page(story([pr({})])).slide("summary").x()], [
+    "My 2026: 0 PRs opened, 0% of my PRs with an AI agent in the loop, 0 em dashes written.",
+    "My 2026: 1 PR shipped, 0% of my PRs with an AI agent in the loop, 0 em dashes written. I'm The Builder.",
+  ]);
+});
+
+test("an odd last summary tile spans both columns, so the grid has no empty cell", () => {
+  assert.deepEqual(TEMPLATE.split("\n").filter((l) => l.startsWith(".tiles")), [
+    ".tiles{display:grid;grid-template-columns:1fr 1fr;gap:1.4cqw}",
+    ".tiles .tl:last-child:nth-child(odd){grid-column:1/-1}",
+  ]);
+});
+
+// grain
+
+// The capture library inlines every url() it finds in a background, using this pattern, and fetches each match that
+// is not already a data URL. The page's CSP blocks the fetch and the library then blanks the whole background.
+const VENDOR = readFileSync(new URL("../src/vendor/html-to-image.js", import.meta.url), "utf8");
+const LIBRARY_URL = new RegExp(VENDOR.match(/var N=\/(.*?)\/g,k=/)[1], "g");
+
+test("no url() inside an SVG data URL in the page can be taken for a resource by the capture library", () => {
+  const values = [...TEMPLATE.matchAll(/url\("data:image\/svg\+xml[^"]*"\)/g)].map((m) => m[0]);
+  const fetched = values.flatMap((v) => [...v.matchAll(LIBRARY_URL)].map((m) => m[2]).filter((u) => !/^data:/.test(u)));
+  assert.deepEqual({ values: values.length, fetched, plain: [..."url(%23n)".matchAll(LIBRARY_URL)].map((m) => m[2]) }, { values: 1, fetched: [], plain: ["%23n"] });
+});
+
+test("the grain texture's SVG decodes with its filter reference intact", () => {
+  // Browsers leave a % that starts no escape as it is, as in 100%.
+  const decode = (s) => s.replace(/%([0-9A-Fa-f]{2})/g, (_, h) => String.fromCharCode(parseInt(h, 16)));
+  const svg = decode(TEMPLATE.match(/\.grain\{[^}]*url\("data:image\/svg\+xml;utf8,([^"]*)"\)/)[1]);
+  assert.equal(svg, "<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(#n)'/></svg>");
 });
 
 // rarity link

@@ -21,7 +21,7 @@ const built = buildStory({ viewer: { login: "me", name: "Me" }, prs: [], year: 2
 
 // Loads the page with a frame queue and a clock the test moves, and the capture library replaced by one that records
 // the slide as it stands when the capture is taken.
-function load() {
+function load(globals = {}) {
   const D = { ...redactPrivate(built), redacted: true };
   D.agents.local = null;
   D.viewer.avatar = null;
@@ -33,6 +33,7 @@ function load() {
     requestAnimationFrame: (f) => frames.push(f), performance: { now: () => now }, matchMedia: () => ({ matches: false }),
     ResizeObserver: class { observe() {} disconnect() {} },
     htmlToImage: { toPng: async (sec) => { captured.push(sec.state()); return "data:image/png;base64,AAAA"; } },
+    ...globals,
   };
   vm.runInNewContext(code, ctx);
   const ev = ctx.__eval;
@@ -102,6 +103,57 @@ test("an image that finishes after the sheet was closed is not shown or saved", 
   p.frame(32);
   await new Promise((r) => setImmediate(r));
   assert.deepEqual([p.captured.length, p.ev("sheetUrl")], [1, null]);
+});
+
+// A clipboard that records each image it is handed once the image's promise settles, and the page's fetch of the
+// finished image.
+function clipboardWorld() {
+  const written = [];
+  class ClipboardItem { constructor(items) { this.items = items; } }
+  const navigator = { platform: "MacIntel", clipboard: { write: async ([item]) => { written.push(await item.items["image/png"]); } } };
+  return { written, globals: { navigator, ClipboardItem, window: { ClipboardItem }, fetch: async (url) => ({ blob: async () => `blob of ${url}` }) } };
+}
+const settle = async () => { for (let i = 0; i < 5; i++) await new Promise((r) => setImmediate(r)); };
+
+test("an image that finishes after the sheet was closed is not written to the clipboard", async () => {
+  const share = async (closeFirst) => {
+    const world = clipboardWorld(), p = load(world.globals), { sec } = fakeSlide();
+    p.ev("slidesEl").lastElementChild = sec;
+    p.ev("cur = 0");
+    p.ev(`document.getElementById("share").onclick()`);
+    if (closeFirst) p.ev("closeSheet()");
+    p.frame(16);
+    p.frame(32);
+    await settle();
+    return [world.written, p.ev(`document.getElementById("sheetTitle").textContent`)];
+  };
+  assert.deepEqual({ open: await share(false), closed: await share(true) }, {
+    open: [["blob of data:image/png;base64,AAAA"], "Image copied"],
+    closed: [[], "Making your image..."],
+  });
+});
+
+test("a capture leaves playing as playing and paused as paused, before and after the sheet closes", async () => {
+  const share = async (held) => {
+    const world = clipboardWorld(), p = load(world.globals), { sec } = fakeSlide();
+    p.ev("slidesEl").lastElementChild = sec;
+    p.ev("cur = 0");
+    p.ev(`clock.set("held", ${held}, 0)`);
+    const state = (t) => [p.ev("clock.state.held"), p.ev("clock.state.sheet"), p.ev(`clock.elapsed(${t + 1000}) - clock.elapsed(${t})`)];
+    const steps = [state(0)];
+    p.ev(`document.getElementById("share").onclick()`);
+    p.frame(16);
+    p.frame(32);
+    await settle();
+    steps.push(state(32));
+    p.ev("closeSheet()");
+    steps.push(state(32));
+    return [p.captured.length, steps];
+  };
+  assert.deepEqual({ playing: await share(false), paused: await share(true) }, {
+    playing: [1, [[false, false, 1000], [false, true, 0], [false, false, 1000]]],
+    paused: [1, [[true, false, 0], [true, true, 0], [true, false, 0]]],
+  });
 });
 
 test("a new slide's loops start from zero after a capture moved the last one's", async () => {

@@ -164,6 +164,34 @@ test("agents slide's signed sentence is true with none, some and all signed, and
   ]);
 });
 
+test("agents slide prints a share of 99.5% or more as >99% unless it is every PR", () => {
+  const line = (signed, inLoopOnly) => {
+    const s = story({ cl: local({ subagents: null }) });
+    s.totals.opened = 1000;
+    Object.assign(s.agents, { prs: signed + inLoopOnly, signed, inLoopOnly, logsFrom: null });
+    return paras(slides(s).agents.html())[0];
+  };
+  assert.deepEqual([line(994, 0), line(995, 0), line(999, 0), line(1000, 0), line(0, 999), line(5, 995), line(0, 1000)], [
+    "99% were signed by the agent.",
+    ">99% were signed by the agent.",
+    ">99% were signed by the agent.",
+    "All were signed by the agent.",
+    "None were signed by the agent. >99% were opened within 8 hours of you prompting one in the same repo.",
+    "1% were signed by the agent. Another >99% were opened within 8 hours of you prompting one in the same repo.",
+    "None were signed by the agent. 100% were opened within 8 hours of you prompting one in the same repo.",
+  ]);
+});
+
+test("agents slide writes the < and > of a rounded share as HTML entities", () => {
+  const shares = (signed, inLoopOnly) => {
+    const s = story({ cl: local({ subagents: null }) });
+    s.totals.opened = 1000;
+    Object.assign(s.agents, { prs: signed + inLoopOnly, signed, inLoopOnly, logsFrom: null });
+    return [...slides(s).agents.html().matchAll(/<b>([^<]*%)<\/b>/g)].map((m) => m[1]);
+  };
+  assert.deepEqual([shares(1, 999), shares(999, 1)], [["&lt;1%", "&gt;99%"], ["&gt;99%", "&lt;1%"]]);
+});
+
 // ---------- prompts ----------
 
 const bubbles = (html) => all(html, /<div class="bub (me|ai)"[^>]*><span class="x">([\s\S]*?)<\/span>([\s\S]*?)<small>([\s\S]*?)<\/small><\/div>/g)
@@ -324,6 +352,21 @@ test("slop verdict prints the rate rounded down to one decimal, and the meter fi
     ["Verdict: Suspicious. 5.9 tells per 1,000 words.", "23.96%"],
     ["Verdict: Clanker. 6 tells per 1,000 words.", "24%"],
     ["Verdict: Clanker. 12.3 tells per 1,000 words.", "49.36%"],
+  ]);
+});
+
+test("the printed slop rate is on the same side of each cut-off as the verdict, one float step below it", () => {
+  const below = (x) => { const f = new Float64Array([x]); new BigInt64Array(f.buffer)[0] -= 1n; return f[0]; };
+  const verdict = (rate) => {
+    const s = story({ prs: [pr({ body: tellBody(2791) })] });
+    s.slop.meter = slopMeter([{ n: rate * 2 }], 2000);
+    return [s.slop.meter.per1k === rate, punches(slides(s).slop.html())[0]];
+  };
+  assert.deepEqual([below(3), 3, below(6), 6].map(verdict), [
+    [true, "Verdict: Human. 2.9 tells per 1,000 words."],
+    [true, "Verdict: Suspicious. 3 tells per 1,000 words."],
+    [true, "Verdict: Suspicious. 5.9 tells per 1,000 words."],
+    [true, "Verdict: Clanker. 6 tells per 1,000 words."],
   ]);
 });
 
