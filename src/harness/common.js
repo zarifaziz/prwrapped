@@ -8,7 +8,7 @@ export function newResult(harness, name) {
   return {
     harness, name,
     coverage: { promptsSince: null, promptsUntil: null, toolsSince: null, toolsUntil: null },
-    sessions: [], prompts: [], toolCalls: [], skills: [], commands: [], subagents: [], tokens: [],
+    sessions: [], prompts: [], toolCalls: [], skills: [], commands: [], subagents: [], tokens: [], touched: [],
     phrases: Object.fromEntries(Object.keys(PHRASES).map((k) => [k, 0])),
     notes: [],
   };
@@ -23,7 +23,7 @@ export function cover(r, kind, t) {
 
 const byTime = (a, b) => a.t - b.t || String(a.name ?? a.sessionId ?? "").localeCompare(String(b.name ?? b.sessionId ?? ""));
 
-const unreadable = new WeakMap(), skippedNames = new WeakMap();
+const unreadable = new WeakMap(), skippedNames = new WeakMap(), touchedKeys = new WeakMap();
 const bump = (map, r) => map.set(r, (map.get(r) || 0) + 1);
 
 // Node's file system errors carry a code such as ENOENT or EACCES; internal ones are ERR_*, and bugs carry none.
@@ -61,7 +61,55 @@ export function finish(r) {
   if (k) r.notes.push(`${k} ${k === 1 ? "name was" : "names were"} skipped because ${k === 1 ? "it does" : "they do"} not look like a plain skill, command or agent name.`);
   for (const k of ["prompts", "toolCalls", "skills", "commands", "subagents", "tokens"]) r[k].sort(byTime);
   r.sessions.sort((a, b) => a.start - b.start || String(a.id).localeCompare(String(b.id)));
+  r.touched.sort((a, b) => (`${a.cwd}\0${a.dir}` < `${b.cwd}\0${b.dir}` ? -1 : 1));
   return r;
+}
+
+// Records the folders one tool call named as { cwd, dir } pairs on r, deduped. cwd is the folder the session started
+// in; base is the folder the call itself ran in, when the harness records one, and relative paths resolve against it
+// (else against cwd). files are file paths, dirs folders, command a shell command and patch an apply_patch body.
+export function touch(r, home, cwd, base, { files = [], dirs = [], command = null, patch = null }) {
+  if (typeof cwd !== "string" || !isAbsolute(cwd)) return;
+  const here = typeof base === "string" && isAbsolute(base) ? base : cwd;
+  const keys = touchedKeys.get(r) ?? touchedKeys.set(r, new Set()).get(r);
+  const add = (dir) => { const k = `${cwd}\0${dir}`; if (!keys.has(k)) { keys.add(k); r.touched.push({ cwd, dir }); } };
+  const at = (p) => (typeof p === "string" && p ? resolve(here, p) : null);
+  for (const f of [...files, ...patchFiles(patch)]) { const p = at(f); if (p) add(dirname(p)); }
+  for (const d of dirs) { const p = at(d); if (p) add(p); }
+  if (typeof command === "string") for (const d of shellDirs(command, here, home)) add(d);
+}
+
+const PATCH_FILE = /^\*\*\* (?:Update|Add) File: (.+)$/gm;
+const patchFiles = (patch) => (typeof patch === "string" ? [...patch.matchAll(PATCH_FILE)].map((m) => m[1].trim()) : []);
+
+// A shell word: quoted runs and plain characters, so "my dir" is one word.
+const WORD = /(?:"[^"]*"|'[^']*'|[^\s"'])+/g;
+// One level of quotes off, ~ expanded; null for anything that needs the shell to expand it.
+function shellPath(word, home) {
+  let w = word ?? "";
+  if (w.length >= 2 && (w[0] === '"' || w[0] === "'") && w.at(-1) === w[0]) w = w.slice(1, -1);
+  if (!w || /[$`(]/.test(w)) return null;
+  if ((w === "~" || w.startsWith("~/")) && typeof home === "string") w = join(home, w.slice(1));
+  return w;
+}
+
+// The folder the command ran in, every `cd` and `git -C` target (each cd applied in turn, so `cd a && cd b` is a/b),
+// and every argument that is an absolute path. Nothing else is parsed.
+function shellDirs(command, base, home) {
+  const out = [base];
+  let here = base;
+  for (const part of command.split(/&&|\|\||;|\n/)) {
+    const words = part.match(WORD) ?? [];
+    const to = words[0] === "cd" && words[1] !== "-" ? shellPath(words[1], home) : null;
+    if (to) out.push((here = resolve(here, to)));
+    for (let i = 0; i < words.length; i++) {
+      const git = words[i] === "git" && words[i + 1] === "-C" ? shellPath(words[i + 2], home) : null;
+      if (git) out.push(resolve(here, git));
+      const p = shellPath(words[i], home);
+      if (p && isAbsolute(p)) out.push(resolve(p));
+    }
+  }
+  return out;
 }
 
 // tokensSince starts the token count later than the rest of the read. A session's tokens are one row dated by its

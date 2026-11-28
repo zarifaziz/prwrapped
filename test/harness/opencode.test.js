@@ -4,8 +4,8 @@ import { chmodSync, mkdirSync, renameSync, symlinkSync, truncateSync, writeFileS
 import { SQLITE_LIMITS } from "../../src/harness/sqlite.js";
 import * as opencode from "../../src/harness/opencode.js";
 import { FILE_LIMITS } from "../../src/harness/common.js";
-import { T, tmpHome, result, session, prompt, tool, skill, command, subagent, tokens, coverage, writeJson, makeDb, insert, CANT_LOCK, NO_SYMLINKS } from "./fixtures/helpers.js";
-import { makeOpenCodeHome, makeHostileOpenCodeHome, APP, WEB, OLD } from "./fixtures/opencode.js";
+import { T, tmpHome, result, session, prompt, tool, skill, command, subagent, tokens, coverage, writeJson, makeDb, insert, CANT_LOCK, NO_SYMLINKS, touched, META, SEARCH, SHELL_DIRS } from "./fixtures/helpers.js";
+import { makeOpenCodeHome, makeHostileOpenCodeHome, makeOpenCodeTouchHome, APP, WEB, OLD } from "./fixtures/opencode.js";
 
 const YEAR = { since: T("2026-01-01T00:00:00Z"), until: T("2026-12-31T23:59:59Z") };
 const NOTES = [
@@ -59,6 +59,8 @@ const EXPECTED = result("opencode", "OpenCode", {
     tokens("2026-08-01T10:00:20Z", "ses_new", { input: 10 + 1, output: 4 + 2 + 1, cacheRead: 300, cacheWrite: 20 }),
   ],
   phrases: { absolutelyRight: 1, youreRight: 1, greatQuestion: 1, goodCatch: 1 },
+  // The shell calls' folders, and the folder of the child session's read of /a.
+  touched: [...touched(APP, ["/", APP]), ...touched(WEB, [WEB])],
   notes: NOTES,
 });
 
@@ -74,6 +76,17 @@ const jsonOnly = (note) => result("opencode", "OpenCode", {
   tokens: [tokens("2026-02-01T08:00:20Z", "ses_json", { input: 20, output: 7, cacheRead: 50, cacheWrite: 5 })],
   phrases: { youreRight: 1 },
   notes: [note, ...NOTES],
+});
+
+test("opencode: touched pairs the session's folder with the folders its tool calls named, in each storage era, inside the read window", async (t) => {
+  const eras = {};
+  for (const era of ["v2", "v1", "json"]) {
+    const home = tmpHome(t);
+    if (!(await makeOpenCodeTouchHome(home, era))) return t.skip("no SQLite available to build the fixture (needs node:sqlite or sqlite3)");
+    eras[era] = [(await opencode.read({ home, ...YEAR })).touched, home];
+  }
+  const want = (home) => touched(META, [`${META}/repo-a/src`, `${META}/repo-b/lib`, SEARCH, ...SHELL_DIRS(home), `${META}/w`, `${META}/w/sub`, `${META}/repo-d`]);
+  assert.deepEqual(Object.fromEntries(Object.entries(eras).map(([k, [got]]) => [k, got])), Object.fromEntries(Object.entries(eras).map(([k, [, home]]) => [k, want(home)])));
 });
 
 async function fixture(t) {
@@ -135,6 +148,19 @@ test("opencode: sessions read with no messages found anywhere get a note instead
   assert.deepEqual(await opencode.read({ home, ...YEAR }), result("opencode", "OpenCode", {
     sessions: [session("ses_a", { cwd: APP, ...minute("2026-06-01T09:00:00Z") })],
     notes: ["OpenCode's database has sessions in this period but none of their messages could be read, so its prompts and tool calls are not counted.", ...NOTES],
+  }));
+});
+
+test("opencode: a session that reaches into the period with all its messages before it gets no note", async (t) => {
+  const at = (x) => T(x), dec30 = "2025-12-30T09:00:10Z";
+  const home = await v118(t, `
+    ${insert("session", [{ ...v118Session("ses_span", "2025-12-30T09:00:00Z"), time_updated: at("2026-01-02T09:00:00Z") }])}
+    ${insert("message", [{ id: "m1", session_id: "ses_span", time_created: at(dec30), time_updated: at(dec30), data: { role: "user", time: { created: at(dec30) } } }])}
+    ${insert("part", [{ id: "p1", message_id: "m1", session_id: "ses_span", time_created: at(dec30), time_updated: at(dec30), data: { type: "text", text: "last year" } }])}`);
+  if (!home) return;
+  assert.deepEqual(await opencode.read({ home, ...YEAR }), result("opencode", "OpenCode", {
+    sessions: [session("ses_span", { cwd: APP, start: at("2025-12-30T09:00:00Z"), end: at("2026-01-02T09:00:00Z") })],
+    notes: NOTES,
   }));
 });
 

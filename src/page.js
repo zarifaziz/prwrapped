@@ -22,7 +22,7 @@ export async function makePage({ raw, year, timeZone, home, env, readLogs = true
     try {
       const read = await readAgents({ home, env, year, timeZone, login: raw.viewer.login, isPublic });
       local = read.local;
-      presence = presenceFrom(read.events, year, home);
+      presence = presenceFrom(read.events, year, home, read.touched);
     } catch (e) {
       local = presence = null;
       logsError = e?.name || "Error";

@@ -1,6 +1,6 @@
 // A fake ~/.codex with all three stores: the SQLite thread store, rollout files, and history.jsonl.
 import { join } from "node:path";
-import { T, ISO, writeJson, writeJsonl, makeDb, insert } from "./helpers.js";
+import { T, ISO, writeJson, writeJsonl, makeDb, insert, META, READ, SEARCH, SHELL } from "./helpers.js";
 
 export const APP = "/home/dev/app";
 
@@ -152,5 +152,42 @@ export async function makeHostileCodexHome(home) {
     at("2026-04-02T10:00:04Z", "response_item", { type: "message", role: "assistant", content: "great question" }),
   ]);
   writeJsonl(join(dir, "history.jsonl"), [{ session_id: { x: 1 }, ts: Math.floor(T("2026-04-03T08:00:00Z") / 1000), text: "from history" }, { ts: "soon", text: "x" }, "5"]);
+  return true;
+}
+
+// A thread in the SQLite store started in META and a rollout started in ROLLOUT, whose tool calls name folders. Real
+// commandExecution items carry their own cwd and fileChange items list changes[].path; the last call of each is from
+// before the read window.
+export const ROLLOUT = "/home/dev/meta2";
+export async function makeCodexTouchHome(home) {
+  const dir = join(home, ".codex");
+  const t = (sec) => `2026-05-01T09:00:${String(sec).padStart(2, "0")}Z`;
+  const run = (sec, command, cwd = META) => item("touch", "commandExecution", t(sec), { command, cwd, commandActions: [], aggregatedOutput: "", status: "completed" });
+  const ok = await makeDb(join(dir, "state_1.sqlite"), `
+    CREATE TABLE threads (id TEXT PRIMARY KEY, cwd TEXT, git_branch TEXT, model TEXT, source TEXT, agent_role TEXT, created_at INTEGER, updated_at INTEGER, created_at_ms INTEGER, updated_at_ms INTEGER);
+    ${insert("threads", [{ ...thread("touch", "cli", t(0)), cwd: META }])}`)
+    && await makeDb(join(dir, "thread_history_1.sqlite"), `
+    CREATE TABLE thread_items (thread_id TEXT, created_at_ms INTEGER, item_json TEXT, item_type TEXT);
+    ${insert("thread_items", [
+      run(1, `sed -n 1,20p ${READ}`),
+      run(2, `rg token ${SEARCH}`),
+      ...SHELL.map((c, i) => run(10 + i, c)),
+      run(30, "cd sub", `${META}/w`),
+      item("touch", "commandExecution", t(31), { command: ["cd", "not-a-string"], cwd: META }),
+      item("touch", "fileChange", t(32), { changes: [{ path: `${META}/repo-b/lib/util.ts`, kind: { type: "update" }, diff: "" }, { path: 5 }, "x"], status: "completed" }),
+      item("touch", "fileChange", t(33), { changes: "not a list" }),
+      { ...run(34, "cd late-only"), created_at_ms: T("2025-12-20T10:00:00Z") },
+    ])}`);
+  if (!ok) return false;
+  const at = (sec, type, payload) => ({ timestamp: ISO(t(sec)), type, payload });
+  const fn = (sec, args) => at(sec, "response_item", { type: "function_call", name: "exec_command", arguments: JSON.stringify(args), call_id: `c${sec}` });
+  writeJsonl(join(dir, "sessions", "2026", "05", "01", "rollout-2026-05-01T09-00-00-roll.jsonl"), [
+    at(0, "session_meta", { id: "roll", timestamp: ISO(t(0)), cwd: ROLLOUT, source: "cli" }),
+    ...SHELL.map((cmd, i) => fn(10 + i, { cmd })),
+    fn(30, { cmd: "cd sub", workdir: `${ROLLOUT}/w` }),
+    fn(31, { cmd: ["cd", "not-a-string"] }),
+    at(32, "response_item", { type: "custom_tool_call", name: "apply_patch", input: "*** Begin Patch\n*** Update File: repo-b/lib/util.ts\n@@\n-a\n+b\n*** Add File: /home/dev/meta2/new/x.ts\n+x\n*** End Patch" }),
+    { ...fn(33, { cmd: "cd late-only" }), timestamp: ISO("2025-12-20T10:00:00Z") },
+  ]);
   return true;
 }

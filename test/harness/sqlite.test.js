@@ -320,6 +320,17 @@ test("sqlite: on Windows the sqlite3 tool is never run, and the note says Node 2
   assert.deepEqual(out, [{ problem: "no-reader" }, false, "Codex's SQLite thread store was found but no SQLite reader is available (on Windows, reading it needs Node 22.13 or later)."]);
 });
 
+test("sqlite: a sqlite3 in a node_modules folder on PATH is never run", { skip: POSIX_ONLY }, (t) => {
+  const home = tmpHome(t), bin = join(home, "node_modules", ".bin"), ran = join(home, "ran"), saved = process.env.PATH;
+  mkdirSync(bin, { recursive: true });
+  writeFileSync(join(bin, "sqlite3"), `#!/bin/sh\ntouch "${ran}"\necho "3.45.0 2024-01-15"\n`);
+  chmodSync(join(bin, "sqlite3"), 0o755);
+  process.env.PATH = bin;
+  t.after(() => { process.env.PATH = saved; });
+  const dir = mkdtempSync(join(home, "probe-"));
+  assert.deepEqual([openWithCli(join(dir, "x"), dir), existsSync(ran)], [null, false]);
+});
+
 test("sqlite: a sqlite3 tool older than 3.33, which has no -json, is not a reader", { skip: POSIX_ONLY }, async (t) => {
   const out = [];
   for (const v of ["3.31.1 2020-01-27 19:55:54", "3.9.2 2015-11-02", "3.33.0 2020-08-14", "4.0.0"]) {

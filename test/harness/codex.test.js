@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { chmodSync, readdirSync, rmSync, truncateSync, writeFileSync } from "node:fs";
 import { SQLITE_LIMITS } from "../../src/harness/sqlite.js";
 import * as codex from "../../src/harness/codex.js";
-import { T, ISO, tmpHome, result, session, prompt, tool, skill, subagent, tokens, coverage, writeJsonl, makeDb, insert, CANT_LOCK } from "./fixtures/helpers.js";
-import { makeCodexHome, makeHostileCodexHome, APP } from "./fixtures/codex.js";
+import { T, ISO, tmpHome, result, session, prompt, tool, skill, subagent, tokens, coverage, writeJsonl, makeDb, insert, CANT_LOCK, touched, META, READ, SEARCH, SHELL_DIRS } from "./fixtures/helpers.js";
+import { makeCodexHome, makeHostileCodexHome, makeCodexTouchHome, APP, ROLLOUT } from "./fixtures/codex.js";
 
 const YEAR = { since: T("2026-01-01T00:00:00Z"), until: T("2026-12-31T23:59:59Z") };
 const NOTES = [
@@ -67,6 +67,8 @@ const expected = ({ notes = [] } = {}) => result("codex", "Codex", {
     tokens("2026-05-01T09:30:00Z", "script", { unsplit: 300 }),
   ],
   phrases: { youreRight: 2, goodCatch: 1, greatQuestion: 1 },
+  // Each shell call's own folder, and the SKILL.md path the desk thread read, taken as a folder as it stands.
+  touched: touched(APP, [APP, "/home/dev/.codex/skills/review/SKILL.md"]),
   notes: [...NOTES, ...notes],
 });
 
@@ -75,6 +77,15 @@ test("codex: merges the SQLite store, rollouts and history without double counti
   if (!(await makeCodexHome(home))) return t.skip("no SQLite available to build the fixture (needs node:sqlite or sqlite3)");
   assert.equal(codex.detect({ home }), true);
   assert.deepEqual(await codex.read({ home, ...YEAR }), expected());
+});
+
+test("codex: touched pairs each thread's start folder with the folders its calls named, in both stores, inside the read window", async (t) => {
+  const home = tmpHome(t);
+  if (!(await makeCodexTouchHome(home))) return t.skip("no SQLite available to build the fixture (needs node:sqlite or sqlite3)");
+  assert.deepEqual((await codex.read({ home, ...YEAR })).touched, [
+    ...touched(META, [READ, SEARCH, ...SHELL_DIRS(home), `${META}/w`, `${META}/w/sub`, `${META}/repo-b/lib`]),
+    ...touched(ROLLOUT, [...SHELL_DIRS(home, ROLLOUT), `${ROLLOUT}/w`, `${ROLLOUT}/w/sub`, `${ROLLOUT}/repo-b/lib`, `${ROLLOUT}/new`]),
+  ]);
 });
 
 test("codex: rollouts alone still work when there is no SQLite store", async (t) => {

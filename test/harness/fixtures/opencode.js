@@ -1,7 +1,7 @@
 // A fake OpenCode data folder holding all three storage eras at once:
 // 2.x tables (session_v2, session_message, session_part), 1.x tables (session, message, part), and 1.1 JSON files.
 import { join } from "node:path";
-import { T, writeJson, makeDb, insert } from "./helpers.js";
+import { T, writeJson, makeDb, insert, META, READ, SEARCH, SHELL } from "./helpers.js";
 
 export const APP = "/home/dev/app";
 export const WEB = "/home/dev/web";
@@ -149,4 +149,48 @@ export async function makeHostileOpenCodeHome(home) {
   writeJson(join(st, "part", "jm1", "p4.json"), { type: "tool" });
   writeJson(join(st, "part", "jm1", "p5.json"), { type: "file", mime: { toString: 1 } });
   return true;
+}
+
+// One session started in META, stored the way the given era stores it ("v2", "v1" or "json"), whose tool calls name
+// folders. Tool input keys are the ones OpenCode 1.x writes (filePath, path, command, workdir, patchText); the last
+// call is from before the read window.
+export async function makeOpenCodeTouchHome(home, era) {
+  const data = join(home, ".local", "share", "opencode");
+  const t = (sec) => `2026-06-01T09:00:${String(sec).padStart(2, "0")}Z`;
+  const calls = [
+    [1, "read", { filePath: READ }],
+    [2, "edit", { filePath: `${META}/repo-b/lib/util.ts`, oldString: "a", newString: "b" }],
+    [3, "grep", { pattern: "token", path: SEARCH }],
+    ...SHELL.map((command, i) => [10 + i, "bash", { command, description: "d" }]),
+    [30, "bash", { command: "cd sub", workdir: `${META}/w` }],
+    [31, "bash", { command: ["cd", "not-a-string"] }],
+    [32, "apply_patch", { patchText: "*** Begin Patch\n*** Update File: repo-d/x.ts\n@@\n-a\n+b\n*** End Patch" }],
+    [33, "task", { subagent_type: "general", prompt: "p", command: "cd not-a-shell-command" }],
+  ];
+  const late = [0, "bash", { command: "cd late-only" }];
+  const when = ([sec]) => (sec === 0 ? T("2025-12-20T10:00:00Z") : T(t(sec)));
+  const session = { id: "ses_touch", project_id: "p1", parent_id: null, directory: META, time_created: T("2025-12-20T09:00:00Z"), time_updated: T(t(40)) };
+  if (era === "json") {
+    const st = join(data, "storage");
+    writeJson(join(st, "session", "p1", "ses_touch.json"), { id: "ses_touch", projectID: "p1", directory: META, time: { created: session.time_created, updated: session.time_updated } });
+    for (const [i, c] of [...calls, late].entries()) {
+      writeJson(join(st, "message", "ses_touch", `m${i}.json`), { id: `m${i}`, sessionID: "ses_touch", role: "assistant", time: { created: when(c) } });
+      writeJson(join(st, "part", `m${i}`, `p${i}.json`), { id: `p${i}`, messageID: `m${i}`, sessionID: "ses_touch", ...v1Tool(c[1], c[2], new Date(when(c)).toISOString()) });
+    }
+    return true;
+  }
+  const tables = era === "v2" ? `
+    CREATE TABLE session_v2 (id TEXT PRIMARY KEY, project_id TEXT, parent_id TEXT, directory TEXT, time_created INTEGER, time_updated INTEGER);
+    CREATE TABLE session_message (id TEXT PRIMARY KEY, session_id TEXT, type TEXT, seq INTEGER, time_created INTEGER, time_updated INTEGER, data TEXT);
+    CREATE TABLE session_part (message_id TEXT, session_id TEXT, ordinal INTEGER, type TEXT, call_id TEXT, time_created INTEGER, time_updated INTEGER, data TEXT);
+    ${insert("session_v2", [session])}
+    ${insert("session_message", [...calls, late].map((c, i) => v2Message(`m${i}`, "ses_touch", "assistant", new Date(when(c)).toISOString(), { content: i % 2 ? [v2Tool(c[1], c[2], new Date(when(c)).toISOString())] : [] })))}
+    ${insert("session_part", [...calls, late].map((c, i) => (i % 2 ? null : v2Part(`m${i}`, "ses_touch", 0, new Date(when(c)).toISOString(), v2Tool(c[1], c[2], new Date(when(c)).toISOString())))).filter(Boolean))}` : `
+    CREATE TABLE session (id TEXT PRIMARY KEY, project_id TEXT, parent_id TEXT, directory TEXT, time_created INTEGER, time_updated INTEGER);
+    CREATE TABLE message (id TEXT PRIMARY KEY, session_id TEXT, time_created INTEGER, time_updated INTEGER, data TEXT);
+    CREATE TABLE part (id TEXT PRIMARY KEY, message_id TEXT, session_id TEXT, time_created INTEGER, time_updated INTEGER, data TEXT);
+    ${insert("session", [session])}
+    ${insert("message", [...calls, late].map((c, i) => v1Message(`m${i}`, "ses_touch", "assistant", new Date(when(c)).toISOString())))}
+    ${insert("part", [...calls, late].map((c, i) => v1Part(`p${i}`, `m${i}`, "ses_touch", new Date(when(c)).toISOString(), v1Tool(c[1], c[2], new Date(when(c)).toISOString()))))}`;
+  return makeDb(join(data, "opencode.db"), tables);
 }

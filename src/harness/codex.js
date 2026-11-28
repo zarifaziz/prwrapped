@@ -5,7 +5,7 @@
 //   3. history.jsonl, typed prompts only, with no folder.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { newResult, finish, cover, window, within, overlaps, toMs, parse, lines, listFiles, countPhrases, phraseSql, addPhrases, toolName, eachFile, safeDir, nameOf, str, num, tok, tokenRow, TOKEN_FIELDS, spent } from "./common.js";
+import { newResult, finish, cover, window, within, overlaps, toMs, parse, lines, listFiles, countPhrases, phraseSql, addPhrases, toolName, eachFile, safeDir, nameOf, str, num, tok, tokenRow, TOKEN_FIELDS, spent, touch } from "./common.js";
 import { openSqlite, json as J, columnNames, sqlNum, sqliteNote, wholeSql } from "./sqlite.js";
 
 export const id = "codex";
@@ -40,9 +40,9 @@ export async function read(opts) {
     return finish(r);
   }
   const skip = imported(dir), done = new Set();
-  await readSqlite(dir, w, r, skip, done);
+  await readSqlite(dir, w, r, skip, done, opts.home);
   const files = [...listFiles(join(dir, "sessions"), ".jsonl", w.since, opts.home, r), ...listFiles(join(dir, "archived_sessions"), ".jsonl", w.since, opts.home, r)];
-  await eachFile(r, files, (f) => readRollout(f, w, r, skip, done));
+  await eachFile(r, files, (f) => readRollout(f, w, r, skip, done, opts.home));
   const history = join(dir, "history.jsonl");
   if (existsSync(history)) await eachFile(r, [history], (f) => readHistory(f, w, r, skip, done));
   r.notes.push(
@@ -96,7 +96,7 @@ function spawnOf(source) {
 
 const ITEM_TOOL = new Map([["commandExecution", "shell"], ["fileChange", "patch"], ["webSearch", "websearch"], ["imageView", "view_image"]]);
 
-async function readSqlite(dir, w, r, skip, done) {
+async function readSqlite(dir, w, r, skip, done, home) {
   const statePath = latest(dir, "state"), historyPath = latest(dir, "thread_history");
   if (!statePath || !historyPath) return;
   const label = "Codex's SQLite thread store", then = ", so only rollout files were read";
@@ -114,7 +114,10 @@ async function readSqlite(dir, w, r, skip, done) {
       threads: state.db.all(`SELECT id, cwd, git_branch, ${or("model")} AS model, source, ${or("agent_role")} AS agent_role, coalesce(${or("created_at_ms")}, created_at * 1000) AS start, coalesce(${or("updated_at_ms")}, updated_at * 1000) AS end, ${cols.has("tokens_used") ? wholeSql("tokens_used") : "0"} AS tokens_used FROM threads`),
       withItems: hist.db.all("SELECT DISTINCT thread_id FROM thread_items"),
       users: hist.db.all(`SELECT thread_id, created_at_ms AS t, json_extract(${J("item_json")}, '$.content') AS content FROM thread_items WHERE item_type = 'userMessage' AND ${win}`),
-      tools: hist.db.all(`SELECT thread_id, item_type, created_at_ms AS t, json_extract(${J("item_json")}, '$.server') AS server, json_extract(${J("item_json")}, '$.tool') AS tool, CASE WHEN item_type = 'commandExecution' AND item_json LIKE '%SKILL.md%' THEN json_extract(${J("item_json")}, '$.command') END AS command FROM thread_items WHERE item_type IN (${tools}) AND ${win}`),
+      tools: hist.db.all(`SELECT thread_id, item_type, created_at_ms AS t, json_extract(${J("item_json")}, '$.server') AS server, json_extract(${J("item_json")}, '$.tool') AS tool, CASE WHEN item_type = 'commandExecution' THEN json_extract(${J("item_json")}, '$.command') END AS command,
+        CASE WHEN item_type = 'commandExecution' THEN json_extract(${J("item_json")}, '$.cwd') END AS workdir,
+        CASE WHEN item_type = 'fileChange' THEN (SELECT json_group_array(json_extract(c.value, '$.path')) FROM json_each(${J("item_json")}, '$.changes') c WHERE c.type = 'object') END AS files
+        FROM thread_items WHERE item_type IN (${tools}) AND ${win}`),
       phrases: hist.db.all(`SELECT thread_id, ${phraseSql(`json_extract(${J("item_json")}, '$.text')`)} FROM thread_items WHERE item_type = 'agentMessage' AND ${win} GROUP BY thread_id`),
     };
   } catch (e) {
@@ -149,11 +152,13 @@ async function readSqlite(dir, w, r, skip, done) {
     cover(r, "tools", x.t);
     r.toolCalls.push({ t: x.t, sessionId: x.thread_id, name: n });
     agentSkill(r, x.t, x.command);
+    const files = parse(x.files);
+    touch(r, home, threads.get(x.thread_id).cwd, str(x.workdir), { files: Array.isArray(files) ? files : [], command: x.command });
   }
   for (const x of rows.phrases) if (threads.has(x.thread_id)) addPhrases(r.phrases, x);
 }
 
-async function readRollout(file, w, r, skip, done) {
+async function readRollout(file, w, r, skip, done, home) {
   let meta = null, start = 0, model = null, i = -1;
   const s = { id: null, cwd: null, branch: null, start: null, end: null, parentId: null, model: null };
   const events = [], fallback = [];
@@ -197,6 +202,8 @@ async function readRollout(file, w, r, skip, done) {
       cover(r, "tools", t);
       r.toolCalls.push({ t, sessionId: s.id, name: toolName(p.name) });
       agentSkill(r, t, p.arguments ?? p.input);
+      const args = p.type === "function_call" && typeof p.arguments === "string" ? parse(p.arguments) : null;
+      touch(r, home, s.cwd, str(args?.workdir), { command: args?.cmd, patch: p.type === "custom_tool_call" && p.name === "apply_patch" ? p.input : null });
     }
   }
   if (!meta) return;

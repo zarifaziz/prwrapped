@@ -31,6 +31,7 @@ All times are epoch ms. `newResult(id, name)` in `common.js` builds the empty sh
   commands:  [{ t, name }],                                       // slash or custom commands, when recorded
   subagents: [{ t, sessionId, type }],                            // sessionId is the parent session
   tokens:    [{ t, sessionId, input, output, cacheRead, cacheWrite, unsplit }], // one row per session that logged usage
+  touched:   [{ cwd, dir }],                                      // folders tool calls named, by session start folder
   phrases:   { absolutelyRight, youreRight, greatQuestion, goodCatch }, // counts in assistant text
   notes:     ["Pi does not record git branches, ..."],            // what this harness cannot provide
 }
@@ -49,6 +50,19 @@ per thread). The five add up to the session's total. Count each model reply once
 on every line it writes for it and in resumed, forked and subagent transcripts, so replies are keyed by message id and
 take the largest value seen per field; Codex logs running totals, so only their growth counts. Pass every number
 through `tok()`, which turns anything but a positive whole number into 0.
+
+**Touched.** Unique pairs of a session's start folder (`cwd`, the folder its presence event carries) and a folder
+one of its tool calls named (`dir`), recorded with `touch()` from log lines inside the read window, so a past year's
+run learns only from that year's logs. A file path gives its folder; a search path, a call's own working folder, a
+`cd` or `git -C` target and any absolute shell argument are taken as folders. Relative paths resolve against the
+folder the call ran in when the harness records one (a Claude Code line's `cwd`, a Codex call's `workdir` or
+`cwd`), else the session's. Shell parsing is only that: one level of quotes off, a leading `~` expanded, anything
+holding `$`, a backtick or `(` skipped, and `cd -` and a bare `cd` ignored. Fields per harness: Claude Code
+`file_path`, `notebook_path`, `path` and `Bash` `command`; Codex SQLite `commandExecution` `command` and `cwd` and
+`fileChange` `changes[].path`, rollouts `exec_command` `cmd`/`command` and `workdir` and `apply_patch` headers;
+OpenCode `state.input` `filePath`, `path`, `workdir`, `patchText` and the shell `command`, in all three eras; Pi
+`arguments.path` (a file for `read`, `edit` and `write`) and `bash` `command`. Amp records no folder for its tool
+calls, so it has none; a session started in a parent still gets the repos the other harnesses learned for it.
 
 **Prompts.** Only text the person typed. Leave out text the harness injects (AGENTS.md, environment
 blocks, compaction summaries, synthetic parts), briefs a parent agent sends a subagent, and prompts a
@@ -100,7 +114,7 @@ For whoever connects these results to the HTML story:
 - Skill paths become bare names (`/home/me/.codex/skills/tdd/SKILL.md` becomes `tdd`).
 - A typed `/name` joins the skills board only when the agents ran a skill of that name or a skill folder or
   custom command file of that name exists (`onDisk()` in `src/publishers.js`). An unknown plugin's prefix is
-  never shown: `acme-marketplace:release` is printed as `release` (`shownName()`).
+  never shown: only the part after the last colon is printed, so `acme-marketplace:release` and `acme-marketplace:tools:release` are both `release`, and a name with nothing after its last colon is left out (`shownName()`).
 - Names from logs (skills, commands, tools, subagent types, models) can name private things or carry markup a
   prompt-injected repo steered the model into writing. Skill, command and subagent names have already passed
   `safeName()`, and MCP tools are already `mcp`; any other name from a log goes through `safeName()` before it
@@ -113,6 +127,8 @@ For whoever connects these results to the HTML story:
 - Count names (tools, skills, commands, agents, harnesses) in a `Map`, never a plain object: `constructor`
   or `__proto__` can be a name in a log.
 - Print `coverage` dates, never a fixed window such as "30 days".
+- `touched` folders are used only to map sessions to repos in `src/presence.js`. They never reach the page, a note,
+  an error message or `raw.local.json`.
 - Token rows reach the page as sums, the names of the harnesses that logged them and their start days. No dollar
   amount is ever derived from them, and model names stay out.
 

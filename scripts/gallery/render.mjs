@@ -15,12 +15,14 @@ export async function renderScenario(spec, { keepHome = false } = {}) {
     const prs = makePrs(spec, viewer);
     makeHome(home, spec, prs);
     const year = spec.year ?? 2026;
-    const { story, html } = await makePage({
+    const { story, html, logsError } = await makePage({
       raw: { viewer, prs, reviewedCount: spec.reviewedCount ?? Math.round(prs.length * 0.6), templates: spec.templates ?? {} },
       year, timeZone: spec.timeZone, home, env: {}, readLogs: true,
       isPublic: async (id) => !spec.prs.repos.some(([name, , priv]) => name === id && priv),
       avatar: async (url) => identicon(url), now: new Date("2026-11-27T09:00:00Z"),
     });
+    // Made-up logs are always readable, so an error here is a bug that would leave the agent slides empty.
+    if (logsError) throw new Error(`the scenario's agent logs could not be read (${logsError})`);
     return { story, html, home, prs };
   } finally {
     if (!keepHome) rmSync(home, { recursive: true, force: true });

@@ -6,6 +6,7 @@ import { execFileSync } from "node:child_process";
 import { closeSync, constants, copyFileSync, existsSync, lstatSync, mkdtempSync, openSync, readdirSync, readSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { constants as os, tmpdir } from "node:os";
 import { join } from "node:path";
+import { program } from "../program.js";
 
 // The largest real stores seen are a few hundred MB; past this, copying and scanning would take minutes.
 // An object so tests can lower the limit instead of writing a gigabyte.
@@ -49,8 +50,10 @@ export function openWithCli(copy, dir) {
   // Windows runs a program found in the current folder before one on PATH, so a cloned repo could plant
   // sqlite3.exe. There, only node:sqlite reads.
   if (process.platform === "win32") return null;
+  const bin = program("sqlite3");
+  if (!bin) return null;
   let version;
-  try { version = execFileSync("sqlite3", ["-version"], { stdio: ["ignore", "pipe", "ignore"], timeout: 5000 }); } catch { return null; }
+  try { version = execFileSync(bin, ["-version"], { stdio: ["ignore", "pipe", "ignore"], timeout: 5000 }); } catch { return null; }
   if (!hasJson(version)) return null;
   // An empty init file keeps the user's ~/.sqliterc (which could add output) out of the JSON.
   const init = join(dir, "init");
@@ -63,7 +66,7 @@ export function openWithCli(copy, dir) {
       // in a single string or a pipe buffer. No -bail: combined with -cmd it silently drops the query's output.
       const fd = openSync(out, "w", 0o600);
       try {
-        execFileSync("sqlite3", ["-init", init, "-json", "-cmd", "PRAGMA query_only = ON", copy, sql], { timeout: 120000, stdio: ["ignore", fd, "pipe"], maxBuffer: 1024 * 1024 });
+        execFileSync(bin, ["-init", init, "-json", "-cmd", "PRAGMA query_only = ON", copy, sql], { timeout: 120000, stdio: ["ignore", fd, "pipe"], maxBuffer: 1024 * 1024 });
       } catch (e) {
         throw fail(e?.code === "ETIMEDOUT" || e?.signal ? "timeout" : classify(e?.stderr));
       } finally { closeSync(fd); }

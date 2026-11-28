@@ -2,8 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { chmodSync } from "node:fs";
 import * as pi from "../../src/harness/pi.js";
-import { T, tmpHome, result, session, prompt, tool, skill, tokens, coverage, writeJsonl, CANT_LOCK } from "./fixtures/helpers.js";
-import { makePiHome, makeHostilePiHome, APP, SKILL_PATH } from "./fixtures/pi.js";
+import { T, tmpHome, result, session, prompt, tool, skill, tokens, coverage, writeJsonl, CANT_LOCK, touched, META, SEARCH, SHELL_DIRS } from "./fixtures/helpers.js";
+import { makePiHome, makeHostilePiHome, makePiTouchHome, APP, SKILL_PATH } from "./fixtures/pi.js";
 
 const YEAR = { since: T("2026-01-01T00:00:00Z"), until: T("2026-12-31T23:59:59Z") };
 const NOTES = [
@@ -38,7 +38,14 @@ const expected = (extraNotes = []) => result("pi", "Pi", {
     tokens("2026-07-02T09:00:10Z", "s-fork", { input: 5, output: 2 }),
   ],
   phrases: { absolutelyRight: 1 },
+  touched: touched(APP, ["/home/dev/.pi/agent/skills/lint", APP]),
   notes: [...NOTES, ...extraNotes],
+});
+
+test("pi: touched pairs the session's folder with the folders its tool calls named, inside the read window", async (t) => {
+  const home = tmpHome(t);
+  makePiTouchHome(home);
+  assert.deepEqual((await pi.read({ home, ...YEAR })).touched, touched(META, [`${META}/repo-a/src`, `${META}/repo-b/lib`, SEARCH, ...SHELL_DIRS(home)]));
 });
 
 test("pi: typed prompts without skill and file blocks, forks counted once, both session folders", async (t) => {
@@ -143,6 +150,8 @@ test("pi: a read becomes a skill only for a file named SKILL.md, named by its fo
     sessions: [session("k1", { cwd: "/k", start: T(at(0)), end: T(at(6)) })],
     toolCalls: paths.map((_, i) => tool(at(1 + i), "k1", "read")),
     skills: [skill(at(3), "tdd", "agent", paths[2]), skill(at(6), "lint", "agent", paths[5])],
+    // Each read's folder; a relative path, the Windows one included, resolves against the session's folder.
+    touched: touched("/k", ["/a/b", "/x/C:", "/k", "/", "/k/lint"]),
     notes: [...NOTES, "1 name was skipped because it does not look like a plain skill, command or agent name."],
   }));
 });

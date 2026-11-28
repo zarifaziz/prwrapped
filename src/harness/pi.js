@@ -1,7 +1,7 @@
 // Pi: one JSONL file per session, a header line then tree entries linked by id/parentId.
 import { existsSync } from "node:fs";
 import { join, basename } from "node:path";
-import { newResult, finish, cover, window, within, overlaps, toMs, parse, lines, listFiles, countPhrases, toolName, eachFile, dirProblem, nameOf, str, tok, tokenRow, spent } from "./common.js";
+import { newResult, finish, cover, window, within, overlaps, toMs, parse, lines, listFiles, countPhrases, toolName, eachFile, dirProblem, nameOf, str, tok, tokenRow, spent, touch } from "./common.js";
 
 export const id = "pi";
 export const name = "Pi";
@@ -36,7 +36,7 @@ export async function read(opts) {
   if (env.PI_CODING_AGENT_SESSION_DIR) named("PI_CODING_AGENT_SESSION_DIR", env.PI_CODING_AGENT_SESSION_DIR);
   // listFiles returns resolved paths, so a session folder named twice (or via a symlink) is read once.
   const files = [...new Set(dirs.flatMap((d) => listFiles(d, ".jsonl", w.since, opts.home, r)))];
-  await eachFile(r, files, (f) => readSession(f, w, r, seen));
+  await eachFile(r, files, (f) => readSession(f, w, r, seen, opts.home));
   r.notes.push(
     "Pi does not record git branches, subagents or commit signatures, and never deletes sessions.",
     "Prompt templates and built-in slash commands expand before they are saved, so commands are not recoverable.",
@@ -47,7 +47,7 @@ export async function read(opts) {
 // The id in <timestamp>_<id>.jsonl, which is how a fork's header points at its parent.
 const fileId = (p) => basename(p, ".jsonl").replace(/^[^_]*_/, "");
 
-async function readSession(file, w, r, seen) {
+async function readSession(file, w, r, seen, home) {
   let s = null, usage = null;
   for await (const line of lines(file)) {
     const e = parse(line);
@@ -78,7 +78,8 @@ async function readSession(file, w, r, seen) {
       countPhrases(b?.text, r.phrases);
       if (b?.type !== "toolCall" || typeof b.name !== "string") continue;
       r.toolCalls.push({ t, sessionId: s.id, name: toolName(b.name) });
-      const path = b.arguments?.path;
+      const path = b.arguments?.path, file = ["read", "edit", "write"].includes(b.name);
+      touch(r, home, s.cwd, null, { files: file ? [path] : [], dirs: file ? [] : [path], command: b.name === "bash" ? b.arguments?.command : null });
       // Split on both separators so a Windows path reads the same anywhere. A folder name never holds ":", so a
       // drive such as "C:" is not a skill.
       const parts = b.name === "read" && typeof path === "string" ? path.split(/[\\/]/) : [];

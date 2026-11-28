@@ -4,7 +4,7 @@
 //   1.1  JSON files under storage/{session,message,part}
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { newResult, finish, cover, window, within, overlaps, toMs, parse, countPhrases, phraseSql, addPhrases, toolName, safeDir, safeFile, listFiles, eachFile, nameOf, str, num, tok, tokenRow, spent, readSmall } from "./common.js";
+import { newResult, finish, cover, window, within, overlaps, toMs, parse, countPhrases, phraseSql, addPhrases, toolName, safeDir, safeFile, listFiles, eachFile, nameOf, str, num, tok, tokenRow, spent, readSmall, touch } from "./common.js";
 import { openSqlite, json as J, tableNames, columnNames, sqlNum, sqliteNote, wholeSql } from "./sqlite.js";
 
 export const id = "opencode";
@@ -28,7 +28,7 @@ export async function read(opts) {
   const path = dbOf(opts);
   if (existsSync(path) || opts.env?.OPENCODE_DB) {
     if (!safeFile(path, opts.home)) r.notes.push("OpenCode's database path is not one Shipyear reads (it must be an absolute path to a file, not in your home folder itself or a protected folder), so the database was not read.");
-    else await readDb(path, w, r, seen);
+    else await readDb(path, w, r, seen, opts.home);
   }
   const storage = join(dataOf(opts), "storage");
   if (safeDir(storage, opts.home)) await readJson(storage, w, r, seen, opts.home);
@@ -40,18 +40,21 @@ export async function read(opts) {
 }
 
 // Any failure here leaves the JSON-era files below still to be read.
-async function readDb(path, w, r, seen) {
+async function readDb(path, w, r, seen, home) {
   const label = "OpenCode's database";
   const { db, problem } = await openSqlite(path);
   if (!db) { r.notes.push(sqliteNote(label, problem)); return; }
   try {
-    const tables = tableNames(db), before = [r.sessions.length, r.prompts.length, r.toolCalls.length];
+    const tables = tableNames(db), before = r.sessions.length;
     // 2.x keeps sessions in session_v2. 1.18 builds already write some sessions' messages to session_message, keyed
     // to session, and the rest to message and part.
     const sessionTable = tables.has("session_v2") ? "session_v2" : tables.has("session") ? "session" : null;
-    if (sessionTable && tables.has("session_message")) readV2(db, tables, sessionTable, w, r, seen);
-    if (tables.has("session") && tables.has("message") && tables.has("part")) readV1(db, w, r, seen);
-    if (r.sessions.length > before[0] && r.prompts.length === before[1] && r.toolCalls.length === before[2]) {
+    if (sessionTable && tables.has("session_message")) readV2(db, tables, sessionTable, w, r, seen, home);
+    if (tables.has("session") && tables.has("message") && tables.has("part")) readV1(db, w, r, seen, home);
+    // Decided over the whole store, not the period: a session that reaches into it may have all its messages before it.
+    const added = r.sessions.slice(before);
+    const found = added.length ? new Set(db.all(["message", "session_message"].filter((x) => tables.has(x)).map((x) => `SELECT DISTINCT session_id FROM ${x}`).join(" UNION ")).map((x) => x.session_id)) : null;
+    if (found && !added.some((x) => found.has(x.id))) {
       r.notes.push("OpenCode's database has sessions in this period but none of their messages could be read, so its prompts and tool calls are not counted.");
     }
   } catch (e) {
@@ -64,15 +67,16 @@ function addSession(r, w, s) {
   r.sessions.push(s);
 }
 
-// One tool part, in either storage era. Subagent runs are counted from task/subagent calls, not child sessions.
-// MCP tools are saved as <server>_<tool>, which cannot be told apart from a built-in such as apply_patch, so
-// they pass through toolName unchanged.
-function addTool(r, t, sessionId, x) {
+// One tool part, in either storage era, from a session started in cwd. Subagent runs are counted from task/subagent
+// calls, not child sessions. MCP tools are saved as <server>_<tool>, which cannot be told apart from a built-in such
+// as apply_patch, so they pass through toolName unchanged.
+function addTool(r, t, sessionId, x, cwd, home) {
   const raw = str(x.tool);
   if (raw === null) return;
   const n = toolName(raw);
   cover(r, "tools", t);
   r.toolCalls.push({ t, sessionId, name: n });
+  touch(r, home, cwd, str(x.workdir), { files: [x.filePath], dirs: [x.path], command: n === "shell" ? x.command : null, patch: x.patchText });
   const skill = n === "skill" ? nameOf(r, x.skill || x.skillId) : null;
   if (skill) r.skills.push({ t, name: skill, by: "agent", path: null });
   if (n !== "subagent") return;
@@ -101,10 +105,13 @@ function addTokens(r, sessions, rows) {
   }
 }
 
+// The tool input fields that name a path, as OpenCode keeps them in a tool part's state.input.
+const inputPaths = (v) => ["filePath", "path", "workdir", "patchText"].map((k) => `json_extract(${v}, '$.state.input.${k}') AS ${k}`).join(", ");
+
 const modelId = (m) => str(typeof m === "string" ? parse(m)?.id : m?.id);
 
 // Only sessions with rows in session_message are taken here, so a session kept the 1.x way is left to readV1.
-function readV2(db, tables, sessionTable, w, r, seen) {
+function readV2(db, tables, sessionTable, w, r, seen, home) {
   const win = (col) => `${col} BETWEEN ${sqlNum(w.since)} AND ${sqlNum(w.until)}`;
   const model = columnNames(db, sessionTable).has("model") ? "model" : "NULL AS model";
   const sessions = new Map();
@@ -129,7 +136,8 @@ function readV2(db, tables, sessionTable, w, r, seen) {
     if (x.type === "user" && !s.parentId && typeof x.text === "string") addPrompt(r, x.t, s.id, s.cwd, x.text, x.images);
   }
   const fields = (col) => { const v = J(col); return `json_extract(${v}, '$.name') AS tool, json_extract(${v}, '$.state.input.name') AS skill, json_extract(${v}, '$.state.input.id') AS skillId,
-    coalesce(json_extract(${v}, '$.state.input.agent'), json_extract(${v}, '$.state.input.subagent_type')) AS agent, json_extract(${v}, '$.state.input.command') AS command` };
+    coalesce(json_extract(${v}, '$.state.input.agent'), json_extract(${v}, '$.state.input.subagent_type')) AS agent, json_extract(${v}, '$.state.input.command') AS command,
+    ${inputPaths(v)}` };
   const tools = [`SELECT m.session_id, coalesce(json_extract(${J("c.value")}, '$.time.created'), m.time_created) AS t, ${fields("c.value")}
     FROM session_message m, json_each(${J("m.data")}, '$.content') c WHERE m.type = 'assistant' AND json_extract(${J("c.value")}, '$.type') = 'tool' AND ${win("m.time_created")}`];
   const texts = [`SELECT m.session_id, json_extract(${J("c.value")}, '$.text') AS text FROM session_message m, json_each(${J("m.data")}, '$.content') c
@@ -139,14 +147,14 @@ function readV2(db, tables, sessionTable, w, r, seen) {
     tools.push(`SELECT p.session_id, coalesce(json_extract(${J("p.data")}, '$.time.created'), p.time_created) AS t, ${fields("p.data")} FROM session_part p WHERE p.type = 'tool' AND ${win("p.time_created")}`);
     texts.push(`SELECT p.session_id, json_extract(${J("p.data")}, '$.text') AS text FROM session_part p WHERE p.type = 'text' AND ${win("p.time_created")}`);
   }
-  for (const x of db.all(tools.join(" UNION ALL "))) if (sessions.has(x.session_id)) addTool(r, x.t, x.session_id, x);
+  for (const x of db.all(tools.join(" UNION ALL "))) if (sessions.has(x.session_id)) addTool(r, x.t, x.session_id, x, sessions.get(x.session_id).cwd, home);
   addTokens(r, sessions, db.all(`SELECT m.session_id AS sid, min(m.time_created) AS t, ${tokenSql("m.data")} FROM session_message m WHERE m.type = 'assistant' AND ${win("m.time_created")} AND m.time_created >= ${sqlNum(w.tokensSince)} GROUP BY m.session_id`));
   for (const x of db.all(`SELECT session_id, ${phraseSql("text")} FROM (${texts.join(" UNION ALL ")}) GROUP BY session_id`)) {
     if (sessions.has(x.session_id)) addPhrases(r.phrases, x);
   }
 }
 
-function readV1(db, w, r, seen) {
+function readV1(db, w, r, seen, home) {
   const hasModel = columnNames(db, "session").has("model");
   const sessions = new Map();
   for (const x of db.all(`SELECT id, parent_id, directory, time_created, time_updated${hasModel ? ", model" : ""} FROM session`)) {
@@ -161,13 +169,13 @@ function readV1(db, w, r, seen) {
       CASE WHEN json_extract(${J("m.data")}, '$.role') = 'user' AND json_extract(${J("p.data")}, '$.type') = 'text' THEN json_extract(${J("p.data")}, '$.text') END AS text,
       json_extract(${J("p.data")}, '$.synthetic') AS synthetic, json_extract(${J("p.data")}, '$.ignored') AS ignored, json_extract(${J("p.data")}, '$.mime') AS mime,
       json_extract(${J("p.data")}, '$.tool') AS tool, json_extract(${J("p.data")}, '$.state.input.name') AS skill,
-      json_extract(${J("p.data")}, '$.state.input.subagent_type') AS agent, json_extract(${J("p.data")}, '$.state.input.command') AS command,
+      json_extract(${J("p.data")}, '$.state.input.subagent_type') AS agent, json_extract(${J("p.data")}, '$.state.input.command') AS command, ${inputPaths(J("p.data"))},
       coalesce(json_extract(${J("p.data")}, '$.state.time.start'), p.time_created) AS pt
     FROM part p JOIN message m ON m.id = p.message_id
     WHERE json_extract(${J("p.data")}, '$.type') IN ('text', 'tool', 'file', 'compaction', 'subtask')
       AND m.time_created BETWEEN ${sqlNum(w.since)} AND ${sqlNum(w.until)}
     ORDER BY m.time_created, p.id`);
-  addV1Parts(r, w, sessions, rows);
+  addV1Parts(r, w, sessions, rows, home);
   addTokens(r, sessions, db.all(`SELECT m.session_id AS sid, min(m.time_created) AS t, ${tokenSql("m.data")} FROM message m
       WHERE json_extract(${J("m.data")}, '$.role') = 'assistant' AND m.time_created BETWEEN ${sqlNum(w.tokensSince)} AND ${sqlNum(w.until)} GROUP BY m.session_id`));
   for (const x of db.all(`SELECT p.session_id, ${phraseSql(`json_extract(${J("p.data")}, '$.text')`)} FROM part p JOIN message m ON m.id = p.message_id
@@ -179,14 +187,14 @@ function readV1(db, w, r, seen) {
 
 // rows: one per part, ordered by message. Typed prompts are user messages in root sessions, made of text parts
 // that OpenCode did not add itself (synthetic) or hide (ignored); messages carrying a compaction are summaries.
-function addV1Parts(r, w, sessions, rows) {
+function addV1Parts(r, w, sessions, rows, home) {
   const users = new Map();
   for (const x of rows) {
     const s = sessions.get(x.sid);
     if (!s) continue;
     if (x.role === "assistant") {
       s.model ??= str(x.modelID);
-      if (x.type === "tool" && within(x.pt, w)) addTool(r, x.pt, x.sid, x);
+      if (x.type === "tool" && within(x.pt, w)) addTool(r, x.pt, x.sid, x, s.cwd, home);
       continue;
     }
     if (x.role !== "user" || s.parentId) continue;
@@ -231,10 +239,11 @@ async function readJson(storage, w, r, seen, home) {
           sid, mid: m.id, role: m.role, mt, modelID: m.modelID, type: p.type, text: m.role === "user" ? p.text : undefined,
           synthetic: p.synthetic, ignored: p.ignored, mime: p.mime, tool: p.tool, skill: p.state?.input?.name,
           agent: p.state?.input?.subagent_type, command: p.state?.input?.command, pt: num(p.state?.time?.start) ?? mt,
+          filePath: p.state?.input?.filePath, path: p.state?.input?.path, workdir: p.state?.input?.workdir, patchText: p.state?.input?.patchText,
         });
       });
     });
   }
-  addV1Parts(r, w, sessions, rows);
+  addV1Parts(r, w, sessions, rows, home);
   addTokens(r, sessions, used.values());
 }

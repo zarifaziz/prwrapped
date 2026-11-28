@@ -1,6 +1,6 @@
 // A fake ~/.claude: history.jsonl plus one project with a session, a fork of it, and subagent runs.
 import { join } from "node:path";
-import { T, ISO, writeJson, writeJsonl } from "./helpers.js";
+import { T, ISO, writeJson, writeJsonl, META, READ, SEARCH, SHELL } from "./helpers.js";
 
 export const PROJECT = "/home/dev/app";
 
@@ -89,4 +89,24 @@ export function makeHostileClaudeHome(home) {
   ]);
   writeJsonl(join(proj, "h1", "subagents", "agent-b1.jsonl"), [{ type: "assistant", timestamp: ISO("2026-03-02T10:00:06Z"), message: { content: [] } }]);
   writeJson(join(proj, "h1", "subagents", "agent-b1.meta.json"), { agentType: "<b>x</b>", toolUseId: 5 });
+}
+
+// One session started in META whose tool calls name folders. After `cd x` Claude Code writes the new folder as the
+// cwd of every later line, and the last line is from before the read window.
+export function makeClaudeTouchHome(home) {
+  let n = 0;
+  const call = (sec, name, input, cwd = META) => ({ type: "assistant", timestamp: ISO(`2026-04-01T10:00:${String(sec).padStart(2, "0")}Z`), sessionId: "touch", cwd, uuid: `u${++n}`,
+    message: { role: "assistant", content: [{ type: "tool_use", id: `toolu_t${n}`, name, input }] } });
+  writeJsonl(join(home, ".claude", "projects", "-home-dev-meta", "touch.jsonl"), [
+    call(1, "Read", { file_path: READ }),
+    call(2, "Edit", { file_path: "repo-b/lib/util.ts", old_string: "a", new_string: "b" }),
+    call(3, "Grep", { pattern: "token", path: SEARCH }),
+    call(4, "NotebookEdit", { notebook_path: `${META}/nb/a.ipynb` }),
+    call(5, "mcp__runner__exec", { command: "cd not-bash" }),
+    ...SHELL.map((command, i) => call(10 + i, "Bash", { command })),
+    call(30, "Read", { file_path: "rel/file.ts" }, `${META}/x`),
+    call(31, "Bash", { command: "npm test" }, `${META}/x`),
+    call(32, "Bash", { command: ["cd", "not-a-string"] }, `${META}/x`),
+    { ...call(33, "Bash", { command: "cd late-only" }), timestamp: ISO("2025-12-20T10:00:00Z") },
+  ]);
 }

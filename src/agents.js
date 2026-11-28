@@ -67,7 +67,7 @@ function mergeRows(rows) {
 export function buildSkillBoard(skillCalls, typed, { login, folders, home }) {
   const uses = new Map(skillCalls);
   for (const [k, n] of typed) if (uses.get(k) || onDisk(k, { folders, home })) inc(uses, k, n);
-  return mergeRows([...uses].map(([name, n]) => ({ name: shownName(name), uses: n, publisher: publisherOf(name, { login, folders, home }) })));
+  return mergeRows([...uses].filter(([name]) => shownName(name)).map(([name, n]) => ({ name: shownName(name), uses: n, publisher: publisherOf(name, { login, folders, home }) })));
 }
 
 export function summariseSkills(all) {
@@ -164,5 +164,5 @@ export function agentEvents(results) {
 
 export async function readAgents({ home, env, year, timeZone, login, isPublic }) {
   const results = await readAll({ home, env, ...readWindow(year, timeZone) });
-  return { local: await summariseAgents(results, { year, timeZone, login, home, isPublic }), events: agentEvents(results) };
+  return { local: await summariseAgents(results, { year, timeZone, login, home, isPublic }), events: agentEvents(results), touched: results.flatMap((r) => r.touched) };
 }

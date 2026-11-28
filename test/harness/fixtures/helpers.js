@@ -32,7 +32,7 @@ export function result(harness, name, fields = {}) {
   return {
     harness, name,
     coverage: { promptsSince: null, promptsUntil: null, toolsSince: null, toolsUntil: null, ...fields.coverage },
-    sessions: [], prompts: [], toolCalls: [], skills: [], commands: [], subagents: [], tokens: [],
+    sessions: [], prompts: [], toolCalls: [], skills: [], commands: [], subagents: [], tokens: [], touched: [],
     ...fields,
     phrases: { ...noPhrases(), ...fields.phrases },
     notes: fields.notes ?? [],
@@ -70,3 +70,14 @@ export async function makeDb(path, sql) {
 // SQL string literal for a JS value (objects become JSON text).
 export const q = (v) => (v === null || v === undefined ? "NULL" : typeof v === "number" ? String(v) : `'${(typeof v === "string" ? v : JSON.stringify(v)).replace(/'/g, "''")}'`);
 export const insert = (table, rows) => rows.map((r) => `INSERT INTO ${table} (${Object.keys(r).join(", ")}) VALUES (${Object.values(r).map(q).join(", ")});`).join("\n");
+
+// The folders tool calls named, as an adapter returns them: one pair per folder, sorted, all from a session in cwd.
+export const touched = (cwd, dirs) => [...new Set(dirs)].map((dir) => ({ cwd, dir })).sort((a, b) => (`${a.cwd}\0${a.dir}` < `${b.cwd}\0${b.dir}` ? -1 : 1));
+
+// The tool calls each adapter's touched test logs, from a session started in META, and the folders they name.
+export const META = "/home/dev/meta";
+export const READ = `${META}/repo-a/src/index.ts`, SEARCH = `${META}/repo-c`;
+export const SHELL = ["cd x && git push", "cd a && cd b", "git -C y status", 'cd "$DIR"', "cd -", "cd", 'cd "my dir"', `cat ${META}/abs/notes.txt`, "cd `pwd`/z", "cd $(pwd)/z", "cd ~/dotfiles", "cd q; cd r", "cd u || cd v", "cd n1\ncd n2"];
+// home is the fake home a test reads with, for the ~ in the last command.
+export const SHELL_DIRS = (home, base = META) => [base, `${base}/x`, `${base}/a`, `${base}/a/b`, `${base}/y`, `${base}/my dir`, `${META}/abs/notes.txt`, `${home}/dotfiles`,
+  `${base}/q`, `${base}/q/r`, `${base}/u`, `${base}/u/v`, `${base}/n1`, `${base}/n1/n2`];

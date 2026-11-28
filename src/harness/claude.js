@@ -1,7 +1,7 @@
 // Claude Code: typed prompts from history.jsonl, everything else from the per-session transcripts.
 import { existsSync, readFileSync } from "node:fs";
 import { join, basename, dirname } from "node:path";
-import { newResult, finish, cover, window, within, overlaps, toMs, parse, lines, listFiles, countPhrases, toolName, eachFile, safeDir, nameOf, str, tok, tokenRow, spent } from "./common.js";
+import { newResult, finish, cover, window, within, overlaps, toMs, parse, lines, listFiles, countPhrases, toolName, eachFile, safeDir, nameOf, str, tok, tokenRow, spent, touch } from "./common.js";
 
 export const id = "claude";
 export const name = "Claude Code";
@@ -34,7 +34,7 @@ export async function read(opts) {
   // Resumed and forked sessions copy earlier lines into a new transcript, so an assistant line counts once per
   // uuid, and a tool call once per tool_use id (for lines without a uuid).
   const ids = new Set(), usage = { rows: new Map(), seen: new Map() };
-  await eachFile(r, listFiles(join(dir, "projects"), ".jsonl", w.since, opts.home, r), (f) => readTranscript(f, w, r, ids, usage));
+  await eachFile(r, listFiles(join(dir, "projects"), ".jsonl", w.since, opts.home, r), (f) => readTranscript(f, w, r, ids, usage, opts.home));
   r.tokens.push(...usage.rows.values());
   r.notes.push(
     "Claude Code deletes transcripts after a retention period (30 days unless cleanupPeriodDays is set), so sessions, tool calls, skills and subagents start at coverage.toolsSince.",
@@ -63,7 +63,7 @@ async function readHistory(file, w, r) {
 }
 
 // Subagent transcripts live at projects/<project>/<sessionId>/subagents/agent-<id>.jsonl, next to agent-<id>.meta.json.
-async function readTranscript(file, w, r, ids, usage) {
+async function readTranscript(file, w, r, ids, usage, home) {
   const sub = basename(dirname(file)) === "subagents";
   const sessionId = sub ? basename(dirname(dirname(file))) : basename(file, ".jsonl");
   const s = { id: sub ? basename(file, ".jsonl").replace(/^agent-/, "") : sessionId, cwd: null, branch: null, start: null, end: null, parentId: sub ? sessionId : null, model: null };
@@ -90,6 +90,9 @@ async function readTranscript(file, w, r, ids, usage) {
       if (b?.type !== "tool_use" || typeof b.name !== "string") continue;
       if (typeof b.id === "string") { if (ids.has(b.id)) continue; ids.add(b.id); }
       r.toolCalls.push({ t, sessionId, name: toolName(b.name) });
+      // Claude Code writes the current folder on every line, so a line's cwd follows `cd`; the pair keeps the start folder.
+      const input = typeof b.input === "object" && b.input ? b.input : {};
+      touch(r, home, s.cwd, str(d.cwd), { files: [input.file_path, input.notebook_path], dirs: [input.path], command: b.name === "Bash" ? input.command : null });
       const skill = b.name === "Skill" ? nameOf(r, b.input?.skill) : null;
       if (skill) r.skills.push({ t, name: skill, by: "agent", path: null });
     }

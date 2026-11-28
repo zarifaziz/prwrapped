@@ -200,6 +200,24 @@ test("presence comes from every harness: a Pi session in a repo folder puts an a
   assert.deepEqual([s.agents.inLoopOnly, s.agents.logsFrom], [1, "1 Jun"]);
 });
 
+test("a repo inside a parent repo is in the loop when a session started in the parent edited a file in it", async (t) => {
+  const h = realpathSync(tmpHome(t)), meta = join(h, "code", "meta"), inner = join(meta, "inner");
+  for (const [dir, remote] of [[meta, "me/meta"], [inner, "me/inner"]]) {
+    mkdirSync(dir, { recursive: true });
+    execFileSync("git", ["init", "-q", dir]);
+    execFileSync("git", ["-C", dir, "remote", "add", "origin", `https://github.com/${remote}.git`]);
+  }
+  writeJsonl(join(h, ".claude", "projects", "-meta", "s1.jsonl"), [
+    { type: "user", timestamp: ISO("2026-06-01T08:00:00Z"), cwd: meta, sessionId: "s1", message: { role: "user", content: "fix it" } },
+    { type: "assistant", timestamp: ISO("2026-06-01T08:00:05Z"), cwd: meta, sessionId: "s1", uuid: "u1", message: { content: [{ type: "tool_use", id: "t1", name: "Edit", input: { file_path: join(inner, "src", "a.js") } }] } },
+  ]);
+  const { story } = await makePage({
+    raw: { viewer: { login: "me", name: "Me", avatarUrl: "x" }, prs: [pr({ createdAt: "2026-06-01T12:00:00Z", mergedAt: "2026-06-01T13:00:00Z", repository: { nameWithOwner: "me/inner", isPrivate: false } })], reviewedCount: 0, templates: {} },
+    year: 2026, timeZone: "UTC", home: h, env: {}, isPublic: async () => false, avatar: async () => null, now: new Date("2026-11-27T00:00:00Z"),
+  });
+  assert.deepEqual([story.agents.inLoopOnly, story.agents.signed], [1, 0]);
+});
+
 // ---------- small and past years ----------
 
 test("intro and summary say opened when nothing merged, say 1 PR, leave agents out without any, and name a past year", () => {
@@ -370,10 +388,11 @@ test("the most-repeated message leaves out shell and memory input and anything t
 
 test("the all-five scenario's page holds none of its logs' private strings", async () => {
   const spec = SCENARIOS.find((s) => s.id === "all-five");
-  const { html, home: h } = await renderScenario(spec);
+  const { html, story: st, home: h } = await renderScenario(spec);
   const leaks = [CANARY.prompt, "zebracanary", CANARY.mcp, CANARY.token, CANARY.privateRepo, "canaryfolder", h, "/code/", "SKILL.md", "gpt-5.5", "claude-opus-5",
-    CANARY.message, CANARY.command, CANARY.plugin, CANARY.branch, CANARY.bot].filter((s) => html.includes(s));
-  assert.deepEqual(leaks, []);
+    CANARY.message, CANARY.command, CANARY.plugin, CANARY.branch, CANARY.bot, CANARY.touched].filter((s) => html.includes(s));
+  // The agent half must be on the page, or a page with no agent data at all would pass.
+  assert.deepEqual([st.agents.local?.used, st.agents.local?.prompts?.total, leaks], [["Claude Code", "Codex", "OpenCode", "Pi", "Amp"], 987, []]);
 });
 
 test("the gallery's fake home is a resolved path, as a real home is, so skill folders map to their repos", async () => {

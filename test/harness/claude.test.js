@@ -2,8 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { chmodSync, mkdirSync } from "node:fs";
 import * as claude from "../../src/harness/claude.js";
-import { T, tmpHome, result, session, prompt, tool, skill, command, subagent, tokens, coverage, writeJsonl, CANT_LOCK } from "./fixtures/helpers.js";
-import { makeClaudeHome, makeHostileClaudeHome, PROJECT } from "./fixtures/claude.js";
+import { T, tmpHome, result, session, prompt, tool, skill, command, subagent, tokens, coverage, writeJsonl, CANT_LOCK, touched, META, SHELL_DIRS } from "./fixtures/helpers.js";
+import { makeClaudeHome, makeHostileClaudeHome, makeClaudeTouchHome, PROJECT } from "./fixtures/claude.js";
 
 const YEAR = { since: T("2026-01-01T00:00:00Z"), until: T("2026-12-31T23:59:59Z") };
 const NOTES = [
@@ -47,6 +47,8 @@ const expected = (extraNotes = []) => result("claude", "Claude Code", {
   // positive whole number (3), and the <synthetic> line and the 2025 session add nothing.
   tokens: [tokens("2026-03-01T10:00:05Z", "s1", { input: 2 + 5 + 1, output: 40 + 10 + 7 + 9, cacheRead: 1000 + 3000 + 500, cacheWrite: 200 + 50 + 3 })],
   phrases: { absolutelyRight: 1, youreRight: 1, goodCatch: 1 },
+  // The Bash call's own folder and the Read's file folder are both the project folder.
+  touched: touched(PROJECT, [PROJECT]),
   notes: [...NOTES, ...extraNotes],
 });
 
@@ -55,6 +57,14 @@ test("claude: reads typed prompts, commands, tool calls, skills, subagents and p
   makeClaudeHome(home);
   assert.equal(claude.detect({ home }), true);
   assert.deepEqual(await claude.read({ home, ...YEAR }), expected());
+});
+
+test("claude: touched pairs the session's start folder with every folder a tool call named, inside the read window", async (t) => {
+  const home = tmpHome(t);
+  makeClaudeTouchHome(home);
+  assert.deepEqual((await claude.read({ home, ...YEAR })).touched, touched(META, [
+    `${META}/repo-a/src`, `${META}/repo-b/lib`, `${META}/repo-c`, `${META}/nb`, ...SHELL_DIRS(home), `${META}/x/rel`,
+  ]));
 });
 
 test("claude: tokensSince starts the token count later than the rest of the read", async (t) => {

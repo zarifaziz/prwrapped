@@ -2,12 +2,11 @@
 // session start that every harness recorded with its folder.
 // A PR opened shortly after you prompted an agent in that repo had an agent in the loop,
 // even when the agent left no signature on the commits.
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, realpathSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { homedir } from "node:os";
-import { join, dirname } from "node:path";
+import { join, dirname, resolve, relative, isAbsolute } from "node:path";
 import { safeFolder } from "./publishers.js";
-import { GUARDED } from "./harness/common.js";
 import { program } from "./program.js";
 
 export const PRESENCE_WINDOW_MS = 8 * 3600 * 1000;
@@ -26,49 +25,78 @@ function topLevel(path) {
   try { return execFileSync(program("git"), ["-C", path, "rev-parse", "--show-toplevel"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: 5000 }).trim(); } catch { return null; }
 }
 
-// Folders that macOS guards with privacy prompts, or that are never code. Compared lowercase.
-const SKIP = new Set(["node_modules", ...GUARDED]);
-function nestedRepos(dir, depth) {
-  const out = [];
-  if (depth < 0) return out;
-  let entries = [];
-  try { entries = readdirSync(dir, { withFileTypes: true }); } catch { return out; }
-  for (const e of entries) {
-    if (!e.isDirectory() || e.name.startsWith(".") || SKIP.has(e.name.toLowerCase())) continue;
-    const p = join(dir, e.name);
-    if (existsSync(join(p, ".git"))) { const r = remoteOf(p); if (r) out.push(r); }
-    else out.push(...nestedRepos(p, depth - 1));
+const cache = new Map();
+const memo = (kind, home, p, fn) => {
+  const key = `${kind}\0${home}\0${p}`;
+  if (!cache.has(key)) cache.set(key, fn());
+  return cache.get(key);
+};
+// realpathSync.native gives the on-disk spelling git prints, so a symlinked or differently-cased logged path compares
+// equal to a top-level folder from git.
+const realOrNull = (p) => { try { return realpathSync.native(p); } catch { return null; } };
+const homeOf = (home) => memo("home", home, "", () => realOrNull(home) ?? resolve(home));
+
+// A folder maps to its own GitHub repo. Deleted worktrees fall back to the nearest folder that still exists.
+export function reposForFolder(folder, home = homedir()) {
+  if (typeof folder !== "string") return [];
+  return memo("repos", home, folder, () => {
+    // A plain folder under a home dotfiles repo has home as its git top level, and home is never credited.
+    const own = parentOf(folder, home) && remote(home, resolved(folder, home));
+    return own ? [own] : [];
+  });
+}
+
+// The nearest existing folder of a logged path, resolved, or null when it leaves home or enters a guarded folder.
+// The logged spelling is checked against the home as given, the resolved one against the resolved home.
+function resolved(p, home) {
+  if (typeof p !== "string") return null;
+  while (safeFolder(p, home) && !memo("exists", home, p, () => existsSync(p))) p = dirname(p);
+  if (!safeFolder(p, home)) return null;
+  const real = memo("real", home, p, () => realOrNull(p));
+  return real && safeFolder(real, homeOf(home)) ? real : null;
+}
+
+// The git top level of the repo a folder is in, or null. Home is never a parent, even when it is a dotfiles repo.
+export function parentOf(folder, home = homedir()) {
+  return memo("parent", home, folder, () => {
+    const p = resolved(folder, home), top = p && memo("top", home, p, () => topLevel(p));
+    return top && safeFolder(resolve(top), homeOf(home)) ? resolve(top) : null;
+  });
+}
+
+const strictlyInside = (p, parent) => { const rel = relative(parent, p); return !!rel && !rel.startsWith("..") && !isAbsolute(rel); };
+const remote = (home, p) => memo("remote", home, p, () => remoteOf(p));
+
+// touched: [{ cwd, dir }] from the adapters. Maps a parent repo's top level to the GitHub repos inside it that a
+// session started in the parent opened, edited or ran a command in.
+export function learnedRepos(touched, home = homedir()) {
+  const out = new Map(), realHome = homeOf(home);
+  for (const { cwd, dir } of touched) {
+    const parent = parentOf(cwd, home), d = parent && resolved(dir, home);
+    if (!d || !strictlyInside(d, parent)) continue;
+    let inner = null;
+    for (let p = d; p !== parent && safeFolder(p, realHome); p = dirname(p)) {
+      if (memo("exists", home, join(p, ".git"), () => existsSync(join(p, ".git")))) { inner = p; break; }
+    }
+    const r = inner && remote(home, inner);
+    if (!r || r === remote(home, parent)) continue;
+    (out.get(parent) ?? out.set(parent, new Set()).get(parent)).add(r);
   }
   return out;
 }
 
-const cache = new Map();
-// A folder maps to its own GitHub repo. Deleted worktrees fall back to the nearest folder that still exists.
-// A repo that holds other repos (a metarepo) also counts for every repo inside it.
-export function reposForFolder(folder, home = homedir()) {
-  const key = `${home}\0${folder}`;
-  if (cache.has(key)) return cache.get(key);
-  if (typeof folder !== "string") return [];
-  let p = folder;
-  while (safeFolder(p, home) && !existsSync(p)) p = dirname(p);
-  // Never treat the home folder (or anything above it) as a repo of repos, even if it is a dotfiles repo.
-  const own = safeFolder(p, home) ? remoteOf(p) : null;
-  const repos = own ? [own, ...(topLevel(p) === p ? nestedRepos(p, 2) : [])] : [];
-  const result = [...new Set(repos)];
-  cache.set(key, result);
-  return result;
-}
-
-// events: [{ folder, t }] from agentEvents() in agents.js.
-export function presenceFrom(events, year, home = homedir()) {
+// events: [{ folder, t }] from agentEvents() in agents.js; touched: readAgents().touched.
+export function presenceFrom(events, year, home = homedir(), touched = []) {
   const from = Date.UTC(year - 1, 11, 31), to = Date.UTC(year + 1, 0, 2);
+  const learned = learnedRepos(touched, home);
   // A Map, because remote names come from git config and "constructor" or "__proto__" is a valid one.
   const byRepo = new Map();
   let since = Infinity;
   for (const e of events) {
     if (e.t < from || e.t > to) continue;
     since = Math.min(since, e.t);
-    for (const r of reposForFolder(e.folder, home)) (byRepo.get(r) ?? byRepo.set(r, []).get(r)).push(e.t);
+    const inner = learned.size ? learned.get(parentOf(e.folder, home)) ?? [] : [];
+    for (const r of [...reposForFolder(e.folder, home), ...inner]) (byRepo.get(r) ?? byRepo.set(r, []).get(r)).push(e.t);
   }
   for (const times of byRepo.values()) times.sort((a, b) => a - b);
   return { byRepo: Object.fromEntries(byRepo), since: Number.isFinite(since) ? since : null };
@@ -76,8 +104,8 @@ export function presenceFrom(events, year, home = homedir()) {
 
 // Pure: was any agent event logged for this PR's repo in the window before it was opened?
 export function agentInLoop(pr, presence, windowMs = PRESENCE_WINDOW_MS) {
-  const byRepo = presence?.byRepo, key = pr.repository.nameWithOwner.toLowerCase();
-  const times = byRepo && Object.hasOwn(byRepo, key) ? byRepo[key] : null;
+  // A PR's repo is always owner/name, and no Object.prototype key holds a slash, so a plain lookup is safe.
+  const times = presence?.byRepo?.[pr.repository.nameWithOwner.toLowerCase()];
   if (!times) return false;
   const t = Date.parse(pr.createdAt);
   return times.some((x) => x >= t - windowMs && x <= t + 5 * 60 * 1000);

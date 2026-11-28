@@ -1,6 +1,6 @@
 // A fake ~/.pi/agent with one session, a fork of it, and one session in a flat PI_CODING_AGENT_SESSION_DIR.
 import { join } from "node:path";
-import { ISO, T, writeJsonl } from "./helpers.js";
+import { ISO, T, writeJsonl, META, READ, SEARCH, SHELL } from "./helpers.js";
 
 export const APP = "/home/dev/app";
 
@@ -61,5 +61,28 @@ export function makeHostilePiHome(home) {
     msg("e3", "2026-07-05T10:00:04Z", { role: "user", content: '<skill name="<img src=x>" location="/s/x/SKILL.md">\nbody\n</skill>\n\nafter' }),
     msg("e4", "2026-07-05T10:00:05Z", { role: "assistant", model: 7, content: { type: "text" }, usage: "lots" }),
     msg("e5", "2026-07-05T10:00:06Z", { role: "assistant", model: "m", usage: { input: "5", output: -2, cacheRead: 1.5, cacheWrite: null }, content: [5, { type: "toolCall", name: 5 }, { type: "toolCall", name: "read", arguments: "x" }] }),
+  ]);
+}
+
+// One session started in META whose tool calls name folders. Pi's read, edit and write take a file path, its other
+// tools a folder; Pi records no folder per call. The last call is from before the read window.
+export function makePiTouchHome(home) {
+  let n = 0;
+  const call = (t, name, args) => assistant(`d${++n}`, t, [{ type: "toolCall", id: `c${n}`, name, arguments: args }]);
+  const t = (sec) => `2026-07-01T09:00:${String(sec).padStart(2, "0")}Z`;
+  writeJsonl(join(home, ".pi", "agent", "sessions", "--home-dev-meta--", "2026-07-01T09-00-00-000Z_s-touch.jsonl"), [
+    header("s-touch", "2025-12-20T09:00:00Z", { cwd: META }),
+    call("2025-12-20T10:00:00Z", "bash", { command: "cd late-only" }),
+    call(t(1), "read", { path: READ }),
+    call(t(2), "edit", { path: "repo-b/lib/util.ts", oldText: "a", newText: "b" }),
+    call(t(3), "grep", { pattern: "token", path: SEARCH }),
+    call(t(4), "deploy", { command: "cd not-bash" }),
+    ...SHELL.map((command, i) => call(t(10 + i), "bash", { command })),
+    call(t(30), "bash", { command: ["cd", "not-a-string"] }),
+  ]);
+  // A session whose folder is not an absolute path has nothing to pair a folder with.
+  writeJsonl(join(home, ".pi", "agent", "sessions", "--rel--", "2026-07-01T09-00-00-000Z_s-rel.jsonl"), [
+    header("s-rel", "2026-07-01T09:00:00Z", { cwd: "relative/dir" }),
+    call(t(40), "read", { path: READ }),
   ]);
 }

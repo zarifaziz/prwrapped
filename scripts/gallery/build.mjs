@@ -172,6 +172,10 @@ function writeClaude(home, ss, a, tr) {
         content: [{ type: "text", text: s.replies[i].text }, { type: "tool_use", id: `toolu_${++tid}`, name: "Bash", input: { command: "npm test" } }] }));
     });
     for (const k of s.skills) if (k.by === "agent") rows.push(line("assistant", k.t, { role: "assistant", model: "claude-opus-5", content: [{ type: "tool_use", id: `toolu_${++tid}`, name: "Skill", input: { skill: k.name } }] }));
+    // a.touched names a folder inside the session's repo that an Edit and a cd reach, so its path is in the logs.
+    if (a.touched) rows.push(line("assistant", s.start + 110e3, { role: "assistant", model: "claude-opus-5", content: [
+      { type: "tool_use", id: `toolu_${++tid}`, name: "Edit", input: { file_path: `${s.cwd}/${a.touched}/src/a.ts`, old_string: "a", new_string: "b" } },
+      { type: "tool_use", id: `toolu_${++tid}`, name: "Bash", input: { command: `cd ${a.touched} && git push` } }] }));
     for (const m of a.mcp || []) rows.push(line("assistant", s.start + 100e3, { role: "assistant", model: "claude-opus-5", content: [{ type: "tool_use", id: `toolu_${++tid}`, name: m, input: {} }] }));
     writeJsonl(join(proj, `${s.id}.jsonl`), rows);
     s.subagents.forEach((g, i) => {
