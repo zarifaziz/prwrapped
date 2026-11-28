@@ -1,0 +1,205 @@
+// Shared helpers for harness adapters. Every adapter returns the shape built by newResult().
+import { createReadStream, readdirSync, realpathSync, statSync } from "node:fs";
+import { createInterface } from "node:readline";
+import * as nodePath from "node:path";
+import { join, isAbsolute, dirname, resolve } from "node:path";
+
+export function newResult(harness, name) {
+  return {
+    harness, name,
+    coverage: { promptsSince: null, promptsUntil: null, toolsSince: null, toolsUntil: null },
+    sessions: [], prompts: [], toolCalls: [], skills: [], commands: [], subagents: [], tokens: [],
+    phrases: Object.fromEntries(Object.keys(PHRASES).map((k) => [k, 0])),
+    notes: [],
+  };
+}
+
+// kind is "prompts" (things the human typed) or "tools" (anything the agent did).
+export function cover(r, kind, t) {
+  const c = r.coverage;
+  if (c[kind + "Since"] === null || t < c[kind + "Since"]) c[kind + "Since"] = t;
+  if (c[kind + "Until"] === null || t > c[kind + "Until"]) c[kind + "Until"] = t;
+}
+
+const byTime = (a, b) => a.t - b.t || String(a.name ?? a.sessionId ?? "").localeCompare(String(b.name ?? b.sessionId ?? ""));
+
+const unreadable = new WeakMap(), skippedNames = new WeakMap();
+const bump = (map, r) => map.set(r, (map.get(r) || 0) + 1);
+
+// Node's file system errors carry a code such as ENOENT or EACCES; internal ones are ERR_*, and bugs carry none.
+// A file over 2 GiB or a line over 512 MB fails with one of the two ERR_ codes, which is the file, not a bug.
+const FS_ERROR = /^(E[A-Z0-9]+|ERR_FS_FILE_TOO_LARGE|ERR_STRING_TOO_LONG)$/;
+
+// Runs fn on each file. A file that vanished or cannot be read is skipped, so one bad file never empties a
+// harness; finish() reports how many, without paths or error text. Any other error is a bug and propagates.
+export async function eachFile(r, files, fn) {
+  for (const f of files) {
+    try { await fn(f); } catch (e) {
+      if (!FS_ERROR.test(e?.code ?? "")) throw e;
+      bump(unreadable, r);
+    }
+  }
+}
+
+// Skill, command and subagent names come from logs: they can name private servers, and a repo can steer a model
+// into writing markup as a skill name. Real names are short identifiers, sometimes namespaced (plugin:skill).
+const NAME = /^[\w.:-]{1,64}$/;
+export const safeName = (s) => (typeof s === "string" && NAME.test(s) && !s.startsWith(".") && !s.includes("..") ? s : null);
+
+// safeName, counting each refused name on r so finish() can say how many were left out.
+export function nameOf(r, s) {
+  if (s === null || s === undefined) return null;
+  const n = safeName(s);
+  if (n === null) bump(skippedNames, r);
+  return n;
+}
+
+// Sorted so results do not depend on directory listing order.
+export function finish(r) {
+  const n = unreadable.get(r), k = skippedNames.get(r);
+  if (n) r.notes.push(`${n} ${n === 1 ? "file" : "files"} could not be read.`);
+  if (k) r.notes.push(`${k} ${k === 1 ? "name was" : "names were"} skipped because ${k === 1 ? "it does" : "they do"} not look like a plain skill, command or agent name.`);
+  for (const k of ["prompts", "toolCalls", "skills", "commands", "subagents", "tokens"]) r[k].sort(byTime);
+  r.sessions.sort((a, b) => a.start - b.start || String(a.id).localeCompare(String(b.id)));
+  return r;
+}
+
+// tokensSince starts the token count later than the rest of the read. A session's tokens are one row dated by its
+// first counted reply, so a caller that reads from before its period would otherwise get rows dated before it.
+export const window = ({ since, until, tokensSince } = {}) => ({ since: since ?? 0, until: until ?? Infinity, tokensSince: Math.max(since ?? 0, tokensSince ?? 0) });
+export const spent = (t, w) => within(t, w) && t >= w.tokensSince;
+export const within = (t, w) => t !== null && t >= w.since && t <= w.until;
+// A session counts when any part of it falls inside the window.
+export const overlaps = (s, w) => s.start !== null && s.start <= w.until && (s.end ?? s.start) >= w.since;
+
+export function toMs(x) {
+  const t = typeof x === "number" ? x : typeof x === "string" ? Date.parse(x) : NaN;
+  return Number.isFinite(t) ? t : null;
+}
+
+export const str = (x) => (typeof x === "string" && x ? x : null);
+export const num = (x) => (typeof x === "number" && Number.isFinite(x) ? x : null);
+
+// Token counts come from logs, so anything but a positive whole number counts as 0.
+export const tok = (x) => (Number.isSafeInteger(x) && x > 0 ? x : 0);
+export const TOKEN_FIELDS = ["input", "output", "cacheRead", "cacheWrite", "unsplit"];
+export const tokenRow = (t, sessionId) => ({ t, sessionId, input: 0, output: 0, cacheRead: 0, cacheWrite: 0, unsplit: 0 });
+
+export function parse(line) {
+  try { return JSON.parse(line); } catch { return null; }
+}
+
+export async function* lines(file) {
+  const rl = createInterface({ input: createReadStream(file), crlfDelay: Infinity });
+  for await (const line of rl) if (line) yield line;
+}
+
+const GUARDED = new Set(["library", "documents", "desktop", "downloads", "pictures", "movies", "music", "applications"]);
+const realOrNull = (p) => { try { return realpathSync(p); } catch { return null; } };
+
+// The decision behind safeDir, on resolved lowercase paths; p is node:path, or path.win32 in tests.
+export function allowedDir(d, h, p = nodePath) {
+  const up = p.relative(d, h);
+  // On Windows a folder on another drive has no relative path to home, so it is outside home.
+  if (p.isAbsolute(up)) return true;
+  const outside = (rel) => rel === ".." || rel.startsWith(".." + p.sep);
+  if (up === "" || !outside(up)) return false;
+  const rel = p.relative(h, d);
+  return outside(rel) || !rel.split(/[\\/]/).some((x) => GUARDED.has(x));
+}
+
+// A log folder may come from an env var, so never walk home itself, anything above it, or a folder macOS guards.
+// Checked on the resolved path, so a symlink cannot point a log folder at home, and case-insensitively, because
+// macOS file systems usually are.
+export function safeDir(dir, home) {
+  if (typeof dir !== "string" || !isAbsolute(dir) || typeof home !== "string") return false;
+  const real = realOrNull(dir);
+  if (!real) return false;
+  return allowedDir(real.toLowerCase(), (realOrNull(home) ?? resolve(home)).toLowerCase());
+}
+
+// Why a folder named by an env var was not read: "missing", "refused", or null when safeDir allows it.
+export function dirProblem(dir, home) {
+  if (typeof dir !== "string" || !isAbsolute(dir)) return "refused";
+  if (!realOrNull(dir)) return "missing";
+  return safeDir(dir, home) ? null : "refused";
+}
+
+// A database path from an env var gets the same checks as a log folder, applied to its folder.
+export function safeFile(file, home) {
+  if (typeof file !== "string" || !isAbsolute(file)) return false;
+  const real = realOrNull(file);
+  try { return !!real && statSync(real).isFile() && safeDir(dirname(real), home); } catch { return false; }
+}
+
+// Real folders are a few levels deep with a few thousand files (about 2,200 Claude Code transcripts on a heavy
+// user's machine), so these only stop a misconfigured or hostile folder.
+export const LIST_LIMITS = { maxDepth: 10, maxEntries: 100000 };
+
+// Files with this extension under dir, changed at or after sinceMs, as sorted resolved paths (sorted so that
+// "first copy wins" dedupes do not depend on listing order). Symlinks inside dir are not followed. A note on r
+// says when a limit cut the listing short.
+export function listFiles(dir, ext, sinceMs, home, r, { maxDepth, maxEntries } = LIST_LIMITS) {
+  const root = safeDir(dir, home) && realOrNull(dir);
+  if (!root) return [];
+  const out = [];
+  let entries = 0, cut = false;
+  const walk = (d, depth) => {
+    let list = [];
+    try { list = readdirSync(d, { withFileTypes: true }); } catch { return; }
+    for (const e of list) {
+      if (++entries > maxEntries) { cut = true; return; }
+      const p = join(d, e.name);
+      if (e.isDirectory()) { if (depth < maxDepth) walk(p, depth + 1); else cut = true; }
+      else if (e.isFile() && e.name.endsWith(ext)) { try { if (statSync(p).mtimeMs >= sinceMs) out.push(p); } catch {} }
+      if (entries > maxEntries) return;
+    }
+  };
+  walk(root, 0);
+  out.sort();
+  const note = `Some ${r?.name} log folders were too deep or held too many files (over ${maxDepth} levels or ${maxEntries.toLocaleString("en-US")} entries), so only part of them was read.`;
+  if (cut && r && !r.notes.includes(note)) r.notes.push(note);
+  return out;
+}
+
+// Assistant tics, counted as plain case-insensitive substrings so SQL readers can count them the same way.
+export const PHRASES = {
+  absolutelyRight: "you're absolutely right",
+  youreRight: "you're right",
+  greatQuestion: "great question",
+  goodCatch: "good catch",
+};
+
+export function countPhrases(text, phrases) {
+  if (typeof text !== "string" || !text) return;
+  const s = text.toLowerCase().replaceAll("’", "'");
+  for (const [k, p] of Object.entries(PHRASES)) phrases[k] += s.split(p).length - 1;
+}
+
+// SQLite expression that counts the same substrings in a text column, so assistant text never leaves the DB.
+export function phraseSql(col) {
+  const x = `replace(lower(${col}), '’', '''')`;
+  return Object.entries(PHRASES)
+    .map(([k, p]) => `coalesce(sum((length(${x}) - length(replace(${x}, '${p.replace(/'/g, "''")}', ''))) / ${p.length}), 0) AS ${k}`)
+    .join(", ");
+}
+
+export function addPhrases(phrases, row) {
+  for (const k of Object.keys(PHRASES)) phrases[k] += Number(row[k]) || 0;
+}
+
+// One name per tool across harnesses. Every MCP tool (mcp__<server>__<tool>) becomes "mcp", so a private server
+// name never leaves the adapter. Other unknown names (plugins) pass through unchanged.
+const TOOL_NAMES = {
+  bash: "shell", shell: "shell", exec: "shell", exec_command: "shell", local_shell: "shell",
+  task: "subagent", agent: "subagent", subagent: "subagent", spawn_agent: "subagent",
+  apply_patch: "patch", patch: "patch",
+  read: "read", edit: "edit", multiedit: "edit", write: "write", grep: "grep", glob: "glob", find: "glob", ls: "ls",
+  webfetch: "webfetch", websearch: "websearch", web_search: "websearch",
+  skill: "skill", todowrite: "todo", update_plan: "todo",
+};
+export const toolName = (n) => {
+  const k = String(n).toLowerCase();
+  if (k.includes("__")) return "mcp";
+  return Object.hasOwn(TOOL_NAMES, k) ? TOOL_NAMES[k] : String(n);
+};

@@ -1,0 +1,196 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { chmodSync, mkdirSync, renameSync, symlinkSync, truncateSync, writeFileSync } from "node:fs";
+import { SQLITE_LIMITS } from "../../src/harness/sqlite.js";
+import * as opencode from "../../src/harness/opencode.js";
+import { T, tmpHome, result, session, prompt, tool, skill, command, subagent, tokens, coverage, writeJson, CANT_LOCK, NO_SYMLINKS } from "./fixtures/helpers.js";
+import { makeOpenCodeHome, makeHostileOpenCodeHome, APP, WEB, OLD } from "./fixtures/opencode.js";
+
+const YEAR = { since: T("2026-01-01T00:00:00Z"), until: T("2026-12-31T23:59:59Z") };
+const NOTES = [
+  "OpenCode does not record git branches.",
+  "Slash commands are only recoverable when they ran as a subtask; a command that expands into a prompt counts as a typed prompt.",
+];
+const minute = (t) => ({ start: T(t), end: T(t) + 60000 });
+const DATA = "/.local/share/opencode";
+
+const EXPECTED = result("opencode", "OpenCode", {
+  coverage: coverage("2026-02-01T08:00:10Z", "2026-08-01T10:00:12Z", "2026-02-01T08:00:21Z", "2026-08-01T10:00:32Z"),
+  sessions: [
+    session("ses_json", { cwd: OLD, start: T("2026-02-01T08:00:00Z"), end: T("2026-02-01T08:05:00Z"), model: "claude-3-7" }),
+    session("ses_app", { cwd: APP, ...minute("2026-06-01T09:00:00Z"), model: "claude-sonnet-5" }),
+    session("ses_app_child", { cwd: APP, ...minute("2026-06-01T09:03:00Z"), parentId: "ses_app", model: "claude-sonnet-5" }),
+    session("ses_new", { cwd: WEB, ...minute("2026-08-01T10:00:00Z"), model: "claude-sonnet-5" }),
+    session("ses_new_child", { cwd: WEB, ...minute("2026-08-01T10:02:00Z"), parentId: "ses_new", model: "claude-sonnet-5" }),
+  ],
+  // Left out: synthetic and ignored text parts, the compaction summary, briefs sent to child sessions,
+  // 2.x synthetic messages, and the 1.x and JSON copies of sessions already read.
+  prompts: [
+    prompt("2026-02-01T08:00:10Z", "ses_json", OLD, "port it to typescript"),
+    prompt("2026-06-01T09:00:10Z", "ses_app", APP, "migrate the db", 1),
+    prompt("2026-08-01T10:00:10Z", "ses_new", WEB, "add dark mode", 1),
+  ],
+  toolCalls: [
+    tool("2026-02-01T08:00:21Z", "ses_json", "read"),
+    tool("2026-06-01T09:00:31Z", "ses_app", "shell"),
+    tool("2026-06-01T09:00:32Z", "ses_app", "patch"),
+    tool("2026-06-01T09:00:33Z", "ses_app", "subagent"),
+    tool("2026-06-01T09:00:34Z", "ses_app", "skill"),
+    tool("2026-06-01T09:03:21Z", "ses_app_child", "read"),
+    tool("2026-08-01T10:00:21Z", "ses_new", "shell"),
+    tool("2026-08-01T10:00:31Z", "ses_new", "subagent"),
+    tool("2026-08-01T10:00:32Z", "ses_new", "skill"),
+  ],
+  skills: [
+    skill("2026-06-01T09:00:34Z", "tdd", "agent"),
+    skill("2026-08-01T10:00:10Z", "frontend-design", "user"),
+    skill("2026-08-01T10:00:12Z", "review", "user"),
+    skill("2026-08-01T10:00:32Z", "docs", "agent"),
+  ],
+  commands: [command("2026-06-01T09:00:33Z", "review-pr")],
+  subagents: [subagent("2026-06-01T09:00:33Z", "ses_app", "general"), subagent("2026-08-01T10:00:31Z", "ses_new", "explore")],
+  // One row per session from each era, reasoning counted as output. Left out: tokens on a user message and the
+  // 1.x copy of ses_new's reply.
+  tokens: [
+    tokens("2026-02-01T08:00:20Z", "ses_json", { input: 20, output: 6 + 1, cacheRead: 50, cacheWrite: 5 }),
+    tokens("2026-06-01T09:00:30Z", "ses_app", { input: 100, output: 50 + 5, cacheRead: 1000 }),
+    tokens("2026-06-01T09:03:20Z", "ses_app_child", { input: 7, output: 3 }),
+    tokens("2026-08-01T10:00:20Z", "ses_new", { input: 10 + 1, output: 4 + 2 + 1, cacheRead: 300, cacheWrite: 20 }),
+  ],
+  phrases: { absolutelyRight: 1, youreRight: 1, greatQuestion: 1, goodCatch: 1 },
+  notes: NOTES,
+});
+
+// What the 1.1 JSON files alone give: ses_app's JSON copy counts once the database is not read.
+const jsonOnly = (note) => result("opencode", "OpenCode", {
+  coverage: coverage("2026-02-01T08:00:10Z", "2026-06-01T09:00:10Z", "2026-02-01T08:00:21Z", "2026-02-01T08:00:21Z"),
+  sessions: [
+    session("ses_json", { cwd: OLD, start: T("2026-02-01T08:00:00Z"), end: T("2026-02-01T08:05:00Z"), model: "claude-3-7" }),
+    session("ses_app", { cwd: APP, start: T("2026-06-01T09:00:00Z"), end: T("2026-06-01T09:01:00Z") }),
+  ],
+  prompts: [prompt("2026-02-01T08:00:10Z", "ses_json", OLD, "port it to typescript"), prompt("2026-06-01T09:00:10Z", "ses_app", APP, "dup")],
+  toolCalls: [tool("2026-02-01T08:00:21Z", "ses_json", "read")],
+  tokens: [tokens("2026-02-01T08:00:20Z", "ses_json", { input: 20, output: 7, cacheRead: 50, cacheWrite: 5 })],
+  phrases: { youreRight: 1 },
+  notes: [note, ...NOTES],
+});
+
+async function fixture(t) {
+  const home = tmpHome(t);
+  if (!(await makeOpenCodeHome(home))) { t.skip("no SQLite available to build the fixture (needs node:sqlite or sqlite3)"); return null; }
+  return home;
+}
+
+test("opencode: reads 2.x tables, then 1.x tables, then JSON files, each session once", async (t) => {
+  const home = await fixture(t);
+  if (!home) return;
+  assert.equal(opencode.detect({ home }), true);
+  assert.deepEqual(await opencode.read({ home, ...YEAR }), EXPECTED);
+});
+
+test("opencode: tokensSince starts the token count later than the rest of the read, in every storage era", async (t) => {
+  const home = await fixture(t);
+  if (!home) return;
+  const from = async (iso) => { const r = await opencode.read({ home, ...YEAR, tokensSince: T(iso) }); return [r.tokens.map((x) => x.sessionId), r.sessions.length]; };
+  assert.deepEqual([await from("2026-02-01T08:00:21Z"), await from("2026-06-01T09:03:00Z"), await from("2026-08-01T10:00:25Z"), (await opencode.read({ home, ...YEAR, tokensSince: T("2026-08-01T10:00:25Z") })).tokens], [
+    [["ses_app", "ses_app_child", "ses_new"], 5], [["ses_app_child", "ses_new"], 5], [["ses_new"], 5],
+    [tokens("2026-08-01T10:00:30Z", "ses_new", { input: 1, output: 1 })],
+  ]);
+});
+
+test("opencode: OPENCODE_DB points at a database elsewhere", async (t) => {
+  const home = tmpHome(t), other = await fixture(t);
+  if (!other) return;
+  const r = await opencode.read({ home, env: { OPENCODE_DB: `${other}${DATA}/opencode.db` }, ...YEAR });
+  assert.deepEqual(r.sessions.map((s) => s.id), ["ses_app", "ses_app_child", "ses_new", "ses_new_child"]);
+});
+
+test("opencode: a damaged database gets a note and the JSON-era sessions are still read", async (t) => {
+  const home = await fixture(t);
+  if (!home) return;
+  writeFileSync(`${home}${DATA}/opencode.db`, "not a database");
+  assert.deepEqual(await opencode.read({ home, ...YEAR }), jsonOnly("OpenCode's database could not be read."));
+});
+
+test("opencode: a database over the size limit is skipped without being copied", async (t) => {
+  const home = await fixture(t);
+  if (!home) return;
+  // A lowered limit, so the test never writes a gigabyte.
+  const saved = SQLITE_LIMITS.maxBytes;
+  SQLITE_LIMITS.maxBytes = 1024 ** 2;
+  t.after(() => { SQLITE_LIMITS.maxBytes = saved; });
+  truncateSync(`${home}${DATA}/opencode.db`, 1024 ** 2 + 1);
+  assert.deepEqual(await opencode.read({ home, ...YEAR }), jsonOnly("OpenCode's database is larger than 1 MB and was skipped."));
+});
+
+test("opencode: OPENCODE_DB must be an absolute path outside home's top level and protected folders", async (t) => {
+  const home = await fixture(t);
+  if (!home) return;
+  const note = "OpenCode's database path is not one Shipyear reads (it must be an absolute path to a file, not in your home folder itself or a protected folder), so the database was not read.";
+  mkdirSync(`${home}/Documents`);
+  renameSync(`${home}${DATA}/opencode.db`, `${home}/Documents/opencode.db`);
+  const out = [];
+  for (const db of ["-cmd", "opencode.db", `${home}/Documents/opencode.db`]) out.push(await opencode.read({ home, env: { OPENCODE_DB: db }, ...YEAR }));
+  assert.deepEqual(out, [jsonOnly(note), jsonOnly(note), jsonOnly(note)]);
+});
+
+test("opencode: a data folder inside a protected folder is not read at all", async (t) => {
+  const home = await fixture(t);
+  if (!home) return;
+  renameSync(`${home}/.local/share`, `${home}/Documents`);
+  assert.deepEqual(await opencode.read({ home, env: { XDG_DATA_HOME: `${home}/Documents` }, ...YEAR }), result("opencode", "OpenCode", {
+    notes: ["OpenCode's database path is not one Shipyear reads (it must be an absolute path to a file, not in your home folder itself or a protected folder), so the database was not read.", ...NOTES],
+  }));
+});
+
+test("opencode: ids from JSON files never become paths outside storage", async (t) => {
+  const home = await fixture(t);
+  if (!home) return;
+  const data = `${home}${DATA}`, st = `${data}/storage`, at = T("2026-03-01T10:00:00Z");
+  // A session id of "../.." would list message files in the data folder, where auth.json lives.
+  writeJson(`${st}/session/p0/evil.json`, { id: "../..", directory: OLD, time: { created: at, updated: at } });
+  writeJson(`${data}/auth.json`, { id: "auth", role: "user", time: { created: at } });
+  writeJson(`${st}/part/auth/p.json`, { type: "text", text: "token from auth.json" });
+  // A message id of "../../.." would list part files two folders above storage.
+  writeJson(`${st}/message/ses_json/evil.json`, { id: "../../..", role: "user", time: { created: at } });
+  writeJson(`${home}/.local/share/decoy.json`, { type: "text", text: "text from outside storage" });
+  assert.deepEqual(await opencode.read({ home, ...YEAR }), EXPECTED);
+});
+
+test("opencode: fields with the wrong type and JSON that does not parse skip that row or file, and the rest is still read", async (t) => {
+  const home = tmpHome(t);
+  if (!(await makeHostileOpenCodeHome(home))) return t.skip("no SQLite available to build the fixture");
+  assert.deepEqual(await opencode.read({ home, ...YEAR }), result("opencode", "OpenCode", {
+    coverage: coverage("2026-02-02T08:00:10Z", "2026-08-02T10:00:06Z", "2026-08-02T10:00:06Z", "2026-08-02T10:00:06Z"),
+    // jb's start time is a string, so it is not a session, but its typed prompt still counts.
+    sessions: [session("h1", { cwd: APP, ...minute("2026-06-02T09:00:00Z") }), session("h2", { cwd: APP, ...minute("2026-08-02T10:00:00Z") })],
+    prompts: [
+      prompt("2026-02-02T08:00:10Z", "jb", null, "json era"),
+      prompt("2026-06-02T09:00:02Z", "h1", APP, "kept"),
+      prompt("2026-08-02T10:00:03Z", "h2", APP, "typed", 1),
+    ],
+    // A tool part with no name, or a name that is not a string, is not a tool call.
+    toolCalls: [tool("2026-08-02T10:00:06Z", "h2", "subagent"), tool("2026-08-02T10:00:06Z", "h2", "subagent")],
+    skills: [skill("2026-08-02T10:00:03Z", "ok-skill", "user")],
+    // "/review" loses its slash. The subagent type "<b>", the command written as a sentence, the skill "<x>" and the
+    // object skill name are dropped.
+    commands: [command("2026-08-02T10:00:06Z", "review")],
+    subagents: [subagent("2026-08-02T10:00:06Z", "h2"), subagent("2026-08-02T10:00:06Z", "h2", "general")],
+    phrases: { goodCatch: 1 },
+    notes: [...NOTES, "4 names were skipped because they do not look like a plain skill, command or agent name."],
+  }));
+});
+
+test("opencode: JSON-era files are listed without following symlinks, and an unreadable one is counted", { skip: CANT_LOCK || NO_SYMLINKS }, async (t) => {
+  const home = await fixture(t);
+  if (!home) return;
+  const st = `${home}${DATA}/storage`, outside = tmpHome(t);
+  writeJson(`${outside}/linked.json`, { id: "mj9", role: "user", time: { created: T("2026-02-01T08:00:30Z") } });
+  writeJson(`${outside}/part.json`, { type: "text", text: "text from outside storage" });
+  symlinkSync(`${outside}/linked.json`, `${st}/message/ses_json/linked.json`);
+  writeJson(`${st}/part/mj9/x.json`, { type: "text", text: "reached through a symlink" });
+  symlinkSync(`${outside}/part.json`, `${st}/part/mj1/linked.json`);
+  writeJson(`${st}/part/mj1/locked.json`, { type: "text", text: "locked" });
+  chmodSync(`${st}/part/mj1/locked.json`, 0o000);
+  assert.deepEqual(await opencode.read({ home, ...YEAR }), { ...EXPECTED, notes: [...NOTES, "1 file could not be read."] });
+});
