@@ -12,13 +12,21 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const ASSETS = ["intro-bg", "clock-bg", "grave-bg", "agents-bg", "bots-bg", "speed-bg", "skills-bg"];
 
 // raw: { viewer, prs, reviewedCount, templates } as fetchGitHub returns it. isPublic(repoId) and avatar(url) are
-// async and never throw; avatar returns a data URI or null.
+// async and never throw; avatar returns a data URI or null. logsError is the name of the error that stopped the
+// agent logs being read, or null.
 export async function makePage({ raw, year, timeZone, home, env, readLogs = true, includePrivate = false, isPublic, avatar, now = new Date() }) {
-  let local = null, presence = null;
+  let local = null, presence = null, logsError = null;
+  // Logs come from formats this code has never seen, so a failure there drops the agent half, not the story. Only the
+  // error's name is kept: its message could quote a log line.
   if (readLogs) {
-    const read = await readAgents({ home, env, year, timeZone, login: raw.viewer.login, isPublic });
-    local = read.local;
-    presence = presenceFrom(read.events, year, home);
+    try {
+      const read = await readAgents({ home, env, year, timeZone, login: raw.viewer.login, isPublic });
+      local = read.local;
+      presence = presenceFrom(read.events, year, home);
+    } catch (e) {
+      local = presence = null;
+      logsError = e?.name || "Error";
+    }
   }
   const built = buildStory({ ...raw, local, presence, year, timeZone, now });
   const story = includePrivate ? built : { ...redactPrivate(built), redacted: true };
@@ -27,7 +35,7 @@ export async function makePage({ raw, year, timeZone, home, env, readLogs = true
   for (const p of story.agents.local?.skills?.publishers || []) {
     if (!p.mine && p.owner) p.avatar = await avatar(`https://github.com/${p.owner}.png`);
   }
-  return { story, html: inline(story) };
+  return { story, html: inline(story), logsError };
 }
 
 export function inline(story) {

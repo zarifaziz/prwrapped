@@ -1,9 +1,11 @@
 import { execFileSync } from "node:child_process";
+import { program } from "./program.js";
+import { yearStart } from "./stats.js";
 
 export function getToken() {
   if (process.env.GITHUB_TOKEN) return process.env.GITHUB_TOKEN;
   try {
-    return execFileSync("gh", ["auth", "token"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+    return execFileSync(program("gh"), ["auth", "token"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: 10000 }).trim();
   } catch {
     return null;
   }
@@ -53,6 +55,8 @@ const SEARCH = `query($q: String!, $after: String) {
 }`;
 
 const iso = (d) => d.toISOString().slice(0, 10);
+// Search also takes a time, which the review count uses because it cannot be cut to the user's year afterwards.
+const at = (t) => new Date(t).toISOString().slice(0, 19) + "Z";
 
 async function searchRange(token, login, from, to, onPage) {
   const q = `author:${login} is:pr created:${iso(from)}..${iso(to)}`;
@@ -122,9 +126,11 @@ export async function fetchTemplates(token, repos) {
   return out;
 }
 
-export async function fetchGitHub(token, year, onProgress = () => {}) {
+// Search days are UTC days, and a year on the user's clock starts up to 14 hours either side of UTC's, so the PR
+// search takes a day more at each end and buildStory keeps the user's own year.
+export async function fetchGitHub(token, year, onProgress = () => {}, timeZone = "UTC") {
   const { viewer } = await gql(token, `query { viewer { login name avatarUrl } }`, {});
-  const months = Array.from({ length: 12 }, (_, m) => [new Date(Date.UTC(year, m, 1)), new Date(Date.UTC(year, m + 1, 0))]);
+  const months = Array.from({ length: 12 }, (_, m) => [new Date(Date.UTC(year, m, m ? 1 : 0)), new Date(Date.UTC(year, m + 1, m === 11 ? 1 : 0))]);
   let fetched = 0;
   const tick = (n) => onProgress((fetched += n));
   const prs = [];
@@ -136,7 +142,7 @@ export async function fetchGitHub(token, year, onProgress = () => {}) {
   const reviewed = await gql(
     token,
     `query($q: String!) { search(query: $q, type: ISSUE, first: 1) { issueCount } }`,
-    { q: `reviewed-by:${viewer.login} -author:${viewer.login} is:pr created:${year}-01-01..${year}-12-31` },
+    { q: `reviewed-by:${viewer.login} -author:${viewer.login} is:pr created:${at(yearStart(year, timeZone))}..${at(yearStart(year + 1, timeZone) - 1000)}` },
   );
   const seen = new Set();
   const unique = prs.filter((p) => p && p.url && !seen.has(p.url) && seen.add(p.url));

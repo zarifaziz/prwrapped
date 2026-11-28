@@ -15,9 +15,13 @@ const TEMPLATE = `## What does this PR do?
 **Low / Medium / High**`;
 
 const MATT = ["ask-matt", "grill-me", "tdd", "to-spec", "handoff", "diagnosing-bugs"];
-// Strings that sit in the all-five scenario's logs and must never reach its page. The private repo's folder is the
-// folder canary.
-export const CANARY = { prompt: "deploy zebracanary-prompt to the staging cluster tonight", mcp: "canarymcpserver", token: "ghp_CANARYtoken1234567890abcdefXYZ", privateRepo: "kestrel-corp/canaryfolder-cwd" };
+// Strings that sit in the all-five scenario's logs and PRs and must never reach its page. The private repo's folder
+// is the folder canary. message is the most-typed message but holds digits; command is typed with no file behind it;
+// plugin prefixes a skill the agent ran.
+export const CANARY = {
+  prompt: "deploy zebracanary-prompt to the staging cluster tonight", mcp: "canarymcpserver", token: "ghp_CANARYtoken1234567890abcdefXYZ", privateRepo: "kestrel-corp/canaryfolder-cwd",
+  message: "kestrel 7731", command: "canarycommand", plugin: "canaryplugin", branch: "canarybranch", bot: "canarybot-kestrel",
+};
 
 export const SCENARIOS = [
   {
@@ -87,10 +91,11 @@ export const SCENARIOS = [
     viewer: { login: "sam-quill", name: "Sam Quill" },
     description: "Claude Code, Codex, OpenCode, Pi and Amp all on one machine. Also carries canary strings that must never reach the page.",
     exercises: ["\"your agents\" for sums over three or more harnesses", "the main harness named for the phrase", "private MCP server, folder, prompt and token canaries", "a private repo", "tens of billions of tokens from four harnesses, an 11-digit headline (Big Bang line)"],
-    prs: { n: 260, year: 2026, repos: [["sam-quill/mosaic", 6], ["sam-quill/relay", 4], [CANARY.privateRepo, 3, true]], signed: [["claude", 1], ["codex", 1], ["amp", 1], ["opencode", 1], [null, 3]], style: [["terse", 2], ["slop", 1]] },
+    prs: { n: 260, year: 2026, repos: [["sam-quill/mosaic", 6], ["sam-quill/relay", 4], [CANARY.privateRepo, 3, true]], signed: [["claude", 1], ["codex", 1], ["amp", 1], ["opencode", 1], [null, 3]], style: [["terse", 2], ["slop", 1]],
+      branchPrefix: `${CANARY.branch}/`, bots: [[`${CANARY.bot}[bot]`, 0.5]] },
     agents: [
-      { harness: "claude", from: "2026-01-01", transcriptsFrom: "2026-09-15", sessions: 120, prompts: 5, anchorShare: 0.3, vocab: { please: 0.2 }, repeats: [["yes", 3], [CANARY.prompt, 1], [CANARY.token, 1]], repeatShare: 0.2,
-        phrases: { absolutelyRight: 2 }, subagentRate: 0.3, mcp: [`mcp__${CANARY.mcp}__lookup`], skills: [["tdd", 0.2]], tokens: [9000000, 1200, 400000, 30000] },
+      { harness: "claude", from: "2026-01-01", transcriptsFrom: "2026-09-15", sessions: 120, prompts: 5, anchorShare: 0.3, vocab: { please: 0.2 }, repeats: [["yes", 3], [CANARY.message, 6], [CANARY.prompt, 1], [CANARY.token, 1]], repeatShare: 0.2,
+        phrases: { absolutelyRight: 2 }, subagentRate: 0.3, mcp: [`mcp__${CANARY.mcp}__lookup`], skills: [["tdd", 0.2], [`${CANARY.plugin}:release`, 0.2], [CANARY.command, 0.3, "user"]], tokens: [9000000, 1200, 400000, 30000] },
       { harness: "codex", from: "2026-01-01", sessions: 90, prompts: 5, anchorShare: 0.2, vocab: { thanks: 0.2 }, phrases: { youreRight: 1 }, subagentRate: 0.3, skills: [["review", 0.1]], tokens: [60000000, 900000, 0, 110000], totalOnly: true },
       { harness: "opencode", from: "2026-02-01", sessions: 60, prompts: 4, vocab: { wtf: 0.05 }, subagentRate: 0.2, mcp: [`${CANARY.mcp}_lookup`], tokens: [3000000, 60000, 90000, 14000] },
       { harness: "pi", from: "2026-05-01", sessions: 40, prompts: 4, vocab: { bro: 0.05 }, tokens: [800000, 20000, 30000, 6000] },

@@ -4,7 +4,7 @@
 import { readAll } from "./harness/index.js";
 import { TOKEN_FIELDS } from "./harness/common.js";
 import { analogy } from "./tokens.js";
-import { publisherOf, PACKS } from "./publishers.js";
+import { publisherOf, onDisk, shownName, PACKS } from "./publishers.js";
 import { localDate, sincePhrase, yearStart } from "./stats.js";
 
 // Counted in the user's own prompts. Display text is what the story shows.
@@ -14,7 +14,7 @@ export const PROMPT_WORDS = [
   { key: "please", re: /\b(please|pls|plz)\b/gi },
   { key: "thanks", re: /\b(thanks|thank you|thx|ty)\b/gi },
   { key: "swears", re: /\b(fuck\w*|shit\w*|damn)\b/gi },
-  { key: "continue", re: /^\s*(continue|keep going|go on|go)\s*[.!]*\s*$/gi },
+  { key: "continue", re: /^(continue|keep going|go on|go)\s*[.!]*$/gi },
 ];
 
 // The agent tic shown on the prompts slide, as it is printed. "You're absolutely right" wins whenever it was said.
@@ -31,31 +31,43 @@ const count = (text, re) => { re.lastIndex = 0; return (text.match(re) || []).le
 const inc = (map, k, n = 1) => map.set(k, (map.get(k) || 0) + n);
 
 // A message is printed only when nothing in it could be private: a secret or token, an email, a URL, a path, an id.
+// Only letters, spaces, apostrophes and , . ! ? may appear, so no password, PIN, IP address or "key: value" is shown.
+const ALLOWED = /^[\p{L}\p{M} '’,.!?]+$/u;
 const UNSAFE = [/\b(sk|pk|rk)-[\w-]{6,}|\bgh[pousr]_\w{6,}|github_pat_|\bxox[abprs]-|\bAKIA[0-9A-Z]{8,}/i, /[A-Za-z0-9_+=-]{20,}/, /(?=[A-Za-z0-9_-]*\d)(?=[A-Za-z0-9_-]*[A-Za-z])[A-Za-z0-9_-]{12,}/, /\S@\S/, /:\/\/|\bwww\.|\b[\w-]+\.(com|net|org|io|dev|ai|app|co|sh|me|xyz)\b/i, /[\\/~]/, /\d{7,}/, /\[image/i];
-export const safeMessage = (s) => s.length > 0 && s.length <= 40 && !UNSAFE.some((re) => re.test(s));
+export const safeMessage = (s) => s.length > 0 && s.length <= 40 && ALLOWED.test(s) && !UNSAFE.some((re) => re.test(s));
 
 // Typed text normalised so "Yes", "yes." and " yes" are one message. Shell (!) and memory (#) input never counts.
 export function topRepeat(texts) {
   const repeats = new Map();
   for (const text of texts) {
     if (/^\s*[!#]/.test(text)) continue;
-    const norm = text.trim().toLowerCase().replace(/[.!?]+$/, "");
+    // Trailing punctuation is cut by a loop: /[.!?]+$/ backtracks quadratically on a long run of dots.
+    let norm = text.trim().toLowerCase(), end = norm.length;
+    while (end > 0 && ".!?".includes(norm[end - 1])) end--;
+    norm = norm.slice(0, end);
     if (safeMessage(norm)) inc(repeats, norm);
   }
   const best = [...repeats].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))[0];
   return best && best[1] >= 2 ? { text: best[0], count: best[1] } : null;
 }
 
-// Up to two names joined with "and"; more than two read as "your agents".
-export const agentsPhrase = (names) => (names.length === 1 ? names[0] : names.length === 2 ? `${names[0]} and ${names[1]}` : "your agents");
+// Rows that show the same name for the same publisher become one, most used first.
+function mergeRows(rows) {
+  const out = new Map();
+  for (const r of rows) {
+    const key = `${r.name}\0${r.publisher.id}`, had = out.get(key);
+    if (had) had.uses += r.uses; else out.set(key, { ...r });
+  }
+  return [...out.values()].sort((a, b) => b.uses - a.uses || (a.name < b.name ? -1 : 1));
+}
 
-// Skill uses = times an agent invoked the skill, plus times you typed it as /name. Typed /names that are not already
-// skills count once they were typed 3 or more times, because a command and a skill look the same in typed history.
+// Skill uses = times an agent invoked the skill, plus times you typed it as /name. A typed /name counts only when
+// the agents invoked that skill or a skill folder or command file of that name exists, which leaves out typos,
+// deleted commands and an agent's own built-in commands.
 export function buildSkillBoard(skillCalls, typed, { login, folders, home }) {
   const uses = new Map(skillCalls);
-  for (const [k, n] of typed) if (uses.get(k) || n >= 3) inc(uses, k, n);
-  return [...uses].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))
-    .map(([name, n]) => ({ name, uses: n, publisher: publisherOf(name, { login, folders, home }) }));
+  for (const [k, n] of typed) if (uses.get(k) || onDisk(k, { folders, home })) inc(uses, k, n);
+  return mergeRows([...uses].map(([name, n]) => ({ name: shownName(name), uses: n, publisher: publisherOf(name, { login, folders, home }) })));
 }
 
 export function summariseSkills(all) {
@@ -87,7 +99,9 @@ export async function summariseAgents(results, { year, timeZone = "UTC", login =
   const main = hs[0];
 
   const typed = hs.filter((h) => h.prompts.length), all = typed.flatMap((h) => h.prompts);
-  const words = Object.fromEntries(PROMPT_WORDS.map((w) => [w.key, all.reduce((n, p) => n + count(p.text, w.re), 0)]));
+  // Trimmed, so the anchored "continue" pattern needs no \s* at either end, which backtracks quadratically.
+  const trimmed = all.map((p) => p.text.trim());
+  const words = Object.fromEntries(PROMPT_WORDS.map((w) => [w.key, trimmed.reduce((n, t) => n + count(t, w.re), 0)]));
   const prompts = all.length ? {
     total: all.length, images: all.reduce((n, p) => n + p.images, 0), words, topRepeat: topRepeat(all.map((p) => p.text)),
     by: typed.map((h) => h.name), since: since(typed.map((h) => h.r.coverage.promptsSince ?? Math.min(...h.prompts.map((p) => p.t)))),
@@ -111,13 +125,14 @@ export async function summariseAgents(results, { year, timeZone = "UTC", login =
     if (h.skills.length || cmds.length) skillHs.push(h);
   }
   const folders = [...new Set(hs.flatMap((h) => [...h.sessions.map((s) => s.cwd), ...h.prompts.map((p) => p.cwd)]).filter((f) => typeof f === "string"))];
-  const board = buildSkillBoard(calls, typedNames, { login, folders, home });
+  let board = buildSkillBoard(calls, typedNames, { login, folders, home });
   // Only public repos are credited by name. A skill from a private repo (often a company's) shows as yours,
   // so no private org or repo name ever reaches a share card.
   for (const s of board) {
     const p = s.publisher;
     if (!p.mine && p.id.includes("/") && !PACKS.some((k) => k.id === p.id) && !(await isPublic(p.id))) s.publisher = { id: "you", owner: login, mine: true };
   }
+  board = mergeRows(board);
   const skills = board.length ? { ...summariseSkills(board), by: skillHs.map((h) => h.name), since: since(skillHs.map((h) => h.r.coverage.toolsSince ?? h.r.coverage.promptsSince)) } : null;
 
   // Token rows are one per session, dated by the first reply that was counted. Only harnesses that record usage

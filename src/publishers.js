@@ -1,8 +1,10 @@
 // Works out who published each agent skill, so the story can credit them.
-import { existsSync, realpathSync } from "node:fs";
+import { existsSync, readdirSync, realpathSync, statSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { homedir } from "node:os";
 import { join, dirname, relative, isAbsolute } from "node:path";
+import { GUARDED } from "./harness/common.js";
+import { program } from "./program.js";
 
 // Popular skill packs. A pack is only credited when one of its marker skills sits in the same
 // skills folder, because generic names like "handoff" or "research" exist in many packs.
@@ -15,13 +17,22 @@ export const PACKS = [
     members: ["skill-creator", "docx", "pdf", "pptx", "xlsx", "frontend-design", "canvas-design", "algorithmic-art", "mcp-builder", "webapp-testing", "brand-guidelines", "theme-factory"] },
 ];
 const PLUGINS = { superpowers: PACKS[1], "frontend-design": PACKS[2], "document-skills": PACKS[2], "example-skills": PACKS[2], "anthropic-skills": PACKS[2] };
+// An own-property lookup, because a plugin name from a log can be "constructor" or "__proto__".
+const packOf = (plugin) => (Object.hasOwn(PLUGINS, plugin) ? PLUGINS[plugin] : null);
+
+// The name a board row shows. Unknown plugins may come from a private marketplace, so only the part after the colon
+// is shown for them.
+export function shownName(name) {
+  const [plugin, bare] = name.split(":");
+  return bare !== undefined && !packOf(plugin) ? bare : name;
+}
 
 // True for folders inside home that are not ones macOS guards with privacy prompts.
 export function safeFolder(p, home = homedir()) {
   if (typeof p !== "string" || !isAbsolute(p)) return false;
   const rel = relative(home, p);
   if (!rel || rel.startsWith("..") || isAbsolute(rel)) return false;
-  return !rel.split(/[\\/]/).some((part) => ["Library", "Documents", "Desktop", "Downloads", "Pictures", "Movies", "Music", "Applications"].includes(part));
+  return !rel.split(/[\\/]/).some((part) => GUARDED.has(part.toLowerCase()));
 }
 
 function gitRemote(dir, home) {
@@ -30,7 +41,7 @@ function gitRemote(dir, home) {
   while (safeFolder(p, home) && !existsSync(join(p, ".git"))) p = dirname(p);
   if (!safeFolder(p, home)) return null;
   try {
-    const url = execFileSync("git", ["-C", p, "remote", "get-url", "origin"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: 5000 }).trim();
+    const url = execFileSync(program("git"), ["-C", p, "remote", "get-url", "origin"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: 5000 }).trim();
     const m = url.match(/github\.com[:/](.+?)(\.git)?$/);
     return m ? m[1] : null;
   } catch {
@@ -42,7 +53,7 @@ function gitRemote(dir, home) {
 export function classifySkill(name, { siblings = [], repo = null, login = "" } = {}) {
   const [plugin, bare] = name.includes(":") ? name.split(":") : [null, name];
   if (plugin) {
-    const pack = PLUGINS[plugin];
+    const pack = packOf(plugin);
     // Unknown plugins may come from a private marketplace, so their name is never shown.
     return pack ? { id: pack.id, owner: pack.owner, mine: false } : { id: "you", owner: login, mine: true };
   }
@@ -57,13 +68,35 @@ export function classifySkill(name, { siblings = [], repo = null, login = "" } =
 }
 
 // Each harness's own skills folder, in home and in a project.
-const SKILL_DIRS = [[".claude", "skills"], [".agents", "skills"], [".codex", "skills"], [".pi", "agent", "skills"], [".pi", "skills"], [".opencode", "skill"], [".config", "opencode", "skill"]];
+const SKILL_DIRS = [[".claude", "skills"], [".agents", "skills"], [".codex", "skills"], [".pi", "agent", "skills"], [".pi", "skills"],
+  [".opencode", "skill"], [".opencode", "skills"], [".config", "opencode", "skill"], [".config", "opencode", "skills"]];
+// Custom command folders of the harnesses that log typed commands (Claude Code and OpenCode), in home and in a
+// project: one <name>.md per command, and Claude Code also reads one level of subfolders.
+const COMMAND_DIRS = [[".claude", "commands"], [".opencode", "command"], [".opencode", "commands"], [".config", "opencode", "command"], [".config", "opencode", "commands"]];
+const PLAIN = /^[\w.-]+$/;
+const plain = (s) => typeof s === "string" && PLAIN.test(s) && !s.startsWith(".");
+const roots = (home, folders) => [home, ...folders.filter((f) => safeFolder(f, home))];
+const isDir = (p) => { try { return statSync(p).isDirectory(); } catch { return false; } };
+const subdirs = (p) => { try { return readdirSync(p, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => join(p, e.name)); } catch { return []; } };
+
+// True when something on disk stands behind a typed /name: a skill folder or a custom command file. plugin:name is
+// looked up in Claude Code's plugin cache, plugins/cache/<marketplace>/<plugin>/<version>/{skills,commands}.
+export function onDisk(name, { folders = [], home = homedir() }) {
+  const parts = name.split(":");
+  if (parts.length > 2 || !parts.every(plain)) return false;
+  const bare = parts.at(-1);
+  if (parts.length === 2) {
+    const versions = subdirs(join(home, ".claude", "plugins", "cache")).flatMap((m) => subdirs(join(m, parts[0])));
+    return versions.some((v) => isDir(join(v, "skills", bare)) || existsSync(join(v, "commands", `${bare}.md`)));
+  }
+  return roots(home, folders).some((r) => SKILL_DIRS.some((d) => isDir(join(r, ...d, bare)))
+    || COMMAND_DIRS.some((d) => [join(r, ...d), ...subdirs(join(r, ...d))].some((c) => existsSync(join(c, `${bare}.md`)))));
+}
 
 export function publisherOf(name, { login, folders = [], home = homedir() }) {
   const bare = name.split(":").pop();
   if (!/^[\w.-]+$/.test(bare) || bare.includes("..")) return classifySkill(name, { login });
-  const roots = [home, ...folders.filter((f) => safeFolder(f, home))].flatMap((f) => SKILL_DIRS.map((d) => join(f, ...d)));
-  for (const root of roots) {
+  for (const root of roots(home, folders).flatMap((f) => SKILL_DIRS.map((d) => join(f, ...d)))) {
     const dir = join(root, bare);
     if (!existsSync(dir)) continue;
     const siblings = PACKS.flatMap((p) => p.markers).filter((m) => existsSync(join(root, m)));

@@ -2,15 +2,16 @@
 // agents, PR signatures for every harness, one clock for dates, and nothing private reaching the HTML.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync, rmSync, mkdirSync } from "node:fs";
+import { readFileSync, rmSync, mkdirSync, realpathSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import { runInNewContext } from "node:vm";
 import { readAgents, summariseAgents, topRepeat } from "../src/agents.js";
 import { buildStory, localDate, yearStart } from "../src/stats.js";
 import { presenceFrom } from "../src/presence.js";
+import { makePage } from "../src/page.js";
 import * as claudeAdapter from "../src/harness/claude.js";
-import { tmpHome, writeJsonl, ISO, T, result, prompt, session } from "./harness/fixtures/helpers.js";
+import { tmpHome, writeJsonl, ISO, T, result, prompt, session, makeDb, insert } from "./harness/fixtures/helpers.js";
 import { makeClaudeHome } from "./harness/fixtures/claude.js";
 import { makeCodexHome } from "./harness/fixtures/codex.js";
 import { makeOpenCodeHome } from "./harness/fixtures/opencode.js";
@@ -151,7 +152,7 @@ test("the prompts slide's headings, chat window and phrase note for a Codex and 
   const html = slides(story(await agents(await home(t, "opencode", "codex")))).prompts.html();
   const grab = (re) => text(html.match(re)[1]);
   assert.deepEqual([grab(/<p class="k in">([\s\S]*?)<\/p>/), grab(/<p class="h lg[^>]*>([\s\S]*?)<\/p>/), grab(/<div class="chathead">([\s\S]*?)<\/div>/), grab(/<div class="chatin">([\s\S]*?)<\/div>/), grab(/<div class="bub ai"[^>]*>([\s\S]*?)<\/div>/)], [
-    "You vs Codex and OpenCode", "Your favourite things to say to Codex and OpenCode.", ">_ Codex and OpenCode A limited vocabulary.", "Reply to Codex and OpenCode... ↑", "×2 You're right. Codex, since 1 Apr",
+    "Codex vs you", "Codex's favourite thing to say to you.", ">_ Codex and OpenCode A limited vocabulary.", "Reply to Codex and OpenCode... ↑", "×2 You're right. Codex, since 1 Apr",
   ]);
 });
 
@@ -227,7 +228,7 @@ test("a one-PR year says PR, never 1 PRs, and leaves out a rate that rounds to 0
 
 test("the speed slide leaves out the under-an-hour count when it is 0", () => {
   const body = (prs) => text(slides(story(null, prs)).speed.html().match(/<p class="p in"[^>]*>([\s\S]*?)<\/p>/)[1]);
-  assert.deepEqual([body([pr()]), body([pr({ mergedAt: "2026-03-02T10:30:00Z" })])], ["That's the median. The slowest took 2 h .", "That's the median. 1 merged in under an hour. The slowest took 30 min ."]);
+  assert.deepEqual([body([pr(), pr()]), body([pr(), pr({ mergedAt: "2026-03-02T10:30:00Z" })])], ["That's the median. The slowest took 2 h .", "That's the median. 1 merged in under an hour. The slowest took 2 h ."]);
 });
 
 test("the graveyard is left out when nothing was closed without merging", () => {
@@ -255,18 +256,22 @@ test("meter zone labels: spaced labels keep their place, touching ones move apar
 // ---------- signatures ----------
 
 test("signed by: every harness's PR signature, plus Copilot, Cursor and Devin", () => {
-  const commit = (message, committer = "me") => ({ nodes: [{ commit: { message, author: { user: { login: "me" } }, committer: { user: { login: committer } } } }] });
+  // The fields src/github.js asks for. user is null when the email belongs to no GitHub account.
+  const commit = (message, { author = "me", committer = "me" } = {}) => ({ nodes: [{ commit: { message, author: { user: author && { login: author } }, committer: { user: committer && { login: committer } } } }] });
   const prs = [
     pr({ body: "🤖 Generated with [Claude Code](https://claude.com/claude-code)" }),
     pr({ headRefName: "codex/fix-it" }),
     pr({ commits: commit("fix: x\n\nAmp-Thread-ID: https://ampcode.com/threads/T-0f3a2c1e-7b9d-4e21-a6f0-3c5d8e9b1a42\nCo-authored-by: Amp <amp@ampcode.com>") }),
     pr({ commits: commit("fix: y\n\nCo-authored-by: Amp <amp@ampcode.com>") }),
-    pr({ commits: commit("fix: z", "opencode-agent[bot]") }),
+    // OpenCode's GitHub Action commits in the runner as opencode-agent[bot], so the bot is the author; a commit GitHub
+    // makes for it has the bot as committer, here under an author with no GitHub account.
+    pr({ commits: commit("fix: z\n\nCo-authored-by: me <me@users.noreply.github.com>", { author: "opencode-agent[bot]" }) }),
+    pr({ commits: commit("fix: w", { author: null, committer: "opencode-agent[bot]" }) }),
     pr({ headRefName: "opencode/issue42-fix-login" }),
     pr({ headRefName: "copilot/a" }),
     pr({ body: "made by a person who mentions amp in passing" }),
   ];
-  assert.deepEqual(story(null, prs).agents.by, [{ agent: "Amp", n: 2 }, { agent: "OpenCode", n: 2 }, { agent: "Claude Code", n: 1 }, { agent: "Codex", n: 1 }, { agent: "Copilot", n: 1 }]);
+  assert.deepEqual(story(null, prs).agents.by, [{ agent: "OpenCode", n: 3 }, { agent: "Amp", n: 2 }, { agent: "Claude Code", n: 1 }, { agent: "Codex", n: 1 }, { agent: "Copilot", n: 1 }]);
 });
 
 // ---------- one clock ----------
@@ -302,6 +307,53 @@ test("a timestamp key inside a tool input never stands in for the line's own tim
   assert.deepEqual([r.sessions.map((s) => [s.start, s.end]), r.toolCalls.map((x) => x.t)], [[[T("2026-06-01T10:00:00Z"), T("2026-06-01T10:00:00Z")]], [T("2026-06-01T10:00:00Z")]]);
 });
 
+test("a log time too far out for a date is not a time, so one bad Pi line cannot stop the story", async (t) => {
+  const h = tmpHome(t);
+  writeJsonl(join(h, ".pi", "agent", "sessions", "--w--", "2025-12-01T10-00-00-000Z_s1.jsonl"), [
+    { type: "session", version: 3, id: "s1", timestamp: ISO("2025-12-01T10:00:00Z"), cwd: "/w" },
+    { type: "message", id: "e1", parentId: null, timestamp: ISO("2025-12-01T10:00:10Z"), message: { role: "user", content: "start it", timestamp: 1e20 } },
+    { type: "message", id: "e2", parentId: "e1", timestamp: ISO("2026-03-01T10:00:00Z"), message: { role: "user", content: "ship it", timestamp: T("2026-03-01T10:00:00Z") } },
+  ]);
+  assert.deepEqual(await agents(h, 2026), { main: "Pi", used: ["Pi"], sessions: 1, prompts: prompts(1, 0, ["Pi"], "since 1 Mar"), phrase: null, subagents: null, skills: null, tokens: null });
+});
+
+test("a SQLite session or thread whose end is too far out for a date cannot stop the story, and its prompts still count", async (t) => {
+  const h = tmpHome(t), at = (iso) => T(iso);
+  const made = await makeDb(join(h, ".local", "share", "opencode", "opencode.db"), `
+    CREATE TABLE session (id TEXT PRIMARY KEY, parent_id TEXT, directory TEXT, time_created INTEGER, time_updated INTEGER);
+    CREATE TABLE message (id TEXT PRIMARY KEY, session_id TEXT, time_created INTEGER, data TEXT);
+    CREATE TABLE part (id TEXT PRIMARY KEY, message_id TEXT, session_id TEXT, time_created INTEGER, data TEXT);
+    ${insert("session", [{ id: "o1", parent_id: null, directory: "/w", time_created: at("2025-12-01T10:00:00Z"), time_updated: 1e20 }])}
+    ${insert("message", [{ id: "m1", session_id: "o1", time_created: at("2026-03-01T10:00:00Z"), data: { role: "user" } }])}
+    ${insert("part", [{ id: "p1", message_id: "m1", session_id: "o1", time_created: at("2026-03-01T10:00:00Z"), data: { type: "text", text: "ship it" } }])}`)
+    && await makeDb(join(h, ".codex", "state_1.sqlite"), `
+    CREATE TABLE threads (id TEXT PRIMARY KEY, cwd TEXT, git_branch TEXT, model TEXT, source TEXT, agent_role TEXT, created_at INTEGER, updated_at INTEGER, created_at_ms INTEGER, updated_at_ms INTEGER);
+    ${insert("threads", [{ id: "c1", cwd: "/w", git_branch: null, model: null, source: "cli", agent_role: null, created_at: null, updated_at: null, created_at_ms: at("2025-12-01T10:00:00Z"), updated_at_ms: 1e20 }])}`)
+    && await makeDb(join(h, ".codex", "thread_history_1.sqlite"), `
+    CREATE TABLE thread_items (thread_id TEXT, created_at_ms INTEGER, item_json TEXT, item_type TEXT);
+    ${insert("thread_items", [{ thread_id: "c1", created_at_ms: at("2026-03-01T10:00:00Z"), item_json: { type: "userMessage", content: [{ type: "text", text: "test it" }] }, item_type: "userMessage" }])}`);
+  if (!made) return t.skip("no SQLite available");
+  // With no usable end, a session that started before the year cannot be shown to reach into it, so only prompts count.
+  assert.deepEqual(await agents(h, 2026), { main: "Codex", used: ["Codex", "OpenCode"], sessions: 0, prompts: prompts(2, 0, ["Codex", "OpenCode"], "since 1 Mar"), phrase: null, subagents: null, skills: null, tokens: null });
+});
+
+test("an unexpected error while reading agent logs leaves the GitHub half of the story and names the error", async (t) => {
+  // Resolved, because skill folders are resolved before their repo is looked up and the temp folder can be a symlink.
+  const h = realpathSync(tmpHome(t)), tools = join(h, "code", "tools");
+  mkdirSync(join(tools, ".claude", "skills", "lint-fix"), { recursive: true });
+  execFileSync("git", ["init", "-q", tools]);
+  execFileSync("git", ["-C", tools, "remote", "add", "origin", "https://github.com/acme/tools.git"]);
+  writeJsonl(join(h, ".claude", "projects", "p", "s1.jsonl"), [
+    { type: "assistant", timestamp: ISO("2026-06-01T10:00:00Z"), cwd: tools, uuid: "u1", message: { id: "m1", content: [{ type: "tool_use", id: "t1", name: "Skill", input: { skill: "lint-fix" } }] } },
+  ]);
+  const page = (readLogs, isPublic) => makePage({
+    raw: { viewer: { login: "me", name: "Me", avatarUrl: "x" }, prs: [pr()], reviewedCount: 0, templates: {} }, year: 2026, timeZone: "UTC",
+    home: h, env: {}, readLogs, isPublic, avatar: async () => null, now: new Date("2026-11-27T00:00:00Z"),
+  });
+  const broken = await page(true, async () => { throw new TypeError("a log line"); });
+  assert.deepEqual(broken, { ...(await page(false, async () => false)), logsError: "TypeError" });
+});
+
 // ---------- the one printed message ----------
 
 test("the most-repeated message leaves out shell and memory input and anything that could be private", () => {
@@ -319,8 +371,14 @@ test("the most-repeated message leaves out shell and memory input and anything t
 test("the all-five scenario's page holds none of its logs' private strings", async () => {
   const spec = SCENARIOS.find((s) => s.id === "all-five");
   const { html, home: h } = await renderScenario(spec);
-  const leaks = [CANARY.prompt, "zebracanary", CANARY.mcp, CANARY.token, CANARY.privateRepo, "canaryfolder", h, "/code/", "SKILL.md", "gpt-5.5", "claude-opus-5"].filter((s) => html.includes(s));
+  const leaks = [CANARY.prompt, "zebracanary", CANARY.mcp, CANARY.token, CANARY.privateRepo, "canaryfolder", h, "/code/", "SKILL.md", "gpt-5.5", "claude-opus-5",
+    CANARY.message, CANARY.command, CANARY.plugin, CANARY.branch, CANARY.bot].filter((s) => html.includes(s));
   assert.deepEqual(leaks, []);
+});
+
+test("the gallery's fake home is a resolved path, as a real home is, so skill folders map to their repos", async () => {
+  const { home: h } = await renderScenario(SCENARIOS.find((s) => s.id === "all-five"), { keepHome: true });
+  try { assert.deepEqual(realpathSync(h), h); } finally { rmSync(h, { recursive: true, force: true }); }
 });
 
 test("the page data carries no PR description quotes", () => {

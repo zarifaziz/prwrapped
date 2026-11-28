@@ -1,13 +1,15 @@
 // Runs one scenario through the real pipeline (adapters, aggregation, buildStory, redaction, template) with a fake
 // home and made-up PRs. Only the network is replaced: avatars are identicons and no repo is looked up on GitHub.
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { makePage } from "../../src/page.js";
 import { makeHome, makePrs, identicon } from "./build.mjs";
 
 export async function renderScenario(spec, { keepHome = false } = {}) {
-  const home = mkdtempSync(join(tmpdir(), `shipyear-gallery-${spec.id}-`));
+  // Resolved like a real home: on macOS the temp folder is behind a symlink, and skill folders are resolved before
+  // their repo is looked up, so an unresolved home would never find a skill's repo.
+  const home = realpathSync(mkdtempSync(join(tmpdir(), `shipyear-gallery-${spec.id}-`)));
   try {
     const viewer = { ...spec.viewer, avatarUrl: `https://avatars.githubusercontent.com/${spec.viewer.login}` };
     const prs = makePrs(spec, viewer);
