@@ -6,7 +6,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com data:; img-src data: blob:; connect-src https://fonts.googleapis.com https://fonts.gstatic.com data: blob:; form-action 'none'; base-uri 'none'">
 <title>Shipyear</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;700&display=swap">
+<link rel="stylesheet" crossorigin="anonymous" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;700&display=swap">
 <script>/*__VENDOR__*/</script>
 <style>
 /* Layout: a 4:5 card (uncropped on X, LinkedIn and Instagram feed). Every slide is a full-bleed scene with one big
@@ -24,20 +24,21 @@ p,h1,h2,h3{margin:0}
 html,body{height:100%;margin:0}
 body{background:radial-gradient(1200px 800px at 50% 30%,#151a3a,var(--dock));color:var(--cream);font-family:var(--body);display:grid;place-items:center;overflow:hidden;-webkit-user-select:none;user-select:none}
 .player{position:relative;height:min(92vh,900px);aspect-ratio:4/5;max-width:96vw;border-radius:22px;overflow:hidden;background:var(--ink);box-shadow:0 50px 140px -40px #000,0 0 0 1px rgba(255,255,255,.07)}
-@media (max-width:560px){.player{height:auto;width:100vw;border-radius:0}}
+@media (max-width:560px){.player{height:auto;width:100vw;max-width:none;border-radius:0}}
 .bars{position:absolute;z-index:12;top:10px;left:12px;right:12px;display:flex;gap:4px}
 .bars i{flex:1;height:3px;border-radius:2px;background:rgba(255,255,255,.3);overflow:hidden;mix-blend-mode:difference}
 .bars i b{display:block;height:100%;width:0;background:#fff}
 .ctrl{position:absolute;z-index:14;top:20px;right:12px;display:flex;gap:6px}
 .ctrl button{font-family:var(--mono);font-size:9px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;padding:6px 10px;border-radius:999px;cursor:pointer;border:1px solid rgba(255,255,255,.5);background:rgba(10,12,24,.55);color:#fff;backdrop-filter:blur(6px)}
 .ctrl button.hot{background:#fff;color:var(--ink);border-color:#fff}
+.ctrl #again{background:var(--ink);border-color:var(--ink);backdrop-filter:none}
 .ctrl button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.ctrl #pause{position:relative;width:28px;padding:0;display:grid;place-items:center}
+.ctrl #pause::before{content:"";position:absolute;inset:-4px}
+.ctrl #pause svg{width:10px;height:10px;fill:currentColor}
 .tap{position:absolute;inset:0;z-index:10;display:grid;grid-template-columns:30% 70%}
 .tap button{all:unset;cursor:pointer}
 .tap button:focus-visible{outline:2px solid #fff;outline-offset:-6px}
-.actions{position:absolute;z-index:14;left:24px;right:24px;bottom:58px;display:flex;flex-wrap:wrap;gap:8px}
-.actions button{font:700 14px var(--body);padding:12px 18px;border-radius:999px;border:0;cursor:pointer;background:var(--ink);color:var(--cream)}
-.actions button.alt{background:var(--cream);color:var(--ink)}
 .sheet{position:absolute;z-index:16;left:12px;right:12px;bottom:12px;background:#fff;color:var(--ink);border-radius:18px;padding:14px;display:grid;grid-template-columns:96px 1fr;gap:14px;align-items:center;box-shadow:0 20px 50px -10px rgba(0,0,0,.6);transform:translateY(130%);transition:transform .45s cubic-bezier(.2,.9,.2,1)}
 .sheet.open{transform:none}
 .sheet img{width:96px;aspect-ratio:4/5;object-fit:cover;border-radius:8px;background:#eee;box-shadow:0 0 0 1px rgba(0,0,0,.1)}
@@ -51,7 +52,9 @@ body{background:radial-gradient(1200px 800px at 50% 30%,#151a3a,var(--dock));col
 .toast{position:absolute;z-index:15;left:50%;top:56px;translate:-50% 0;background:#fff;color:var(--ink);font:600 13px var(--body);padding:8px 14px;border-radius:999px;opacity:0;transition:opacity .3s}
 .toast.show{opacity:1}
 
-.stage{position:absolute;inset:0;container-type:size}
+/* --top clears the player buttons; --foot is the footer's height plus one fixed gap, so every slide's bottom block
+   stops the same distance above the footer at any size. */
+.stage{position:absolute;inset:0;container-type:size;--top:max(8cqh,52px);--foot:calc(6.4cqh + clamp(22px,3.6cqw,28px))}
 .slide{position:absolute;inset:0;background:var(--bg);color:var(--fg);overflow:hidden;isolation:isolate}
 .slide:not(:last-child){pointer-events:none}
 .slide.enter{clip-path:circle(0 at var(--x) var(--y));animation:reveal .75s cubic-bezier(.7,0,.2,1) forwards}
@@ -60,24 +63,27 @@ body{background:radial-gradient(1200px 800px at 50% 30%,#151a3a,var(--dock));col
   background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>")}
 .fill{position:absolute;inset:0;width:100%;height:100%}
 .copy{position:absolute;left:6cqw;right:6cqw;display:flex;flex-direction:column;gap:1.1cqh;z-index:2}
-.copy.t{top:8cqh}.copy.b{bottom:9.5cqh}
+.copy.t{top:var(--top)}.copy.b{bottom:var(--foot)}
+/* A slide's content column: copy, then the graphic in whatever height is left, then the bottom block. Nothing in
+   it has a fixed top, so copy that wraps pushes the graphic down instead of covering it. */
+.flow{position:absolute;left:6cqw;right:6cqw;top:var(--top);bottom:var(--foot);z-index:2;display:flex;flex-direction:column;gap:2.4cqh}
+.flow>.copy{position:relative;inset:auto}
+.flow>.mid{position:relative;flex:1 1 0;min-height:0;min-width:0}
+.mid.c{display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr);place-items:center}
+.panel{background:var(--cream);color:var(--ink);border:3px solid var(--ink);border-radius:16px;box-shadow:0 6px 0 var(--ink)}
 .k{font-family:var(--mono);font-size:clamp(9px,1.5cqw,12px);letter-spacing:.18em;text-transform:uppercase;opacity:.8}
-.h{font-family:var(--display);font-weight:800;letter-spacing:-.035em;line-height:.9;text-wrap:balance}
-.mega{font-size:16cqw}
+.h{font-family:var(--display);font-weight:800;letter-spacing:-.035em;line-height:.9;text-wrap:balance;overflow-wrap:break-word}
+.mega{font-size:16cqw;white-space:nowrap}
+.clamp2{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;padding-bottom:.12em}
 .xl{font-size:11cqw}
 .lg{font-size:7cqw}
 .md{font-size:4.4cqw}
 .p{font-size:clamp(12px,2.5cqw,19px);line-height:1.38;max-width:40ch}
 .p b{font-weight:700}
-.mono{font-family:var(--mono)}
-.lock{display:inline-flex;align-items:center;gap:6px;font-family:var(--mono);font-size:clamp(9px,1.6cqw,12px);font-weight:700;letter-spacing:.1em;text-transform:uppercase;padding:4px 10px;border:1.5px solid currentColor;border-radius:999px;opacity:.8;vertical-align:middle;white-space:nowrap}
 .crate{position:relative;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:1.9cqh 1.8cqw;border-radius:5px;font-family:var(--mono);font-size:clamp(11px,2.2cqw,17px);font-weight:700;box-shadow:0 4px 0 rgba(17,20,42,.35);overflow:hidden}
 .crate::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,rgba(0,0,0,.12) 0 3px,transparent 3px 12px)}
 .crate span,.crate b{position:relative;white-space:nowrap}
 .crate b{font-family:var(--display);font-size:1.25em}
-.keys{display:flex;flex-wrap:wrap;gap:8px}
-.key{display:inline-flex;align-items:baseline;gap:6px;font-family:var(--mono);font-weight:700;font-size:clamp(11px,2.1cqw,16px);padding:.5em .8em;border-radius:8px;background:var(--cream);color:var(--ink);border:2px solid var(--ink);box-shadow:0 4px 0 var(--ink)}
-.key i{font-style:normal;opacity:.6;font-size:.85em}
 .hint{font-family:var(--mono);font-size:clamp(9px,1.5cqw,11px);letter-spacing:.1em;text-transform:uppercase;opacity:.65}
 .pub{display:inline-flex;align-items:center;gap:6px;font-family:var(--mono);font-size:clamp(9px,1.6cqw,12px);font-weight:700;padding:3px 8px 3px 3px;border-radius:999px;background:rgba(255,255,255,.85);color:var(--ink);white-space:nowrap}
 .pub img{width:clamp(16px,2.8cqw,22px);height:clamp(16px,2.8cqw,22px);border-radius:50%;object-fit:cover;background:#ddd}
@@ -85,26 +91,39 @@ body{background:radial-gradient(1200px 800px at 50% 30%,#151a3a,var(--dock));col
 .pubs .pub{font-size:clamp(10px,1.9cqw,14px);padding:4px 12px 4px 4px;background:var(--cream);border:2px solid var(--ink);box-shadow:0 3px 0 var(--ink)}
 .pubs .pub img{width:clamp(22px,4cqw,30px);height:clamp(22px,4cqw,30px)}
 .pubs .pub small{font-weight:400;opacity:.65;margin-left:4px}
+.pubs .pub .sw{width:10px;height:10px;border-radius:2px;flex:none;box-shadow:0 0 0 1.5px var(--ink)}
 .crate .who,.slab .who{display:flex;align-items:center;gap:8px;min-width:0}
-.srow{display:grid;gap:5px}
+.srow{display:grid;grid-template-columns:minmax(0,1fr);gap:5px}
 .slab{display:flex;justify-content:space-between;align-items:center;gap:10px}
-.slab .sname{font-family:var(--mono);font-weight:700;font-size:clamp(11px,2.2cqw,17px)}
-.slab b{font-family:var(--display);font-weight:800;font-size:clamp(14px,3cqw,24px)}
-.ptable{position:absolute;left:6cqw;right:6cqw;top:27cqh;display:grid;grid-template-columns:repeat(3,1fr);gap:1.6cqw}
-.el{position:relative;aspect-ratio:1/1.05;border-radius:6px;border:2.5px solid var(--ink);box-shadow:0 5px 0 var(--ink);padding:1.4cqw 1.6cqw;display:flex;flex-direction:column;justify-content:flex-end;overflow:hidden}
+.slab .sname{flex:0 1 auto;font-family:var(--mono);font-weight:700;font-size:clamp(11px,2.2cqw,17px);min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.slab .who{flex:1 1 0}
+.slab .pub{flex:0 3 auto;min-width:0;overflow:hidden;box-shadow:0 0 0 1.5px var(--ink)}
+.skills{display:flex;flex-direction:column;justify-content:space-evenly;gap:1cqh;padding:1.4cqh 2.6cqw;overflow:hidden}
+.skills .srow{flex:none}
+.skills .crate{padding:0;height:max(1.8cqh,8px);box-shadow:none}
+@container (max-width:480px){.pubs{gap:6px}.pubs .pub{font-size:9px;padding:3px 9px 3px 3px;box-shadow:0 2px 0 var(--ink)}.pubs .pub img{width:16px;height:16px}.pubs .pub small{display:none}}
+.slab b{flex:none;font-family:var(--display);font-weight:800;font-size:clamp(14px,3cqw,24px)}
+.ptable{display:grid;grid-template-columns:repeat(3,1fr);grid-auto-rows:minmax(0,1fr);gap:1.6cqw;padding-bottom:5px}
+.el{position:relative;min-height:0;border-radius:6px;border:2.5px solid var(--ink);box-shadow:0 5px 0 var(--ink);padding:1.4cqw 1.6cqw;display:flex;flex-direction:column;justify-content:flex-end;overflow:hidden}
 .el .z{position:absolute;top:1.2cqw;left:1.6cqw;font-family:var(--mono);font-weight:700;font-size:clamp(11px,2.3cqw,18px)}
-.el .g{position:absolute;top:1cqw;right:1.6cqw;font-family:var(--display);font-weight:800;font-size:clamp(14px,3.4cqw,26px);opacity:.7}
+.el .g{position:absolute;top:1cqw;right:1.6cqw;font-family:var(--display);font-weight:800;font-size:clamp(14px,3.4cqw,26px)}
+.el .g svg{width:1em;height:1em;vertical-align:-.14em;fill:currentColor}
 .el b{font-family:var(--display);font-weight:800;font-size:11cqw;line-height:.85;letter-spacing:-.04em}
-.el .nm{font-family:var(--mono);font-size:clamp(8px,1.5cqw,12px);font-weight:700;letter-spacing:.06em;text-transform:uppercase;margin-top:.6cqw}
+.el .nm{font-family:var(--mono);font-size:clamp(8px,1.5cqw,12px);font-weight:700;letter-spacing:.06em;text-transform:uppercase;margin-top:2cqw}
 .files{display:flex;flex-wrap:wrap;gap:4px;max-width:88cqw}
 .files svg{width:clamp(10px,2.1cqw,16px);height:auto;opacity:0;transform:translateY(8px)}
 .on .files svg{animation:rise .4s cubic-bezier(.2,.9,.2,1) forwards;animation-delay:calc(var(--d) * 12ms + 600ms)}
 .punch{display:inline-block;align-self:flex-start;background:var(--butter);color:var(--ink);font-family:var(--display);font-weight:800;font-size:clamp(13px,2.9cqw,22px);letter-spacing:-.01em;padding:.35em .6em;border-radius:8px;rotate:-2deg;box-shadow:0 4px 0 var(--ink)}
 /* signature footer: part of every exported image */
-.sig{position:absolute;left:6cqw;right:6cqw;bottom:3.2cqh;z-index:7;display:flex;justify-content:space-between;align-items:center;font-family:var(--mono);font-size:clamp(9px,1.6cqw,12px);font-weight:700;letter-spacing:.08em;text-transform:uppercase}
-.sig span{display:flex;align-items:center;gap:8px}
-.sig img{width:clamp(18px,3.4cqw,26px);height:clamp(18px,3.4cqw,26px);border-radius:50%;border:2px solid currentColor;object-fit:cover}
-.sig em{font-style:normal;padding:4px 8px;border-radius:6px;border:1.5px solid currentColor}
+.sig{position:absolute;left:6cqw;right:6cqw;bottom:3.2cqh;z-index:7;display:flex;justify-content:space-between;align-items:center;gap:10px;font-family:var(--mono);font-size:clamp(9px,1.6cqw,12px);font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+.sig span{display:flex;align-items:center;gap:8px;min-width:0}
+/* A long login stays on one line, so the footer never grows up into the slide. */
+.sig b{font-weight:inherit;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.sig img{flex:none;width:clamp(18px,3.4cqw,26px);height:clamp(18px,3.4cqw,26px);border-radius:50%;border:2px solid currentColor;object-fit:cover}
+.sig em{flex:none;white-space:nowrap;font-style:normal;padding:4px 8px;border-radius:6px;border:1.5px solid currentColor}
+/* On a slide with a busy backdrop the footer's two parts sit on solid pills. */
+.slide[data-sig] .sig span{padding:3px 10px 3px 3px;margin:-3px 0 -3px -3px;border-radius:999px;background:var(--sigbg)}
+.slide[data-sig] .sig em{background:var(--sigbg)}
 
 /* entrance helpers */
 .in{opacity:0;transform:translateY(22px)}
@@ -113,131 +132,179 @@ body{background:radial-gradient(1200px 800px at 50% 30%,#151a3a,var(--dock));col
 .pop{opacity:0;transform:scale(.4)}
 .on .pop{animation:pop .7s cubic-bezier(.3,1.6,.5,1) forwards;animation-delay:calc(var(--d,0) * 90ms + 250ms)}
 @keyframes pop{to{opacity:1;transform:none}}
-.spin{animation:spin 22s linear infinite}
-@keyframes spin{to{transform:rotate(360deg)}}
 @keyframes float{50%{transform:translateY(-10px)}}
 
 /* intro */
-.badge{position:absolute;left:50%;top:36%;width:52cqw;aspect-ratio:1;translate:-50% -50%}
+.badge{position:relative;height:min(100%,56cqw);aspect-ratio:1}
 .badge svg{position:absolute;inset:0;width:100%;height:100%}
 .badge .av{position:absolute;inset:17%;border-radius:50%;overflow:hidden;background:var(--cream);box-shadow:0 0 0 5px var(--ink),0 0 0 10px var(--orange),0 0 0 15px var(--ink)}
 .badge .av img{width:100%;height:100%;object-fit:cover;display:block}
-.stamp{position:absolute;right:-6%;top:-2%;width:30%;aspect-ratio:1;border-radius:50%;background:var(--butter);color:var(--ink);display:grid;place-items:center;text-align:center;font-family:var(--display);font-weight:800;font-size:4.2cqw;line-height:.85;transform:rotate(12deg);box-shadow:0 6px 0 var(--ink)}
-.stamp small{display:block;font-family:var(--mono);font-size:.38em;letter-spacing:.1em;margin-top:4px}
 
 .legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-family:var(--mono);font-size:clamp(9px,1.6cqw,12px);letter-spacing:.06em;text-transform:uppercase}
 .legend i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:6px;vertical-align:-1px}
 
-/* trading card */
-.cardwrap{position:absolute;left:31%;top:57%;width:46cqw;aspect-ratio:5/7.1;translate:-50% -50%;perspective:1200px}
+/* trading card. --u is one pixel of the card at the 720-wide player, so its chrome scales with it. */
+/* The card keeps its width, so trait lines always have the same room. It is 5:7.1 when the slide has the height
+   and shorter when a long headline takes some, and the art window gives up the difference. */
+.cardwrap{position:relative;width:50cqw;height:min(100%,71cqw);perspective:1200px;--u:clamp(.5px,.139cqw,1px)}
 .tcard{position:absolute;inset:0;transform-style:preserve-3d;transform:rotateY(180deg) scale(.7);transition:transform 1.2s cubic-bezier(.2,.9,.2,1)}
 .on .tcard{transform:rotateY(var(--ry,0deg)) rotateX(var(--rx,0deg))}
 .face{position:absolute;inset:0;border-radius:14px;backface-visibility:hidden;overflow:hidden}
-.front{background:var(--cream);color:var(--ink);border:6px solid var(--ink);display:flex;flex-direction:column;padding:8px;gap:5px;box-shadow:0 30px 60px -20px rgba(17,20,42,.6)}
-.front::after{content:"";position:absolute;inset:0;pointer-events:none;mix-blend-mode:color-dodge;opacity:.5;
-  background:linear-gradient(115deg,transparent 20%,rgba(255,155,194,.8) 32%,rgba(255,216,77,.8) 40%,rgba(124,224,163,.8) 48%,rgba(39,71,255,.7) 56%,transparent 68%);background-size:300% 300%;animation:holo 4s ease-in-out infinite}
+.front{--paper:var(--cream);--text:var(--ink);--foil:linear-gradient(115deg,var(--butter) 0 16%,var(--pink) 16% 32%,var(--mint) 32% 48%,var(--butter) 48% 64%,var(--pink) 64% 80%,var(--mint) 80%);
+  --foot:calc(1.2*clamp(8px,1.4cqw,11px) + 12*var(--u));--base:linear-gradient(to top,var(--ink) calc(var(--foot) + 6*var(--u)),transparent 0) border-box;
+  background:var(--base),var(--paper);color:var(--text);border:calc(6*var(--u)) solid var(--ink);display:flex;flex-direction:column;padding:calc(8*var(--u));gap:calc(5*var(--u));box-shadow:var(--frame,0 0 0 0 transparent),0 30px 60px -20px rgba(17,20,42,.6)}
 @keyframes holo{0%{background-position:100% 0}50%{background-position:0 100%}100%{background-position:100% 0}}
 .glare{position:absolute;inset:0;z-index:4;pointer-events:none;background:radial-gradient(circle at var(--mx,50%) var(--my,35%),rgba(255,255,255,.7),rgba(255,255,255,0) 42%);mix-blend-mode:soft-light}
 .back{transform:rotateY(180deg);background:repeating-linear-gradient(45deg,var(--orange) 0 14px,#ff7a45 14px 28px);border:6px solid var(--ink);display:grid;place-items:center}
 .back span{font-family:var(--display);font-weight:800;font-size:5cqw;color:var(--ink);background:var(--cream);padding:6px 12px;border-radius:10px;transform:rotate(-8deg)}
 .cbar{display:flex;justify-content:space-between;font-family:var(--mono);font-size:clamp(7px,1.25cqw,10px);font-weight:700;letter-spacing:.1em;text-transform:uppercase}
-.art{position:relative;flex:1;border:3px solid var(--ink);border-radius:7px;overflow:hidden;background:radial-gradient(circle at 50% 45%,var(--butter),var(--orange) 70%)}
-.art::before{content:"";position:absolute;inset:0;background-image:radial-gradient(rgba(17,20,42,.25) 1.5px,transparent 1.6px);background-size:8px 8px}
-.art img{position:absolute;left:50%;top:50%;height:78%;aspect-ratio:1;translate:-50% -50%;border-radius:50%;border:3px solid var(--ink);object-fit:cover;background:var(--cream)}
+.art{position:relative;flex:1;min-height:0;border:calc(3*var(--u)) solid var(--ink);border-radius:calc(7*var(--u));overflow:hidden;background:radial-gradient(circle at 50% 45%,var(--butter),var(--orange) 70%)}
+.art::before{content:"";position:absolute;inset:0;background-image:radial-gradient(rgba(17,20,42,.25) calc(1.5*var(--u)),transparent calc(1.6*var(--u)));background-size:calc(8*var(--u)) calc(8*var(--u))}
+/* Capped so a tall art window (a card with fewer traits) never pushes the avatar into the seal. */
+.art img{position:absolute;z-index:2;left:50%;top:50%;height:78%;max-height:25cqw;aspect-ratio:1;translate:-50% -50%;border-radius:50%;border:calc(3*var(--u)) solid var(--ink);object-fit:cover;background:var(--cream)}
 .cname{font-family:var(--display);font-weight:800;font-size:4.4cqw;letter-spacing:-.03em;line-height:.9}
-.ctype{font-family:var(--mono);font-size:clamp(7px,1.3cqw,10px);font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--ink);opacity:.75}
-.move{display:grid;grid-template-columns:1fr auto;gap:2px 8px;font-size:clamp(9px,1.7cqw,13px);align-items:center;border-top:1.5px solid var(--ink);padding-top:4px}
-.move b{font-weight:700}
-.move .bar{grid-column:1/-1;height:4px;border-radius:3px;background:rgba(17,20,42,.12);overflow:hidden}
-.move .bar i{display:block;height:100%;background:var(--ink);width:0;transition:width 1.2s cubic-bezier(.2,.9,.2,1) 1.1s}
-.on .move .bar i{width:var(--w)}
-.flavor{font-style:italic;font-size:clamp(9px,1.5cqw,12px);line-height:1.3;border-top:1.5px solid var(--ink);padding-top:4px}
-.cstats{display:flex;justify-content:space-between;font-family:var(--mono);font-size:clamp(8px,1.4cqw,11px);font-weight:700;background:var(--ink);color:var(--cream);margin:0 -8px -8px;padding:6px 8px}
-.side{position:absolute;right:6cqw;top:26cqh;width:36cqw;display:flex;flex-direction:column;gap:2cqh;z-index:2}
-.side .stat{border-top:2px solid var(--ink);padding-top:6px}
-.side .stat .h{font-size:8cqw}
+.trow{display:flex;flex-direction:column;gap:calc(2*var(--u));border-top:calc(1.5*var(--u)) solid var(--text);padding-top:calc(4*var(--u));flex:none}
+.trow b,.trow span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.trow b{font-weight:700;font-size:clamp(9px,2.1cqw,16px);line-height:1.15}
+.trow span{font-style:italic;font-size:clamp(9px,1.9cqw,14px);line-height:1.3}
+/* The footer's ink is the card's own background (--base), not a box of its own, so the tier frame runs cleanly around
+   it and no anti-aliased strip edge shows at the rounded corners. Under an ink border it runs under the border too,
+   since two anti-aliased ink edges meeting on the curve leave a light seam. */
+.crare{display:flex;justify-content:space-between;align-items:center;flex:none;font-family:var(--mono);font-size:clamp(8px,1.4cqw,11px);font-weight:700;letter-spacing:.1em;text-transform:uppercase;line-height:1.2;
+  height:var(--foot);color:var(--cream);margin:0 calc(-8*var(--u)) calc(-8*var(--u));padding:0 calc(8*var(--u))}
+.crare .tier{display:inline-flex;align-items:center;gap:.55em;white-space:nowrap}
+.mk{display:block;height:.82em;width:auto;fill:currentColor;flex:none}
+.rline{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-bottom:.14em;margin-bottom:-.14em}
+.rline .mk{display:inline-block;height:.72em;vertical-align:-.02em;margin-right:.3em}
+.rline span{opacity:.75}
+/* The link is left out of the image export, so it hangs under the card, outside the layout, and takes no room from it:
+   a card squeezed by a long headline has none to give. It then sits in the gap above the footer. */
+.rlink{position:absolute;left:50%;top:100%;translate:-50% 0;z-index:5;white-space:nowrap;padding:1cqw 1em .4em;font-family:var(--mono);font-size:clamp(9px,1.5cqw,11px);line-height:1.3;letter-spacing:.1em;text-transform:uppercase;color:inherit;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.2em}
+.rlink:focus-visible{outline:2px solid currentColor;outline-offset:-2px}
+/* rarity tiers: frame, art window, seal, foil, and inverted paper at tier 5 */
+.r2 .front{--frame:inset 0 0 0 calc(2*var(--u)) var(--cream),inset 0 0 0 calc(3.5*var(--u)) var(--ink)}
+.r3 .front{--frame:inset 0 0 0 calc(3*var(--u)) var(--butter),inset 0 0 0 calc(4.5*var(--u)) var(--ink)}
+.r4 .front,.r5 .front{border-color:transparent;background:linear-gradient(to top,var(--ink) var(--foot),transparent 0) padding-box,linear-gradient(var(--paper),var(--paper)) padding-box,var(--foil) border-box;
+  --frame:0 0 0 calc(1.5*var(--u)) var(--ink),inset 0 0 0 calc(1.5*var(--u)) var(--ink)}
+.r5 .front{--paper:var(--ink);--text:var(--cream)}
+.rays{position:absolute;left:50%;top:50%;width:160%;height:160%;translate:-50% -50%}
+.r2 .art{background:radial-gradient(circle at 50% 45%,var(--butter),var(--mint) 70%)}
+.r3 .art{background:var(--cobalt)}
+.r3 .rays{fill:#4F6BFF}
+.r3 .art img{box-shadow:0 0 0 calc(3*var(--u)) var(--butter),0 0 0 calc(6*var(--u)) var(--ink)}
+.r4 .art{background:var(--foil)}
+.r5 .art{background:var(--ink);border-color:var(--cream)}
+.r5 .art::before{background-image:radial-gradient(rgba(242,236,221,.16) calc(1.5*var(--u)),transparent calc(1.6*var(--u)))}
+.r5 .art img{border-color:var(--cream)}
+/* A plain white band with normal blending, so any frame the image export catches still looks printed. */
+.r4 .art::after,.r5 .art::after{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;
+  background:linear-gradient(115deg,rgba(255,255,255,0) 40%,rgba(255,255,255,.42) 44%,rgba(255,255,255,.42) 53%,rgba(255,255,255,0) 57%);background-size:300% 300%;animation:holo 8s ease-in-out infinite}
+.r5 .art::after{opacity:.4}
+.seal{position:absolute;z-index:3;right:1.2cqw;bottom:1.4cqw;width:8cqw;aspect-ratio:1;border-radius:50%;display:grid;place-items:center;background:var(--butter);border:calc(2*var(--u)) solid var(--ink);box-shadow:0 calc(3*var(--u)) 0 var(--ink);rotate:12deg}
+.seal svg{width:56%;height:56%;fill:var(--ink)}
+.r4 .seal,.r5 .seal{background:var(--foil)}
+.r5 .seal{box-shadow:0 calc(3*var(--u)) 0 var(--cream)}
+.r3 .crare .mk,.r4 .crare .mk,.r5 .crare .mk{fill:var(--butter)}
+.r5 .crare{border-top:calc(1.5*var(--u)) solid var(--cream)}
 
 /* gauge */
 .needle{transform-origin:200px 200px;transform:rotate(-90deg);transition:transform 2.2s cubic-bezier(.3,1.5,.4,1) .5s}
-.laps{display:grid;gap:6px}
-.lap{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:baseline;border-top:2px solid var(--ink);padding-top:6px}
-.lap .mono{font-size:clamp(9px,1.5cqw,11px);letter-spacing:.12em;text-transform:uppercase}
-.lap .h{font-size:5cqw}
-.lap span:nth-child(2){font-size:clamp(11px,1.9cqw,14px);opacity:.75;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* tokens */
+/* Each bar segment's width is its share of the total. The 2px floor only keeps a tiny share from vanishing. */
+/* The panel is never shorter than its legend, and the bar takes whatever height the slide has left, up to a cap. */
+.flow>.tokens{min-height:min-content;max-height:calc(var(--rows) * 4.4cqh + 30cqh)}
+.tokens{display:flex;flex-direction:column;gap:1cqh;padding:1.8cqh 2.6cqw}
+.tbar{flex:1 1 0;display:flex;gap:2px;min-height:14px;border:2px solid var(--ink);border-radius:5px;overflow:hidden;background:var(--cream);margin-bottom:.4cqh}
+.tbar i{flex:0 1 auto;min-width:2px}
+.trw{display:flex;align-items:center;gap:8px;font-family:var(--mono);font-size:clamp(10px,2cqw,15px);font-weight:700;line-height:1.2}
+.trw i{flex:none;width:10px;height:10px;border-radius:2px;box-shadow:0 0 0 1.5px var(--ink)}
+.trw span{flex:1;min-width:0}
+.trw b{flex:none;font-family:var(--display);font-weight:800;font-size:1.25em;white-space:nowrap}
+.tnote{font-family:var(--mono);font-size:clamp(9px,1.5cqw,11px);line-height:1.35;opacity:.8}
 
 /* treemap */
 .tile{position:absolute;border-radius:7px;padding:9px;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden;color:var(--ink);transform:scale(0);transform-origin:bottom left}
 .on .tile{animation:grow .7s cubic-bezier(.3,1.4,.5,1) forwards;animation-delay:calc(var(--d) * 90ms + 300ms)}
 @keyframes grow{to{transform:none}}
 .tile::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,rgba(0,0,0,.09) 0 3px,transparent 3px 11px)}
-.tile b{position:relative;font-family:var(--display);font-weight:800;font-size:clamp(16px,5.5cqw,44px);letter-spacing:-.03em;line-height:.9}
-.tile span{position:relative;font-family:var(--display);font-size:clamp(11px,2.4cqw,19px);font-weight:800;letter-spacing:-.01em;line-height:1.05;text-wrap:balance}
+.tile b{position:relative;font-family:var(--display);font-weight:800;font-size:var(--n);letter-spacing:-.03em;line-height:.9}
+.tile span{position:relative;font-family:var(--display);font-size:clamp(11px,2.4cqw,19px);font-weight:800;letter-spacing:-.01em;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tile span svg{vertical-align:-1px}
 
 /* orbit */
-.orbit{position:absolute;right:17cqw;top:54%;width:40cqw;aspect-ratio:1;translate:0 -50%}
+/* The ring leaves a band above and below itself inside its slot, which is where the label pills go. */
+.orbit{position:relative;height:min(100% - 9cqh,40cqw);aspect-ratio:1}
 .orbit .ring{position:absolute;inset:0;width:100%;height:100%}
 .orbit .av{position:absolute;inset:27%;border-radius:50%;overflow:hidden;border:4px solid var(--cream)}
 .orbit .av img{width:100%;height:100%;object-fit:cover}
-.sat{position:absolute;inset:0;animation:spin 16s linear infinite}
-.sat.two{animation-delay:-8s}
-.sat div{position:absolute;left:50%;top:-4%;translate:-50% 0;animation:spin 16s linear infinite reverse;background:var(--cream);color:var(--ink);border-radius:999px;padding:5px 10px;font-family:var(--mono);font-size:clamp(9px,1.6cqw,12px);font-weight:700;white-space:nowrap;box-shadow:0 5px 0 rgba(0,0,0,.35)}
-.sat.two div{animation-delay:-8s;background:var(--butter)}
+.on .seg{animation:draw var(--t) linear var(--d) backwards}
+@keyframes draw{from{stroke-dasharray:0 942.48}}
+.rl{position:absolute;z-index:3;width:max-content;max-width:calc(15ch + 20px);border-radius:12px;padding:5px 10px;font-family:var(--mono);font-size:clamp(9px,1.6cqw,12px);font-weight:700;line-height:1.2;text-wrap:balance;box-shadow:0 5px 0 rgba(0,0,0,.35)}
+.on .rl{animation:fade .35s ease-out var(--d) backwards}
+@keyframes fade{from{opacity:0}}
 
 /* chat */
-.chatwin{position:absolute;left:6cqw;right:6cqw;top:28cqh;bottom:9.5cqh;background:#fff;border:3px solid var(--ink);border-radius:22px;box-shadow:0 8px 0 var(--ink);display:flex;flex-direction:column;overflow:hidden}
-.chathead{display:flex;align-items:center;gap:10px;padding:1.2cqh 2.4cqw;border-bottom:2px solid #ECE6F7;color:var(--ink)}
+/* The window is as tall as its messages and sits centred in the space under the copy. When they need more than
+   that space it shrinks, and trimToFit drops the bubbles that no longer fit. */
+.flow>.chatwin{flex:0 1 auto;margin:auto 0}
+.chatwin{background:#fff;border:3px solid var(--ink);border-radius:22px;box-shadow:0 8px 0 var(--ink);display:flex;flex-direction:column;overflow:hidden}
+.chathead{display:flex;align-items:center;gap:10px;padding:1cqh 2.4cqw;border-bottom:2px solid #ECE6F7;color:var(--ink)}
+/* Agent names set the header and input row text. A pair too long for one line is cut with an ellipsis, so the
+   rows keep their height and the room goes to the bubbles. */
+.chathead>span:last-child,.chatin span{min-width:0}
+.chathead b,.chathead small,.chatin span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .chathead b{display:block;font:800 clamp(13px,2.6cqw,19px) var(--display)}
-.chathead small{display:block;font-family:var(--mono);font-size:clamp(8px,1.4cqw,11px);opacity:.6;letter-spacing:.04em}
-.cav{width:clamp(26px,5cqw,38px);height:clamp(26px,5cqw,38px);border-radius:50%;background:var(--orange);color:#fff;display:grid;place-items:center;font-size:clamp(14px,2.8cqw,20px);font-weight:700}
-.chat{flex:1;display:flex;flex-direction:column;justify-content:flex-end;gap:1.1cqh;padding:1.6cqh 2.4cqw;background:#FAF8FF;min-height:0}
-.chatin{display:flex;justify-content:space-between;align-items:center;margin:1.2cqh 2cqw;padding:1cqh 1.4cqw 1cqh 2.4cqw;border:2px solid #E2DBF2;border-radius:999px;color:#9A93B0;font-size:clamp(11px,2cqw,15px)}
-.chatin i{font-style:normal;width:clamp(22px,4cqw,30px);height:clamp(22px,4cqw,30px);border-radius:50%;background:var(--ink);color:#fff;display:grid;place-items:center}
-.bub{max-width:76%;padding:.42em .8em;border-radius:18px;font-size:clamp(13px,3cqw,23px);line-height:1.2;position:relative;opacity:0;transform:translateY(16px) scale(.9)}
+.chathead small{display:block;font-family:var(--mono);font-size:clamp(9px,1.4cqw,11px);opacity:.6;letter-spacing:.04em}
+.cav{flex:none;width:clamp(26px,5cqw,38px);height:clamp(26px,5cqw,38px);border-radius:50%;background:var(--orange);color:var(--ink);display:grid;place-items:center;font-size:clamp(14px,2.8cqw,20px);font-weight:700}
+.chat{--fs:clamp(13px,3cqw,23px);flex:0 1 auto;display:flex;flex-direction:column;gap:max(1cqh,8px);padding:max(1.4cqh,10px) 2.4cqw max(1.2cqh,8px);background:#FAF8FF;min-height:0;overflow:hidden;font-size:var(--fs)}
+.chatin{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:1cqh 2cqw;padding:.7cqh 1.4cqw .7cqh 2.4cqw;border:2px solid #E2DBF2;border-radius:999px;color:#6E6788;font-size:clamp(11px,2cqw,15px)}
+.chatin i{flex:none;font-style:normal;width:clamp(18px,4cqw,30px);height:clamp(18px,4cqw,30px);border-radius:50%;background:var(--ink);color:#fff;display:grid;place-items:center}
+.bub{flex:none;max-width:76%;overflow-wrap:anywhere;padding:.42em .8em;border-radius:18px;line-height:1.2;position:relative;opacity:0;transform:translateY(16px) scale(.9)}
 .on .bub{animation:bub .5s cubic-bezier(.3,1.5,.5,1) forwards;animation-delay:calc(var(--d) * 420ms + 300ms)}
 @keyframes bub{to{opacity:1;transform:none}}
 .bub.me{align-self:flex-end;background:var(--ink);color:var(--cream);border-bottom-right-radius:6px}
 .bub.ai{align-self:flex-start;background:var(--orange);color:var(--ink);border-bottom-left-radius:6px}
-.bub small{display:block;font-family:var(--mono);font-size:.45em;letter-spacing:.08em;text-transform:uppercase;opacity:.7;margin-top:3px}
-.bub .x{position:absolute;top:-.6em;right:-.5em;background:var(--butter);color:var(--ink);font-family:var(--mono);font-weight:700;font-size:.55em;padding:3px 7px;border-radius:999px;transform:rotate(8deg)}
-.bub.ai .x{right:auto;left:-.5em;transform:rotate(-8deg)}
-.typing{align-self:flex-start;display:flex;gap:5px;padding:12px 14px;border-radius:20px;background:rgba(17,20,42,.12)}
-.typing i{width:8px;height:8px;border-radius:50%;background:var(--ink);animation:blink 1.2s infinite}
-.typing i:nth-child(2){animation-delay:.2s}.typing i:nth-child(3){animation-delay:.4s}
-@keyframes blink{50%{opacity:.2}}
+.bub small{display:block;font-family:var(--mono);font-size:max(9px,.45em);letter-spacing:.08em;text-transform:uppercase;opacity:.9;margin-top:3px}
+/* The count badge floats in the bubble's top right corner, so the words wrap around it and it can never cover them.
+   Its negative margins cancel the bubble's padding and push it 4px and 5px past the corner. With its tilt that is
+   under the 8px floor of the gap between bubbles and of the message area's padding, so it cannot reach a neighbour
+   or the window's edge. */
+.bub .x{float:right;margin:calc(var(--fs) * -.42 - 4px) calc(var(--fs) * -.8 - 5px) 2px .6em;white-space:nowrap;background:var(--butter);color:var(--ink);font-family:var(--mono);font-weight:700;font-size:max(9px,.55em);padding:3px 7px;border-radius:999px;transform:rotate(6deg)}
 
-/* classified doc */
-.doc{background:#fff;color:var(--ink);border-radius:6px;padding:12px 14px;box-shadow:0 18px 40px -20px rgba(0,0,0,.45);position:relative;rotate:-1.5deg}
-.doc .line{height:8px;border-radius:2px;background:var(--ink);margin-top:6px}
-.doc mark{background:var(--butter);color:var(--ink);padding:0 .1em;border-radius:2px}
-.doc .stampx{position:absolute;right:12px;top:50%;translate:0 -40%;rotate:-14deg;border:3px solid var(--red);color:var(--red);font-family:var(--mono);font-weight:700;font-size:clamp(11px,2.2cqw,16px);letter-spacing:.14em;padding:4px 9px;border-radius:6px;opacity:0;scale:2;background:#fff}
-.on .doc .stampx{animation:stamp .35s cubic-bezier(.5,0,.6,1.6) 1.4s forwards}
-@keyframes stamp{to{opacity:.95;scale:1}}
-.meter{height:12px;border-radius:6px;background:rgba(17,20,42,.12);overflow:hidden}
-.meter i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--mint),var(--butter),var(--orange),var(--red));transition:width 2s cubic-bezier(.2,.9,.2,1) .8s}
-.on .meter i{width:var(--w)}
+.meter{position:relative;height:12px;border-radius:6px;background:rgba(17,20,42,.12);overflow:hidden}
+/* The ramp spans the whole track and clip-path reveals the filled part, so a low score ends in mint.
+   clip-path is a plain computed style, so the html-to-image capture keeps it. */
+.meter i{display:block;height:100%;width:100%;background:linear-gradient(90deg,var(--mint),var(--butter),var(--orange),var(--red));clip-path:inset(0 100% 0 0);transition:clip-path 2s cubic-bezier(.2,.9,.2,1) .8s}
+.on .meter i{clip-path:inset(0 calc(100% - var(--w)) 0 0)}
+.meter b{position:absolute;top:0;bottom:0;width:2px;translate:-50% 0;background:var(--ink)}
+/* Pointer above the track at the end of the fill. It travels with the fill. */
+.mp{position:absolute;top:0;left:0;translate:-50% 0;border:6px solid transparent;border-top:8px solid currentColor;border-bottom:0;transition:left 2s cubic-bezier(.2,.9,.2,1) .8s}
+.on .mp{left:var(--w)}
+.mzones{position:relative;display:block;height:1.4em}
+.mzones span{position:absolute;top:0;translate:-50% 0;white-space:nowrap}
 
 /* waffle + graveyard */
-.waffle{position:absolute;left:6cqw;right:6cqw;top:41cqh;display:grid;grid-template-columns:repeat(17,1fr);gap:4px}
+/* The waffle sits on a solid panel so the backdrop art behind it cannot be read as data. */
+.wafflebox{height:min(100%,88cqw);aspect-ratio:1;padding:2.2cqw;background:var(--ink);margin-bottom:6px}
+.waffle{display:grid;gap:max(2px,.5cqw)}
 .waffle svg{width:100%;height:auto;opacity:0;transform:scale(.3)}
 .on .waffle svg{animation:pop .45s cubic-bezier(.3,1.6,.5,1) forwards;animation-delay:calc(var(--d) * 18ms + 400ms)}
-.lb{display:grid;gap:4px}
-.lb div{display:flex;justify-content:space-between;border-top:1.5px solid currentColor;padding-top:4px;font-size:clamp(11px,2cqw,15px)}
-.lb div span:last-child{font-family:var(--mono);font-weight:700}
-.yard{position:absolute;left:5cqw;right:5cqw;top:40cqh;bottom:17cqh;display:flex;flex-wrap:wrap;align-content:flex-end;justify-content:center;gap:1.2cqh 1.2cqw}
-.yard svg{width:7.4cqw;height:auto;opacity:0;transform:translateY(30px)}
+.yard{display:flex;flex-wrap:wrap;align-content:flex-end;justify-content:center;gap:1.2cqw}
+.yard svg{width:var(--sw,7.4cqw);height:auto;opacity:0;transform:translateY(30px)}
 .on .yard svg{animation:rise .6s cubic-bezier(.2,.9,.2,1) forwards;animation-delay:calc(var(--d) * 50ms + 400ms)}
-.ghost{position:absolute;right:12cqw;top:38cqh;width:13cqw;animation:float 3.5s ease-in-out infinite}
+.ghost{position:absolute;right:3cqw;bottom:0;width:13cqw;animation:float 3.5s ease-in-out infinite}
 
 /* share slide */
 .tiles{display:grid;grid-template-columns:1fr 1fr;gap:1.4cqw}
 .tl{border-radius:10px;padding:1.6cqh 1.8cqw;color:var(--ink);position:relative;overflow:hidden}
 .tl::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,rgba(0,0,0,.07) 0 4px,transparent 4px 14px)}
-.tl b{position:relative;display:block;font-family:var(--display);font-weight:800;font-size:6cqw;letter-spacing:-.03em;line-height:.95;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tl b{position:relative;display:block;font-family:var(--display);font-weight:800;font-size:6cqw;letter-spacing:-.03em;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tl span{position:relative;font-family:var(--mono);font-size:clamp(8px,1.4cqw,11px);font-weight:700;letter-spacing:.08em;text-transform:uppercase}
 @media (prefers-reduced-motion:reduce){
   .in,.pop,.bub,.tile,.waffle svg,.yard svg{animation:none!important;opacity:1!important;transform:none!important}
-  .spin,.sat,.sat div,.ghost,.front::after{animation:none!important}
+  .seg,.rl,.ghost,.art::after{animation:none!important}
+  .meter i,.mp{transition:none!important}
   .slide.enter{animation:none;clip-path:none}
 }
 </style>
@@ -247,7 +314,7 @@ body{background:radial-gradient(1200px 800px at 50% 30%,#151a3a,var(--dock));col
   <div class="stage" id="slides"></div>
   <div class="bars" id="bars"></div>
   <div class="tap"><button id="prev" aria-label="Previous slide"></button><button id="next" aria-label="Next slide"></button></div>
-  <div class="ctrl"><button id="again" type="button" hidden>Replay</button><button id="priv" type="button"></button><button id="share" class="hot" type="button">Share slide ↗</button></div>
+  <div class="ctrl"><button id="again" type="button" hidden>Replay</button><button id="pause" type="button"></button><button id="priv" type="button"></button><button id="share" class="hot" type="button">Share slide ↗</button></div>
   
   <div class="toast" id="toast"></div>
   <div class="sheet" id="sheet" role="dialog" aria-label="Share this slide">
@@ -260,11 +327,20 @@ body{background:radial-gradient(1200px 800px at 50% 30%,#151a3a,var(--dock));col
 <script>
 const D = /*__DATA__*/null;
 const ASSETS = /*__ASSETS__*/{};
-const bgImg = (name, fallback, pos = "center") => (/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(ASSETS[name] || "") ? `${fallback} url(${ASSETS[name]}) ${pos} / cover no-repeat` : fallback);
+// The retro art sits under a wash of the slide's own colour, so it reads as texture and never competes with text.
+// The wash is heavier in the top band and the footer, where every slide keeps its copy, than in the middle.
+const bgImg = (name, fallback, pos = "center") => {
+  if (!/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(ASSETS[name] || "")) return fallback;
+  const wash = (pct) => `color-mix(in srgb, ${fallback} ${pct}%, transparent)`;
+  const ramp = `linear-gradient(180deg, ${wash(86)} 0%, ${wash(86)} 26%, ${wash(72)} 36%, ${wash(72)} 70%, ${wash(86)} 82%)`;
+  return `${ramp}, url(${ASSETS[name]}) ${pos} / cover no-repeat, ${fallback}`;
+};
 const fmt = (n) => Number(n).toLocaleString("en-US");
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const safeImg = (u) => (typeof u === "string" && /^data:image\/(png|jpeg|gif|webp);base64,[A-Za-z0-9+/=]+$/.test(u) ? u : "");
 const AV = safeImg(D.viewer.avatar);
+// A link from page data becomes an href only as a GitHub repo page with an optional heading anchor.
+const safeRepoLink = (u) => (typeof u === "string" && /^https:\/\/github\.com\/[A-Za-z0-9][A-Za-z0-9-]{0,38}\/(?!\.{1,2}(?:#|$))[A-Za-z0-9._-]{1,100}(?:#[a-z0-9-]+)?$/.test(u) ? u : "");
 const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 const day = (iso) => { const [, m, d] = iso.split("-").map(Number); return `${d} ${MONTHS[m - 1]}`; };
 const dur = (h) => h * 60 < 1 ? "<1 min" : h < 1 ? `${Math.round(h * 60)} min` : h < 48 ? `${Math.round(h)} h` : `${Math.round(h / 24)} days`;
@@ -274,13 +350,16 @@ let hidePrivate = true;
 // A redacted story has no private details to reveal, so it always shows private repos as hidden.
 const isHidden = (repo) => repo && repo.private && (hidePrivate || D.redacted);
 const LOCK = `<svg viewBox="0 0 16 16" width="11" height="11" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.5" fill="currentColor"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>`;
-const t = D.totals, A = D.agents, CL = A.local?.claude, CX = A.local?.codex;
-const NAMES = { fix: "Hotfix", feat: "Feature Drop", refactor: "Clean Sweep", test: "Test Barrage", docs: "Docs Dump", chore: "Dependency Bump", revert: "Undo", other: "Wild Card" };
-const PLURAL = { fix: "fixes", feat: "features", refactor: "refactors", test: "tests", docs: "docs", chore: "chores", revert: "reverts", other: "unclassifiable" };
+const t = D.totals, A = D.agents, L = A.local || null;
+// A story for a past year says "in 2025", never "this year".
+const THIS_YEAR = String(D.calendar.today).startsWith(`${D.year}-`) ? "this year" : `in ${D.year}`;
+if (L) for (const k of ["prompts", "phrase", "subagents", "skills", "tokens"]) if (L[k]?.since === "this year") L[k].since = THIS_YEAR;
+// Agent names as copy: one or two harnesses by name, more as "your agents". Never an agent the user did not use.
+const agentsOf = (names) => (names.length === 1 ? esc(names[0]) : names.length === 2 ? `${esc(names[0])} and ${esc(names[1])}` : "your agents");
+const Agents = (names) => { const s = agentsOf(names); return s[0].toUpperCase() + s.slice(1); };
 // One punchline per stretch of the day, so the clock slide fits whoever opens it.
 const clockLine = (h) => h < 5 ? "Sleep is a suggestion." : h < 9 ? "Shipped before standup." : h < 12 ? "Coffee-powered merges." : h < 14 ? "Lunch is for people without PRs." : h < 17 ? "Post-lunch lock-in." : h < 20 ? "One more PR before dinner." : h < 22 ? "The evening shift is real." : "Ship now, sleep later.";
-const agentTag = A.pct >= 50 ? "Agent Whisperer" : A.pct >= 20 ? "Cyborg" : "Hand-Crafted";
-const sig = (color) => `<div class="sig"${color ? ` style="color:${color}"` : ""}><span>${AV ? `<img src="${AV}" alt="">` : ""}@${esc(D.viewer.login)} · Shipyear ${D.year}</span><em>npx shipyear</em></div>`;
+const sig = (color) => `<div class="sig"${color ? ` style="color:${color}"` : ""}><span>${AV ? `<img src="${AV}" alt="">` : ""}<b>@${esc(D.viewer.login)} · Shipyear ${D.year}</b></span><em>npx shipyear</em></div>`;
 
 let token = 0;
 function loop(draw) {
@@ -305,23 +384,53 @@ function container(g, x, y, w, h, col) {
   for (let k = x + 4; k < x + w - 3; k += 5) g.fillRect(k, y + 2, 1.6, h - 4);
 }
 
+// Drops rows from the end of a column until the rest fits its box, so a short slide shows fewer rows and never
+// clips one. Children that sel does not match are never dropped, and at least min children stay. Each call starts
+// from the children the box had on its first call, so a box that has grown gets its rows back. Returns whether
+// what is left fits.
+// Heights are computed heights: the entrance transforms do not change them, and unlike offsetHeight they are not
+// rounded, so a box that is exactly as tall as its rows does not lose one to rounding.
+function trimToFit(box, sel, min = 1) {
+  const all = (box.fitRows ||= [...box.children]);
+  all.forEach((k, i) => { if (k.parentNode !== box) box.insertBefore(k, all.slice(i + 1).find((n) => n.parentNode === box) || null); });
+  const px = (n, prop) => parseFloat(getComputedStyle(n)[prop]) || 0;
+  const room = px(box, "height") - px(box, "borderTopWidth") - px(box, "borderBottomWidth") - px(box, "paddingTop") - px(box, "paddingBottom"), gap = px(box, "rowGap");
+  for (;;) {
+    const kids = [...box.children], rows = box.querySelectorAll(sel);
+    const need = kids.reduce((h, k) => h + px(k, "height"), 0) + gap * (kids.length - 1);
+    if (need <= room + 0.5 || !rows.length || kids.length <= min) return need <= room + 0.5;
+    rows[rows.length - 1].remove();
+  }
+}
+// Shrinks one line of text until it fits its box, for values whose length the data decides (a login, a count).
+function fitText(n) {
+  if (!n || !(n.scrollWidth > n.clientWidth)) return;
+  n.style.fontSize = `${(parseFloat(getComputedStyle(n).fontSize) * n.clientWidth) / n.scrollWidth}px`;
+}
+
 const S = [];
 const add = (s) => S.push(s);
 
 // INTRO
+// The ring holds about 33 characters at full size. A longer login shrinks the type, and once that would be too
+// small to read the ring drops the login, which the footer still carries.
+const ringFit = Math.min(15, 395 / ((String(D.viewer.login).length + 17) * 0.8)), ringFs = ringFit >= 11.5 ? ringFit : 15;
+const ringText = `${ringFit >= 11.5 ? `@${esc(D.viewer.login).toUpperCase()} ✦ ` : ""}SHIPYEAR ${D.year}`;
 add({ id: "intro", bg: "var(--orange)", fg: "var(--ink)",
-  x: () => `I shipped ${fmt(t.merged)} PRs in ${D.year}. My agents kept the receipts.`,
+  x: () => `I ${t.merged ? `shipped ${nOf(t.merged, "PR", "PRs")}` : `opened ${nOf(t.opened, "PR", "PRs")}`} in ${D.year}.${A.prs || L ? " My agents kept the receipts." : ""}`,
   html: () => `
   <canvas class="fill" id="c"></canvas>
-  <div class="copy t"><p class="k in">Shipyear ${D.year}</p></div>
-  <div class="badge pop" style="--d:1;top:34%;width:46cqw">
-    <svg viewBox="0 0 300 300" aria-hidden="true" style="overflow:visible"><defs><path id="ring" d="M 22 150 A 128 128 0 0 1 278 150"/></defs>
-      <text font-family="JetBrains Mono, monospace" font-size="15" font-weight="700" fill="#11142A"><textPath href="#ring" startOffset="50%" text-anchor="middle" letter-spacing="3">@${esc(D.viewer.login).toUpperCase()} ✦ SHIPYEAR ${D.year}</textPath></text></svg>
-    <div class="av">${AV ? `<img src="${AV}" alt="">` : ""}</div>
-  </div>
-  <div class="copy b" style="bottom:auto;top:57cqh">
-    <p class="h lg in" style="--d:3">You shipped ${fmt(t.merged)} PRs this year.</p>
-    <p class="h md in" style="--d:4;opacity:.75">Here's what you and your agents got up to.</p>
+  <div class="flow" style="bottom:20cqh">
+    <div class="copy t"><p class="k in">Shipyear ${D.year}</p></div>
+    <div class="mid c"><div class="badge pop" style="--d:1">
+      <svg viewBox="0 0 300 300" aria-hidden="true" style="overflow:visible"><defs><path id="ring" d="M 22 150 A 128 128 0 0 1 278 150"/></defs>
+        <text font-family="JetBrains Mono, monospace" font-size="${ringFs}" font-weight="700" fill="#11142A"><textPath href="#ring" startOffset="50%" text-anchor="middle" letter-spacing="${ringFs * 0.2}">${ringText}</textPath></text></svg>
+      <div class="av">${AV ? `<img src="${AV}" alt="">` : ""}</div>
+    </div></div>
+    <div class="copy b">
+      <p class="h lg in" style="--d:3">You ${t.merged ? `shipped ${nOf(t.merged, "PR", "PRs")}` : `opened ${nOf(t.opened, "PR", "PRs")}`} ${THIS_YEAR}.</p>
+      <p class="h md in" style="--d:4;opacity:.75">${A.prs || L ? "Here's what you and your agents got up to." : "Here's how it went."}</p>
+    </div>
   </div>${sig()}`,
   enter(el) {
     const { g, W, H } = canvas(el, "#c");
@@ -338,61 +447,206 @@ add({ id: "intro", bg: "var(--orange)", fg: "var(--ink)",
     });
   } });
 
+// Ring arcs in degrees clockwise from 12 o'clock. A segment under MIN_SWEEP is widened so it stays
+// visible, and the extra comes out of the larger segments in proportion to their size. The unlabelled
+// no-agent segment is turned to face the bottom, where the body copy sits, so labels get open space.
+const MIN_SWEEP = 6;
+function ringArcs(ring) {
+  const total = ring.reduce((t, s) => t + s.n, 0);
+  if (!total) return [];
+  const raw = ring.map((s) => (s.n / total) * 360);
+  const lift = raw.reduce((t, d) => t + Math.max(0, MIN_SWEEP - d), 0);
+  const roomy = raw.reduce((t, d) => t + (d > MIN_SWEEP ? d : 0), 0);
+  let start = 0;
+  const arcs = ring.map((s, i) => {
+    const sweep = raw[i] > MIN_SWEEP ? raw[i] - lift * (raw[i] / roomy) : MIN_SWEEP;
+    const arc = { ...s, start, sweep, mid: start + sweep / 2 };
+    start += sweep;
+    return arc;
+  });
+  const none = arcs.find((a) => a.kind === "none");
+  const turn = none && none.sweep < 360 ? 180 - none.mid : 0;
+  return arcs.map((a) => ({ ...a, start: a.start + turn, mid: a.mid + turn }));
+}
+const SIGNED_COLS = [["var(--orange)", "var(--ink)"], ["var(--pink)", "var(--ink)"], ["var(--mint)", "var(--ink)"], ["var(--cobalt)", "var(--cream)"]];
+// The pill sits just outside the ring's outer edge (162 of 400) and grows away from the centre.
+const LABEL_R = 43;
+function ringLabelPos(mid) {
+  const sin = Math.sin((mid * Math.PI) / 180), cos = Math.cos((mid * Math.PI) / 180);
+  return `left:${50 + LABEL_R * sin}%;top:${50 - LABEL_R * cos}%;translate:${-50 + 50 * sin}% ${-50 - 50 * cos}%`;
+}
+// Starts each pill on its segment's midpoint ray, just clear of the ring, then tries the shortest moves
+// along the ring and outward until it is inside the slide and clear of the copy and the bigger pills. Each copy
+// block's whole rectangle is blocked, and so is every line of copy and footer, measured minus its entrance transform.
+function settleLabels(el) {
+  const slide = el.getBoundingClientRect(), pad = slide.width * 0.03;
+  const ring = el.querySelector(".orbit .ring").getBoundingClientRect();
+  const cx = ring.x + ring.width / 2, cy = ring.y + ring.height / 2, clear = (ring.width * 162) / 400 + 6;
+  const lines = (n) => {
+    const tf = getComputedStyle(n).transform, m = tf === "none" ? { e: 0, f: 0 } : new DOMMatrix(tf);
+    const range = document.createRange(); range.selectNodeContents(n);
+    return [...range.getClientRects()].map((r) => new DOMRect(r.x - m.e, r.y - m.f, r.width, r.height));
+  };
+  const hit = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+  const offRing = (b) => Math.hypot(Math.max(b.left - cx, 0, cx - b.right), Math.max(b.top - cy, 0, cy - b.bottom)) >= clear;
+  const blocked = [...el.querySelectorAll(".copy .in, .sig")].flatMap(lines).concat([...el.querySelectorAll(".copy")].map((n) => n.getBoundingClientRect()));
+  for (const pill of el.querySelectorAll(".rl")) {
+    const r = pill.getBoundingClientRect(), a = (Number(pill.dataset.mid) * Math.PI) / 180, step = r.height / 2;
+    const out = [Math.sin(a), -Math.cos(a)], along = [Math.cos(a), Math.sin(a)];
+    const box = (x, y) => new DOMRect(Math.min(Math.max(x - r.width / 2, slide.left + pad), slide.right - pad - r.width), y - r.height / 2, r.width, r.height);
+    // box() clamps to the slide, so beside the ring on a narrow slide a wide pill may never clear it.
+    let d = clear;
+    for (let i = 0; i < 200 && !offRing(box(cx + out[0] * d, cy + out[1] * d)); i++) d += 2;
+    const [bx, by] = [cx + out[0] * d, cy + out[1] * d];
+    const moves = [];
+    for (let k = -10; k <= 10; k++) for (let j = 0; j <= 8; j++) moves.push([k, j]);
+    moves.sort((p, q) => Math.hypot(...p) - Math.hypot(...q));
+    const tries = moves.map(([k, j]) => box(bx + (along[0] * k + out[0] * j) * step, by + (along[1] * k + out[1] * j) * step));
+    const fits = (b) => b.top >= slide.top + pad && b.bottom <= slide.bottom - pad && offRing(b) && !blocked.some((o) => hit(o, b));
+    const best = tries.find(fits) ?? tries[0];
+    pill.style.marginLeft = `${best.x - r.x}px`; pill.style.marginTop = `${best.y - r.y}px`;
+    blocked.push(best);
+  }
+}
+
 // AGENTS: signed by the agent, or opened soon after you prompted an agent in that repo
-if (A.prs || CL || CX) add({ id: "agents", bg: bgImg("agents-bg", "var(--ink)"), fg: "var(--cream)",
-  x: () => `${A.pct}% of my PRs in ${D.year} had an AI agent in the loop.${CL ? ` Claude Code spawned ${fmt(CL.subagentRuns)} subagents in the last 30 days alone.` : ""}`,
+const SUB = L?.subagents, subSince = SUB?.since ? ` ${SUB.since}` : "";
+const spawned = () => `${Agents(SUB.by)} spawned ${SUB.n === 1 ? "1 subagent" : `${fmt(SUB.n)} subagents`}`;
+if (A.prs || L) add({ id: "agents", bg: bgImg("agents-bg", "var(--ink)"), fg: "var(--cream)", sigBg: "var(--ink)",
+  x: () => `${A.pct}% of my PRs in ${D.year} had an AI agent in the loop.${SUB ? ` ${spawned()}${subSince ? `${subSince} alone` : ""}.` : ""}`,
   html: () => {
-  const pct = A.pct, R = 150, Cc = 2 * Math.PI * R;
+  const pct = A.pct, R = 150, Cc = 2 * Math.PI * R, DRAW = 1.6;
+  let signedIdx = 0;
+  const arcs = ringArcs(A.ring || []).map((a) => {
+    const [bg, fg] = a.kind === "signed" ? SIGNED_COLS[signedIdx++] : a.kind === "prompted" ? ["var(--cream)", "var(--ink)"] : [null, null];
+    const text = a.kind === "signed" ? `${fmt(a.n)} signed by ${esc(a.agent)}` : a.kind === "prompted" ? `${fmt(a.n)} prompted, not signed` : null;
+    return { ...a, bg, fg, text, t: (DRAW * a.sweep) / 360 };
+  });
+  arcs.reduce((at, a) => { a.d = at; return at + a.t; }, 0.5);
+  const shown = arcs.filter((a) => a.bg);
+  const segs = shown.map((a) => `<circle class="seg" cx="200" cy="200" r="${R}" fill="none" stroke-width="24" style="stroke:${a.bg};stroke-dasharray:${(Cc * a.sweep) / 360} ${(Cc * (360 - a.sweep)) / 360};stroke-dashoffset:${(-Cc * a.start) / 360};--d:${a.d}s;--t:${a.t}s"/>`).join("");
+  const pills = [...shown].sort((a, b) => b.n - a.n).map((a) => `<div class="rl" data-mid="${a.mid}" style="${ringLabelPos(a.mid)};background:${a.bg};color:${a.fg};--d:${a.d + a.t}s">${a.text}</div>`).join("");
   return `
   <canvas class="fill" id="c"></canvas>
-  <div class="copy t" style="right:48cqw"><p class="k in">Who wrote your PRs</p><p class="h mega in" style="--d:1;color:var(--butter)">${pct}%</p><p class="h md in" style="--d:2">of your PRs had an AI agent in the loop.</p></div>
-  <div class="orbit">
-    <svg class="ring" viewBox="0 0 400 400"><circle cx="200" cy="200" r="${R}" fill="none" stroke="rgba(242,236,221,.14)" stroke-width="24"/>
-      <circle cx="200" cy="200" r="${R}" fill="none" stroke="#FFD84D" stroke-width="24" stroke-linecap="round" stroke-dasharray="${Cc}" stroke-dashoffset="${Cc}" transform="rotate(-90 200 200)"><animate attributeName="stroke-dashoffset" to="${Cc * (1 - pct / 100)}" dur="1.6s" begin=".5s" fill="freeze" calcMode="spline" keySplines=".2 .9 .2 1" keyTimes="0;1"/></circle></svg>
-    <div class="av">${AV ? `<img src="${AV}" alt="">` : ""}</div>
-    ${A.by[0] ? `<div class="sat"><div>${fmt(A.by[0].n)} signed by ${esc(A.by[0].agent)}</div></div>` : ""}
-    ${A.by[1] ? `<div class="sat two"><div>${fmt(A.by[1].n)} signed by ${esc(A.by[1].agent)}</div></div>` : ""}
-  </div>
-  <div class="copy b">
-    <p class="p in" style="--d:4"><b>${A.signedPct}%</b> are signed by the agent itself. ${A.inLoopOnly ? `The rest were opened within 8 hours of you prompting an agent in that repo.` : ""}</p>
-    ${CL && CL.subagentRuns ? `<p class="p in" style="--d:5">Claude Code spawned <b>${fmt(CL.subagentRuns)}</b> subagents in the last 30 days. Each dot is one.</p>` : ""}
-    ${pct < 100 ? `<span class="punch in" style="--d:6">The other ${100 - pct}% were artisanal.</span>` : ""}
+  <div class="flow">
+    <div class="copy t"><p class="k in">Who wrote your PRs</p>
+      <div style="display:flex;align-items:flex-end;gap:3cqw"><p class="h mega in" style="--d:1;color:var(--butter)">${pct}%</p><p class="h md in" style="--d:2;padding-bottom:1.4cqw">of your PRs had an AI agent in the loop.</p></div></div>
+    <div class="mid c"><div class="orbit">
+      <svg class="ring" viewBox="0 0 400 400"><circle cx="200" cy="200" r="${R}" fill="none" stroke="rgba(242,236,221,.14)" stroke-width="24"/>
+        <g transform="rotate(-90 200 200)">${segs}</g></svg>
+      <div class="av">${AV ? `<img src="${AV}" alt="">` : ""}</div>
+      ${pills}
+    </div></div>
+    <div class="copy b" style="background:var(--ink);border-radius:14px;padding:1.4cqh 2.4cqw;margin:0 -2.4cqw">
+      <p class="p in" style="--d:4;max-width:none"><b>${A.signedPct}%</b> were signed by the agent.${A.inLoopOnly ? ` The rest were opened within 8 hours of you prompting one in the same repo.` : ""}${A.logsFrom ? ` Logs start ${esc(A.logsFrom)}, so earlier PRs only count if signed.` : ""}</p>
+      ${SUB ? `<p class="p in" style="--d:5;max-width:none">${Agents(SUB.by)} spawned <b>${fmt(SUB.n)}</b> ${SUB.n === 1 ? "subagent" : "subagents"}${esc(subSince)}. Each dot is one.</p>` : ""}
+      ${pct < 100 ? `<span class="punch in" style="--d:6">The other ${100 - pct}% were artisanal.</span>` : ""}
+    </div>
   </div>${sig()}`;
 }, enter(el) {
-  const { g, W, H } = canvas(el, "#c"), n = Math.min(1500, CL?.subagentRuns || 400), cx = W - W * 0.17 - W * 0.2, cy = H * 0.52;
-  const P = Array.from({ length: n }, (_, i) => ({ r: W * 0.26 + rnd(i) * W * 0.2, a: rnd(i + 1) * 6.283, s: 0.00008 + rnd(i + 2) * 0.00025, z: 0.8 + rnd(i + 3) * 1.6 }));
+  settleLabels(el);
+  // The dots orbit the ring wherever the layout put it, and are only drawn below the headline. The body copy
+  // sits on a solid panel above the canvas, so no dot runs through text.
+  const { g, W, H } = canvas(el, "#c"), n = Math.min(1500, SUB?.n || 400);
+  const slide = el.getBoundingClientRect(), ring = el.querySelector(".orbit .ring").getBoundingClientRect();
+  const cx = ring.x + ring.width / 2 - slide.x, cy = ring.y + ring.height / 2 - slide.y, top = el.querySelector(".copy.t").getBoundingClientRect().bottom - slide.y + 4;
+  const P = Array.from({ length: n }, (_, i) => ({ r: ring.width * (0.6 + rnd(i) * 0.55), a: rnd(i + 1) * 6.283, s: 0.00008 + rnd(i + 2) * 0.00025, z: 0.8 + rnd(i + 3) * 1.6 }));
   loop((ms) => {
     g.clearRect(0, 0, W, H); const k = ease(ms / 2000);
+    g.save(); g.beginPath(); g.rect(0, top, W, H - top); g.clip();
     for (const p of P) { const a = p.a + ms * p.s; g.fillStyle = `rgba(242,236,221,${0.2 + 0.35 * (p.z - 0.8)})`; g.fillRect(cx + Math.cos(a) * p.r * k, cy + Math.sin(a) * p.r * 0.9 * k, p.z, p.z); }
+    g.restore();
   });
 } });
 
 // PROMPTS
-if (CL && CL.prompts.total) add({ id: "prompts", bg: "var(--lilac)", fg: "var(--ink)",
-  x: () => { const w = CL.prompts.words; return `Things I said to Claude this year: "please" ×${fmt(w.please)}, "wtf" ×${fmt(w.wtf)}, "bro" ×${fmt(w.bro)}.`; },
-  html: () => {
-  const w = CL.prompts.words;
-  const mine = [["please", w.please], ["thanks", w.thanks], ["wtf", w.wtf], ["bro", w.bro], ["f***", w.swears, "swear words, all kinds"]].filter((x) => x[1] > 0);
-  if (CL.prompts.topRepeat) mine.push([CL.prompts.topRepeat.text, CL.prompts.topRepeat.count, "your most-sent message"]);
+// One bubble per thing the user said, most-said first, then the agent's catchphrase. Rows are [who, text, count, note].
+// P sums every harness's typed prompts; PH is the main harness's own catchphrase count.
+const P = L?.prompts?.since ? L.prompts : null, PH = L?.phrase, TO = P ? agentsOf(P.by) : "";
+function promptBubbles() {
+  const w = P.words;
+  const mine = [["please", w.please], ["thanks", w.thanks], ["wtf", w.wtf], ["bro", w.bro], ["f***", w.swears, "swear words"]].filter((x) => x[1] > 0)
+    .map(([text, n, kind]) => [text, n, `${kind ? `${kind}, ` : ""}said ${n === 1 ? "once" : `${fmt(n)} times`}`]);
+  if (P.topRepeat) mine.push([P.topRepeat.text, P.topRepeat.count, "your most-sent message"]);
   mine.sort((a, b) => b[1] - a[1]);
   const b = mine.slice(0, 6).map(([text, n, note]) => ["me", text, n, note]);
-  if (CL.absolutelyRight) b.push(["ai", "You're absolutely right!", CL.absolutelyRight, "Claude, last 30 days"]);
+  if (PH) b.push(["ai", PH.text, PH.n, `${PH.by}${PH.since ? `, ${PH.since}` : ""}`]);
+  return b;
+}
+if (P && P.total && promptBubbles().length) add({ id: "prompts", bg: "var(--lilac)", fg: "var(--ink)",
+  x: () => {
+    const said = promptBubbles().filter(([who]) => who === "me").slice(0, 3).map(([, text, n]) => `"${text}" ×${fmt(n)}`);
+    return said.length ? `Things I said to ${TO} ${P.since}: ${said.join(", ")}.` : `${nOf(P.total, "prompt", "prompts")} to ${TO} ${P.since}.`;
+  },
+  html: () => {
+  const b = promptBubbles();
   return `
-  <div class="copy t"><p class="k in">You vs Claude</p><p class="h lg in" style="--d:1">Your favourite things to say to Claude.</p>
-    <p class="p in" style="--d:2"><b>${fmt(CL.prompts.total)}</b> prompts and <b>${fmt(CL.prompts.images)}</b> screenshots this year.</p></div>
-  <div class="chatwin pop" style="--d:1">
-    <div class="chathead"><span class="cav">✳</span><span><b>Claude</b><small>A limited vocabulary.</small></span></div>
-    <div class="chat">${b.map(([who, text, n, note], i) => `<div class="bub ${who}" style="--d:${i + 2}">${esc(text)}${note ? `<small>${esc(note)}</small>` : ""}<span class="x">×${fmt(n)}</span></div>`).join("")}</div>
-    <div class="chatin"><span>Reply to Claude...</span><i>↑</i></div>
+  <div class="flow">
+    <div class="copy t"><p class="k in">You vs ${TO}</p><p class="h lg in" style="--d:1">Your favourite things to say to ${TO}.</p>
+      <p class="p in" style="--d:2"><b>${fmt(P.total)}</b> ${P.total === 1 ? "prompt" : "prompts"}${P.images ? ` and <b>${fmt(P.images)}</b> ${P.images === 1 ? "screenshot" : "screenshots"}` : ""} ${esc(P.since)}.</p></div>
+    <div class="chatwin pop mid" style="--d:1">
+      <div class="chathead"><span class="cav">${P.by.length === 1 && P.by[0] === "Claude Code" ? "✳" : "&gt;_"}</span><span><b>${Agents(P.by)}</b><small>A limited vocabulary.</small></span></div>
+      <div class="chat">${b.map(([who, text, n, note], i) => `<div class="bub ${who}" style="--d:${i + 2}"><span class="x">×${fmt(n)}</span>${esc(text)}${note ? `<small>${esc(note)}</small>` : ""}</div>`).join("")}</div>
+      <div class="chatin"><span>Reply to ${TO}...</span><i>↑</i></div>
+    </div>
   </div>${sig()}`;
+}, enter(el) {
+  // The bubbles are sorted by count, so a short window loses the least-said ones and keeps the agent's reply. A
+  // window too short for one of each keeps the user's, which is what the headline promises.
+  // On entry the bubbles arrive one by one. After a resize the ones that come back arrive together.
+  const chat = el.querySelector(".chat"), ai = chat.querySelector(".bub.ai");
+  const fit = (stagger) => {
+    if (!trimToFit(chat, ".bub.me", ai ? 2 : 1) && ai && chat.children.length > 1) ai.remove();
+    [...chat.children].forEach((b, i) => b.style.setProperty("--d", stagger ? i + 2 : 0));
+  };
+  fit(true);
+  // The player follows the browser window, and how many bubbles fit follows the player. An observer reports once
+  // as soon as it starts, with the size the slide already has, which is not a resize.
+  let w = el.clientWidth, h = el.clientHeight, timer;
+  new ResizeObserver(() => {
+    if (el.clientWidth === w && el.clientHeight === h) return;
+    w = el.clientWidth; h = el.clientHeight;
+    clearTimeout(timer); timer = setTimeout(() => el.isConnected && fit(false), 120);
+  }).observe(el);
 } });
 
+// TOKENS: every token the agents read or wrote, split the way the logs split it. A bar segment and its legend row
+// come from the same entry, in the same order, and the entries add up to the headline.
+const TK = L?.tokens?.since && L.tokens.total > 0 ? L.tokens : null;
+const tokenParts = () => [
+  ["Re-read from cache", TK.cacheRead, "var(--ink)"],
+  ["New input", TK.input + TK.cacheWrite, "var(--cobalt)"],
+  ["Written by the model", TK.output, "var(--orange)"],
+  ["No split in the logs", TK.unsplit, "var(--pink)"],
+].filter(([, n]) => n > 0);
+// Each agent's own start day, listed only when they differ: the headline's day is the earliest of them, and an
+// agent whose logs start later was not counted before its own.
+const tokenStarts = () => {
+  const starts = (TK.starts || []).filter((s) => s && s.since).map((s) => `${s.name} ${s.since === "this year" ? THIS_YEAR : s.since}`);
+  return new Set((TK.starts || []).map((s) => s && s.since)).size > 1 ? starts : [];
+};
+if (TK) add({ id: "tokens", bg: "var(--red)", fg: "var(--ink)",
+  x: () => `I put ${nOf(TK.total, "token", "tokens")} through ${tokenStarts().length ? tokenStarts().join(", ") : `${TK.by.length > 2 ? "my agents" : agentsOf(TK.by)} ${TK.since}`}. ${TK.line}`,
+  html: () => `
+  <div class="flow">
+    <div class="copy t"><p class="k in" style="opacity:1">Token spend</p><p class="h mega in" style="--d:1">${count(TK.total)}</p>
+      <p class="h md in" style="--d:2">${TK.total === 1 ? "token" : "tokens"} read and written by ${agentsOf(TK.by)} ${esc(TK.since)}.</p></div>
+    <div class="mid panel tokens in" style="--d:3;--rows:${tokenParts().length + (tokenStarts().length ? 1 : 0)}">
+      <div class="tbar">${tokenParts().map(([, n, col]) => `<i style="width:${(n / TK.total) * 100}%;background:${col}"></i>`).join("")}</div>
+      ${tokenParts().map(([label, n, col]) => `<div class="trw"><i style="background:${col}"></i><span>${label}</span><b>${fmt(n)}</b></div>`).join("")}
+      ${tokenStarts().length ? `<p class="tnote">${tokenStarts().map(esc).join(" · ")}</p>` : ""}
+    </div>
+    <div class="copy b" style="margin-top:auto"><p class="p in" style="--d:5;max-width:none;text-wrap:balance">${esc(TK.line)}</p><span class="punch in" style="--d:6">${esc(TK.tail)}</span></div>
+  </div>${sig()}`,
+  // The display face draws wider letters at smaller sizes, so one shrink can leave a long count a little too wide.
+  enter(el) { const n = el.querySelector(".mega"); fitText(n); fitText(n); },
+});
+
 // SKILLS: credited to whoever published them
-const SB = CL?.skillBoard;
+const SB = L?.skills;
 if (SB && SB.top.length) add({ id: "skills", bg: bgImg("skills-bg", "var(--mint)"), fg: "var(--ink)",
   x: () => {
-    const ext = SB.publishers.filter((p) => !p.mine).map((p) => p.id);
-    return `The skills that did my work in ${D.year}: ${SB.top.slice(0, 3).map((s) => s.name + (s.publisher.mine ? "" : ` (${s.publisher.id})`)).join(", ")}.${ext.length ? ` Shout-out to ${ext.join(" and ")}.` : ""}`;
+    return `The skills that did my work ${SB.since || `in ${D.year}`}: ${SB.top.slice(0, 3).map((s) => s.name + (s.publisher.mine ? "" : ` (${s.publisher.id})`)).join(", ")}.`;
   },
   html: () => {
   const max = Math.max(1, ...SB.top.map((s) => s.uses));
@@ -401,57 +655,92 @@ if (SB && SB.top.length) add({ id: "skills", bg: bgImg("skills-bg", "var(--mint)
   const avatarOf = (p) => (p.mine ? AV : safeImg(p.avatar));
   const label = (p) => (p.mine ? "yours" : esc(p.id));
   const ext = SB.publishers.filter((p) => !p.mine);
+  // A row carries its publisher's pill only when the skill is someone else's, and a publisher's chip carries a
+  // colour swatch only while one of its bars is on screen.
+  const rows = SB.top.slice(0, 5), pubIdx = (p) => SB.publishers.findIndex((q) => q.id === p.id);
   return `
-  <div class="copy t"><p class="k in">Your agent's favourite skills</p><p class="h lg in" style="--d:1">The skills that did the work.</p>
-    <p class="p in" style="--d:2">Ranked by uses: Claude reaching for them, plus you typing /skill.</p></div>
-  <div style="position:absolute;left:6cqw;right:6cqw;top:27cqh;display:grid;gap:1.2cqh">
-    ${SB.top.slice(0, 5).map((s, i) => { const bg = colorOf[s.publisher.id] || "#F2ECDD", dark = bg === "#11142A" || bg === "#2747FF";
-      return `<div class="srow in" style="--d:${i + 3}"><div class="slab"><span class="who"><span class="sname">${esc(s.name)}</span><span class="pub">${avatarOf(s.publisher) ? `<img src="${avatarOf(s.publisher)}" alt="">` : ""}${label(s.publisher)}</span></span><b>${fmt(s.uses)}</b></div><div class="crate" style="width:${Math.max(2, (s.uses / max) * 100)}%;background:${bg};padding:0;height:1.6cqh"></div></div>`; }).join("")}
-  </div>
-  <div class="copy b">
-    <p class="k in" style="--d:9">Built by</p>
-    <div class="pubs">${SB.publishers.map((p, i) => `<span class="pub pop" style="--d:${i + 10}">${avatarOf(p) ? `<img src="${avatarOf(p)}" alt="">` : ""}${label(p)}<small>${p.skills} skills · ${fmt(p.uses)} uses</small></span>`).join("")}</div>
-    ${ext.length ? `<span class="punch in" style="--d:14">Shout-out to ${esc(ext[0].id)}</span>` : ""}
+  <div class="flow">
+    <div class="copy t"><p class="k in">Your agent's favourite skills</p><p class="h lg in" style="--d:1">The skills that did the work.</p>
+      <p class="p in" style="--d:2">Ranked by uses${SB.since ? ` ${esc(SB.since)}` : ""}: ${agentsOf(SB.by)} reaching for them, plus you asking for them by name.</p></div>
+    <div class="mid panel skills" style="max-height:${rows.length * 9 + 4}cqh">
+      ${rows.map((s, i) => { const bg = colorOf[s.publisher.id] || "#F2ECDD";
+        return `<div class="srow in" data-pub="${pubIdx(s.publisher)}" style="--d:${i + 3}"><div class="slab"><span class="who"><span class="sname">${esc(s.name)}</span>${s.publisher.mine ? "" : `<span class="pub">${avatarOf(s.publisher) ? `<img src="${avatarOf(s.publisher)}" alt="">` : ""}${label(s.publisher)}</span>`}</span><b>${fmt(s.uses)}</b></div><div class="crate" style="width:${Math.max(2, (s.uses / max) * 100)}%;background:${bg};"></div></div>`; }).join("")}
+    </div>
+    <div class="copy b" style="margin-top:auto">
+      <p class="k in" style="--d:9">Built by</p>
+      <div class="pubs">${SB.publishers.map((p, i) => `<span class="pub pop" data-pub="${i}" style="--d:${i + 10}">${avatarOf(p) ? `<img src="${avatarOf(p)}" alt="">` : ""}${rows.some((s) => s.publisher.id === p.id) ? `<i class="sw" style="background:${colorOf[p.id]}"></i>` : ""}${label(p)}<small>${fmt(p.skills)} ${p.skills === 1 ? "skill" : "skills"} · ${fmt(p.uses)} ${p.uses === 1 ? "use" : "uses"}</small></span>`).join("")}</div>
+    </div>
   </div>${sig()}`;
+}, enter(el) {
+  trimToFit(el.querySelector(".skills"), ".srow");
+  const shown = new Set([...el.querySelectorAll(".srow")].map((r) => r.dataset.pub));
+  for (const p of el.querySelectorAll(".pubs .pub")) if (!shown.has(p.dataset.pub)) p.querySelector(".sw")?.remove();
 } });
+
+// Lefts for a row of labels that each want to start at lefts[i]: a label that would meet the one before it moves
+// right, and one pushed past hi pulls the ones before it back, all kept between lo and hi with gap between them.
+function settleRow(lefts, widths, lo, hi, gap) {
+  const out = lefts.map((x) => Math.max(lo, x));
+  for (let i = 1; i < out.length; i++) out[i] = Math.max(out[i], out[i - 1] + widths[i - 1] + gap);
+  for (let i = out.length - 1; i >= 0; i--) out[i] = Math.min(out[i], (i === out.length - 1 ? hi : out[i + 1] - gap) - widths[i]);
+  return out;
+}
 
 // SLOP: the periodic table of AI writing tells found in your PR descriptions
 const plural = (w) => (/"$/.test(w) ? w : /(x|sh|ch|s)$/.test(w) ? w + "es" : w + "s");
 const TELLS = (D.slop.tells || []).slice().sort((a, b) => b.n - a.n).slice(0, 6);
+// Tile glyphs are flat, one-colour marks. Emoji tells get a drawn or text stand-in so no tile shows a colour emoji.
+const FLAT_GLYPH = {
+  "🤖": `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="11" y="2" width="2" height="4"/><circle cx="12" cy="2.6" r="1.9"/><path fill-rule="evenodd" d="M6 6h12a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V9a3 3 0 0 1 3-3zm1 5v3h3v-3zm7 0v3h3v-3zm-6 6v1.6h8V17z"/></svg>`,
+  "✅": "✓",
+};
 if (TELLS.length) add({ id: "slop", bg: "var(--cream)", fg: "var(--ink)",
-  x: () => `The periodic table of my PR descriptions this year: ${TELLS.slice(0, 3).map((x) => `${fmt(x.n)} ${x.n === 1 ? x.name : plural(x.name)}`).join(", ")}. I'm not saying a model wrote them.`,
+  x: () => `The periodic table of my PR descriptions ${THIS_YEAR}: ${TELLS.slice(0, 3).map((x) => `${fmt(x.n)} ${x.n === 1 ? x.name : plural(x.name)}`).join(", ")}. I'm not saying a model wrote them.`,
   html: () => {
-  const total = TELLS.reduce((s, x) => s + x.n, 0), per1k = (total / Math.max(1, D.slop.descWords)) * 1000;
-  const verdict = per1k < 4 ? "Human" : per1k < 15 ? "Suspicious" : "Clanker";
-  const cols = ["#FF5B1F", "#FFD84D", "#7CE0A3", "#FF9BC2", "#2747FF", "#E9E3FF"];
+  const { per1k, verdict, fill, zones } = D.slop.meter;
+  const cols = ["#FF5B1F", "#FFD84D", "#7CE0A3", "#FF9BC2", "#2747FF", "#E9E3FF"], tableRows = Math.ceil(TELLS.length / 3);
   return `
-  <div class="copy t"><p class="k in">The slop-o-meter</p><p class="h lg in" style="--d:1">The periodic table of slop.</p>
-    <p class="p in" style="--d:2">The tells a model leaves behind, counted across your PR descriptions.</p></div>
-  <div class="ptable">${TELLS.map((x, i) => `<div class="el pop" style="--d:${i + 3};background:${cols[i]};${cols[i] === "#2747FF" ? "color:#F2ECDD" : ""}">
-      <span class="z">${fmt(x.n)}</span><span class="g">${esc(x.glyph)}</span><b>${esc(x.sym)}</b><span class="nm">${esc(x.n === 1 ? x.name : plural(x.name))}</span></div>`).join("")}</div>
-  <div class="copy b">
-    <div class="in" style="--d:10;display:grid;gap:4px"><div class="meter"><i style="--w:${Math.min(100, Math.max(6, (per1k / 25) * 100))}%"></i></div><div class="legend" style="justify-content:space-between"><span>human</span><span>suspicious</span><span>clanker</span></div></div>
-    <span class="punch in" style="--d:11">Verdict: ${verdict}. ${per1k.toFixed(0)} tells per 1,000 words.</span>
+  <div class="flow">
+    <div class="copy t"><p class="k in">The slop-o-meter</p><p class="h lg in" style="--d:1">The periodic table of slop.</p>
+      <p class="p in" style="--d:2">The tells a model leaves behind, counted across your PR descriptions.</p></div>
+    <div class="mid ptable" style="flex:0 1 calc(${tableRows * 29.7 + (tableRows - 1) * 1.6}cqw + 5px)">${TELLS.map((x, i) => `<div class="el pop" style="--d:${i + 3};background:${cols[i]};${cols[i] === "#2747FF" ? "color:#F2ECDD" : ""}">
+        <span class="z">${fmt(x.n)}</span><span class="g">${FLAT_GLYPH[x.glyph] || esc(x.glyph)}</span><b>${esc(x.sym)}</b><span class="nm">${esc(x.n === 1 ? x.name : plural(x.name))}</span></div>`).join("")}</div>
+    <div class="copy b" style="margin-top:auto">
+      ${verdict ? `<div class="in" style="--d:10;--w:${fill}%;position:relative;display:grid;gap:4px;padding-top:10px"><u class="mp"></u><div class="meter"><i style="--w:${fill}%"></i>${zones.slice(1).map((z) => `<b style="left:${z.from}%"></b>`).join("")}</div><div class="legend mzones">${zones.map((z) => `<span style="left:${(z.from + z.to) / 2}%">${esc(z.label)}</span>`).join("")}</div></div>
+      <span class="punch in" style="--d:11">Verdict: ${esc(verdict)}. ${per1k.toFixed(0)} tells per 1,000 words.</span>` : `<span class="punch in" style="--d:10">Too few words for a verdict. Suspiciously concise.</span>`}
+    </div>
   </div>${sig()}`;
+}, enter(el) {
+  const spans = [...el.querySelectorAll(".mzones span")], box = el.querySelector(".mzones")?.getBoundingClientRect(), gap = 8;
+  if (!box) return;
+  const r = spans.map((n) => n.getBoundingClientRect()), left = settleRow(r.map((x) => x.left), r.map((x) => x.width), box.left, box.right, gap);
+  spans.forEach((n, i) => (n.style.marginLeft = `${left[i] - r[i].left}px`));
 } });
 
 // BOTS
-if (D.bots.comments) add({ id: "bots", bg: bgImg("bots-bg", "var(--cobalt)", "center bottom"), fg: "var(--cream)",
-  x: () => { const tot = D.bots.comments + D.bots.humanComments; return `${Math.round((D.bots.comments / Math.max(1, tot)) * 100)}% of the comments on my PRs this year came from bots.${D.bots.top[0] ? ` My most engaged colleague is ${D.bots.top[0].login}.` : ""}`; },
+if (D.bots.comments) add({ id: "bots", bg: bgImg("bots-bg", "var(--cobalt)", "center bottom"), fg: "var(--cream)", sigBg: "var(--cobalt)",
+  x: () => `${D.bots.share.label} of the comments and reviews on my PRs ${THIS_YEAR} came from bots.${D.bots.top[0] ? ` My most engaged colleague is ${D.bots.top[0].login}.` : ""}`,
   html: () => {
-  const total = D.bots.comments + D.bots.humanComments, botCells = total ? Math.round((D.bots.comments / total) * 100) : 0;
+  const { label, cells } = D.bots.share;
   const robot = `<svg viewBox="0 0 24 24"><line x1="12" y1="2" x2="12" y2="6" stroke="#FFD84D" stroke-width="2"/><circle cx="12" cy="2.5" r="1.8" fill="#FFD84D"/><rect x="3" y="6" width="18" height="15" rx="3" fill="#FFD84D"/><rect x="7" y="11" width="3" height="3" fill="#2747FF"/><rect x="14" y="11" width="3" height="3" fill="#2747FF"/><rect x="8" y="17" width="8" height="1.6" fill="#2747FF"/></svg>`;
   const human = `<svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="9" fill="#F2ECDD"/><circle cx="9" cy="12" r="1.3" fill="#2747FF"/><circle cx="15" cy="12" r="1.3" fill="#2747FF"/><path d="M8.5 16 q3.5 3 7 0" stroke="#2747FF" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg>`;
   return `
-  <div class="copy t"><p class="k in">Your PR reviewers</p><p class="h mega in" style="--d:1">${botCells}%</p><p class="h md in" style="--d:2">of your PR comments came from bots.</p><p class="p in" style="--d:3"><b>${fmt(D.bots.comments)}</b> from bots. <b>${fmt(D.bots.humanComments)}</b> from people with a pulse.</p></div>
-  <div class="waffle" style="top:38cqh">${Array.from({ length: 100 }, (_, i) => (i < botCells ? robot : human).replace("<svg", `<svg style="--d:${i}"`)).join("")}</div>
-  <div class="copy b">${D.bots.top[0] ? `<span class="punch in" style="--d:5">Top reviewer: ${esc(D.bots.top[0].login)} (${fmt(D.bots.top[0].n)} comments)</span>` : ""}</div>${sig()}`;
+  <div class="flow">
+    <div class="copy t"><p class="k in">Your PR reviewers</p><p class="h mega in" style="--d:1">${esc(label)}</p><p class="h md in" style="--d:2">of the comments and reviews on your PRs came from bots.</p><p class="p in" style="--d:3"><b>${fmt(D.bots.comments)}</b> from bots. <b>${fmt(D.bots.humanComments)}</b> from people with a pulse.</p></div>
+    <div class="mid c"><div class="panel wafflebox"><div class="waffle" style="grid-template-columns:repeat(10,1fr)">${Array.from({ length: 100 }, (_, i) => (i < cells ? robot : human).replace("<svg", `<svg style="--d:${i}"`)).join("")}</div></div></div>
+    <div class="copy b">${D.bots.top[0] ? `<span class="punch in" style="--d:5">Noisiest bot: ${esc(D.bots.top[0].login)} ×${fmt(D.bots.top[0].n)}</span>` : ""}</div>
+  </div>${sig()}`;
 } });
 
 // OPENED: drag across the weeks to zoom into any date range
 const DAY = 86400000, Y0 = Date.UTC(D.year, 0, 1);
-const todayIdx = Math.min(D.calendar.openedDaily.length - 1, Math.round((Date.parse(D.calendar.today + "T00:00:00Z") - Y0) / DAY));
-const WEEKS = Math.floor(todayIdx / 7) + 1;
+// The weeks run from 1 Jan to today, so their days also say which day today is.
+const WEEKS = D.calendar.weeks.length, todayIdx = D.calendar.weeks.reduce((n, w) => n + w.days, 0) - 1;
+// A week cut short by today (or by 31 Dec) is drawn narrower, in proportion to its days, so two days do not look
+// like a slow week. It never goes under 3px, where it would read as a stray line, or over a full week's bar.
+const weekBarWidth = (days, bw) => Math.max(1, Math.min(bw - 2, Math.max(3, (bw * days) / 7 - 2)));
+// Room above the tallest bar for its label.
+const PEAK_LABEL_H = 14;
 let oRange = null;
 function rangeStats(r) {
   const [a, b] = r ? [r[0] * 7, Math.min(todayIdx, r[1] * 7 + 6)] : [0, todayIdx];
@@ -460,23 +749,28 @@ function rangeStats(r) {
   const iso = (i) => new Date(Y0 + i * DAY).toISOString().slice(0, 10);
   return { opened, closed, per: work ? Math.round((opened / work) * 10) / 10 : 0, from: day(iso(a)), to: day(iso(b)), weeks: Math.round((b - a + 1) / 7) };
 }
+// Under 0.05 a working day rounds to 0, which would read as none, so the rate is left out.
+const openedLine = () => `${t.opened === 1 ? "PR" : "PRs"} opened${t.perWorkday ? `, about ${t.perWorkday} per working day` : ""}. ${fmt(t.merged)} merged.`;
 add({ id: "opened", bg: "var(--ink)", fg: "var(--cream)",
-  x: () => { const r = rangeStats(oRange); return oRange ? `${fmt(r.opened)} PRs from ${r.from} to ${r.to}. That's ${r.per} every working day.` : `I opened ${fmt(t.opened)} PRs in ${D.year}. That's ${t.perWorkday} every working day. ${fmt(t.merged)} made it to main.`; },
+  x: () => { const r = rangeStats(oRange); return oRange ? `${nOf(r.opened, "PR", "PRs")} from ${r.from} to ${r.to}.${r.per ? ` That's ${r.per} every working day.` : ""}` : `I opened ${nOf(t.opened, "PR", "PRs")} in ${D.year}${t.perWorkday ? `, about ${t.perWorkday} per working day` : ""}. ${fmt(t.merged)} made it to main.`; },
   html: () => `
-  <div class="copy t">
-    <p class="k in" id="ok">Your year in PRs</p>
-    <p class="h mega in" style="--d:1;color:var(--orange)" id="on">${count(t.opened)}</p>
-    <p class="h md in" style="--d:2" id="os">PRs opened, ${fmt(t.merged)} merged. That's ${t.perWorkday} every working day.</p>
-  </div>
-  <canvas id="c" style="position:absolute;left:6cqw;top:41cqh;width:88cqw;height:36cqh;cursor:crosshair"></canvas>
-  <div class="copy b">
-    <div class="legend in" style="--d:4"><span><i style="background:var(--orange)"></i>merged or open</span><span><i style="background:var(--pink)"></i>closed unmerged</span></div>
-    <p class="hint noexport in" style="--d:5">Drag across the weeks to zoom in · double-click to reset</p>
+  <div class="flow">
+    <div class="copy t">
+      <p class="k in" id="ok">Your year in PRs</p>
+      <p class="h mega in" style="--d:1;color:var(--orange)" id="on">${count(t.opened)}</p>
+      <p class="h md in" style="--d:2" id="os">${openedLine()}</p>
+    </div>
+    <div class="mid"><canvas id="c" style="position:absolute;inset:0;width:100%;height:100%;cursor:crosshair"></canvas></div>
+    <div class="copy b">
+      <div class="legend in" style="--d:4"><span><i style="background:var(--orange)"></i>merged or open</span><span><i style="background:var(--pink)"></i>closed unmerged</span></div>
+      <p class="hint noexport in" style="--d:5">Drag to zoom · double-click to reset</p>
+    </div>
   </div>${sig()}`,
   enter(el) {
     const c = el.querySelector("#c"), { g, W, H } = canvas(el, "#c"), my = token;
-    const weeks = Array.from({ length: WEEKS }, (_, w) => { let o = 0, cl = 0; for (let i = w * 7; i < Math.min(todayIdx + 1, w * 7 + 7); i++) { o += D.calendar.openedDaily[i]; cl += D.calendar.closedDaily[i]; } return { o, cl }; });
-    const max = Math.max(1, ...weeks.map((w) => w.o)), base = H - 16, bw = W / WEEKS, bh = (base - 4) / max;
+    const weeks = D.calendar.weeks.map((w) => ({ o: w.opened, cl: w.closed, days: w.days }));
+    const max = Math.max(1, ...weeks.map((w) => w.o)), base = H - 16, bw = W / WEEKS, bh = (base - PEAK_LABEL_H) / max;
+    const peak = weeks.findIndex((w) => w.o === max), peakLabel = `${fmt(max)} in a week`;
     let drag = null, t0 = performance.now();
     const draw = () => {
       g.clearRect(0, 0, W, H);
@@ -485,12 +779,19 @@ add({ id: "opened", bg: "var(--ink)", fg: "var(--cream)",
         const on = !oRange || (i >= oRange[0] && i <= oRange[1]);
         g.globalAlpha = on ? 1 : 0.22;
         const k = ease(u * 1.6 - (i / WEEKS) * 0.6), hOpen = (w.o - w.cl) * bh * k, hClosed = w.cl * bh * k;
-        container(g, i * bw + 1, base - hOpen, bw - 2, hOpen, "#FF5B1F");
-        if (hClosed) container(g, i * bw + 1, base - hOpen - hClosed, bw - 2, hClosed, "#FF9BC2");
+        const ww = weekBarWidth(w.days, bw);
+        container(g, i * bw + 1, base - hOpen, ww, hOpen, "#FF5B1F");
+        if (hClosed) container(g, i * bw + 1, base - hOpen - hClosed, ww, hClosed, "#FF9BC2");
       });
+      g.font = "700 9px JetBrains Mono";
+      if (peak >= 0) {
+        const tw = (g.measureText(peakLabel) || {}).width || peakLabel.length * 5.4, k = ease(u * 1.6 - (peak / WEEKS) * 0.6);
+        g.globalAlpha = (!oRange || (peak >= oRange[0] && peak <= oRange[1]) ? 1 : 0.22) * k; g.fillStyle = "#F2ECDD";
+        g.fillText(peakLabel, Math.max(0, Math.min(W - tw, peak * bw + 1 + weekBarWidth(weeks[peak].days, bw) / 2 - tw / 2)), base - max * bh * k - 5);
+      }
       g.globalAlpha = 1;
       g.fillStyle = "rgba(242,236,221,.25)"; g.fillRect(0, base + 1, W, 1);
-      g.font = "700 9px JetBrains Mono"; g.fillStyle = "rgba(242,236,221,.6)";
+      g.fillStyle = "rgba(242,236,221,.6)";
       for (let m = 0; m < 12; m++) { const i = Math.round((Date.UTC(D.year, m, 1) - Y0) / DAY); if (i > todayIdx) break; g.fillText(MONTHS[m].toUpperCase(), (i / 7) * bw, H - 2); }
       if (oRange) { g.strokeStyle = "#FFD84D"; g.lineWidth = 2; g.strokeRect(oRange[0] * bw + 1, 1, (oRange[1] - oRange[0] + 1) * bw - 2, base - 1); }
       return u < 1;
@@ -500,7 +801,7 @@ add({ id: "opened", bg: "var(--ink)", fg: "var(--cream)",
       const r = rangeStats(oRange);
       el.querySelector("#ok").textContent = oRange ? `${r.from} to ${r.to}` : "Your year in PRs";
       el.querySelector("#on").textContent = fmt(oRange ? r.opened : t.opened);
-      el.querySelector("#os").textContent = oRange ? `PRs opened. That's ${r.per} every working day.` : `PRs opened, ${fmt(t.merged)} merged. That's ${t.perWorkday} every working day.`;
+      el.querySelector("#os").textContent = oRange ? `${r.opened === 1 ? "PR" : "PRs"} opened.${r.per ? ` That's ${r.per} every working day.` : ""}` : openedLine();
       draw();
     };
     const weekAt = (e) => { const r = c.getBoundingClientRect(); return Math.max(0, Math.min(WEEKS - 1, Math.floor(((e.clientX - r.left) / r.width) * WEEKS))); };
@@ -517,25 +818,36 @@ add({ id: "opened", bg: "var(--ink)", fg: "var(--cream)",
     if (oRange) update();
   } });
 
-// PERSONA trading card
+// PERSONA trading card, with its rarity tier and best traits. Tier marks are drawn, not typed, so every font
+// and the image export show the same shape.
+const STAR = (() => { let d = ""; for (let i = 0; i < 10; i++) { const r = i % 2 ? 2.6 : 6, a = -Math.PI / 2 + i * Math.PI / 5; d += (i ? "L" : "M") + (6 + r * Math.cos(a)).toFixed(2) + " " + (6 + r * Math.sin(a)).toFixed(2); } return d + "Z"; })();
+function mark(tier) {
+  if (tier === 1) return `<svg class="mk" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.6"/></svg>`;
+  if (tier === 2) return `<svg class="mk" viewBox="0 0 12 12"><path d="M6 .4 11.2 6 6 11.6 .8 6Z"/></svg>`;
+  const n = tier - 2;
+  return `<svg class="mk" viewBox="0 0 ${n * 13 - 1} 12">${Array.from({ length: n }, (_, i) => `<path transform="translate(${i * 13})" d="${STAR}"/>`).join("")}</svg>`;
+}
+function rays(n, fills) { let s = ""; for (let i = 0; i < n; i++) { const a0 = (i * 2 * Math.PI) / n, a1 = ((i + 0.5) * 2 * Math.PI) / n, p = (a) => (80 * Math.cos(a)).toFixed(1) + " " + (80 * Math.sin(a)).toFixed(1); s += `<path d="M0 0L${p(a0)}L${p(a1)}Z"${fills ? ` fill="${fills[i % fills.length]}"` : ""}/>`; } return `<svg class="rays" viewBox="-50 -50 100 100" preserveAspectRatio="xMidYMid slice">${s}</svg>`; }
+const RARITY = D.rarity;
 if (D.types.length) add({ id: "persona", bg: "var(--pink)", fg: "var(--ink)",
-  x: () => `I got ${D.persona.name}, ${agentTag} edition. ${D.types[0].pct}% of my PRs this year were ${PLURAL[D.types[0].type]}.`,
+  x: () => (RARITY ? `${D.persona.name}, ${RARITY.name}: ${RARITY.traits.map((x) => x.name).join(", ")}.` : `${D.persona.name}.`),
   html: () => {
-  const moves = D.types.filter((x) => x.type !== "other").slice(0, 3);
+  const tier = RARITY ? Math.min(5, Math.max(1, Number(RARITY.tier) || 1)) : 1;
+  const rules = RARITY ? safeRepoLink(D.links?.rarity) : "";
   return `
-  <div class="copy t"><p class="k in">Your PR personality</p><p class="h xl in" style="--d:1">You are ${esc(D.persona.name)}.</p><p class="h md in" style="--d:2;opacity:.75">Rarity: 1 of 1. Trade it with your team.</p></div>
-  <div class="cardwrap" style="left:50%;top:60%;width:47cqw"><div class="tcard" id="card">
+  <div class="flow">
+  <div class="copy t"><p class="k in">Your PR personality · ${Number(D.persona.floorPct) || 0}% ${esc(D.persona.kinds)}</p><p class="h xl in" style="--d:1">You are ${esc(D.persona.name)}.</p>${RARITY ? `<p class="h md in rline" style="--d:2">${mark(tier)}${esc(RARITY.name)}. <span>${esc(RARITY.traits[0].name)}.</span></p>` : ""}</div>
+  <div class="mid c"><div class="cardwrap r${tier}"><div class="tcard" id="card">
     <div class="face back"><span>SHIPYEAR</span></div>
     <div class="face front"><div class="glare"></div>
       <div class="cbar"><span>Shipyear ${D.year}</span><span>No. ${String(t.merged).padStart(4, "0")}</span></div>
-      <div class="art">${AV ? `<img src="${AV}" alt="">` : ""}</div>
+      <div class="art">${tier === 3 ? rays(16) : tier === 5 ? rays(18, ["#FFD84D", "#FF9BC2", "#7CE0A3"]) : ""}${AV ? `<img src="${AV}" alt="">` : ""}${tier >= 3 ? `<i class="seal">${mark(3)}</i>` : ""}</div>
       <p class="cname">${esc(D.persona.name)}</p>
-      <p class="ctype">${esc(D.clock.name)} · ${agentTag}</p>
-      ${moves.map((m) => `<div class="move"><b>${NAMES[m.type]}</b><span class="mono">${m.pct}%</span><div class="bar"><i style="--w:${Math.min(100, m.pct * 2.5)}%"></i></div></div>`).join("")}
-      <p class="flavor">${esc(D.persona.line)}</p>
-      <div class="cstats"><span>HP ${fmt(t.merged)}</span><span>SPD ${D.speed.medianHours != null ? dur(D.speed.medianHours) : "?"}</span><span>ACC ${t.mergeRate}%</span></div>
+      ${RARITY ? RARITY.traits.map((x) => `<div class="trow"><b>${esc(x.name)}</b><span>${esc(x.line)}</span></div>`).join("") : ""}
+      ${RARITY ? `<div class="crare"><span class="tier">${mark(tier)}${esc(RARITY.name)} · ${tier} of 5</span></div>` : ""}
     </div>
-  </div></div>${sig()}`;
+  </div>${rules ? `<a class="rlink noexport in" style="--d:6" href="${esc(rules)}" target="_blank" rel="noopener noreferrer">How rarity works ↗</a>` : ""}</div></div>
+  </div>${sig()}`;
   },
   enter(el) {
     const card = el.querySelector("#card"), wrap = el.querySelector(".cardwrap"), front = el.querySelector(".front"), my = token;
@@ -563,157 +875,246 @@ if (D.types.length) add({ id: "persona", bg: "var(--pink)", fg: "var(--ink)",
   } });
 
 // BIGGEST PR
+const isRedRow = (i) => rnd(i * 3.1) < D.biggest.deletionShare;
 if (D.biggest) add({ id: "biggest", bg: "#0A1410", fg: "var(--cream)",
-  x: () => `My biggest PR this year: +${fmt(D.biggest.additions)} lines across ${fmt(D.biggest.files)} files. Someone approved it. I have questions for them.`,
+  x: () => `My biggest PR ${THIS_YEAR}: +${fmt(D.biggest.additions)} lines across ${nOf(D.biggest.files, "file", "files")}. ${D.biggest.reviewed ? "Someone reviewed it. I have questions for them." : "It merged with zero reviews."}`,
   html: () => `
   <canvas class="fill" id="c"></canvas>
   <div class="fill" style="background:linear-gradient(180deg,#0A1410 6%,rgba(10,20,16,.3) 42%,rgba(10,20,16,.3) 60%,#0A1410 90%)"></div>
-  <div class="copy t"><p class="k in">Your biggest PR</p>
-    <p class="h mega in" style="--d:1;color:var(--mint)">+${count(D.biggest.additions)}</p>
-    <p class="h md in" style="--d:2">lines. One PR. <span style="color:var(--red)">−${fmt(D.biggest.deletions)}</span></p></div>
-  <div class="copy b">
-    ${isHidden(D.biggest.repo) ? "" : `<p class="h md in" style="--d:3">${esc(D.biggest.title)}</p>`}
-    <div class="files">${Array.from({ length: Math.min(D.biggest.files, 120) }, (_, i) => `<svg viewBox="0 0 12 15" style="--d:${i}"><path d="M1 1h6.5L11 4.5V14H1Z" fill="rgba(124,224,163,.18)" stroke="#7CE0A3" stroke-width="1.2"/><path d="M7.5 1v3.5H11" fill="none" stroke="#7CE0A3" stroke-width="1.2"/></svg>`).join("")}</div>
-    <p class="p in" style="--d:4"><b>${fmt(D.biggest.files)} files</b> changed${D.biggest.files > 120 ? ` (${fmt(D.biggest.files - 120)} not shown)` : ""} in ${isHidden(D.biggest.repo) ? "a private repo" : `<b>${esc(D.biggest.repo.name)}</b>`}.</p>
-    <span class="punch in" style="--d:5">Someone had to review that.</span></div>${sig()}`,
+  <div class="flow">
+    <div class="copy t"><p class="k in">Your biggest PR</p>
+      <p class="h mega in" style="--d:1;color:var(--mint)">+${count(D.biggest.additions)}</p>
+      <p class="h md in" style="--d:2">lines in one PR, <span style="color:var(--red)">−${fmt(D.biggest.deletions)}</span> removed.</p></div>
+    <div class="mid"></div>
+    <div class="copy b">
+      ${isHidden(D.biggest.repo) ? "" : `<p class="h md in clamp2" style="--d:3">${esc(D.biggest.title)}</p>`}
+      <div class="files">${Array.from({ length: Math.min(D.biggest.files, 120) }, (_, i) => `<svg viewBox="0 0 12 15" style="--d:${i}"><path d="M1 1h6.5L11 4.5V14H1Z" fill="rgba(124,224,163,.18)" stroke="#7CE0A3" stroke-width="1.2"/><path d="M7.5 1v3.5H11" fill="none" stroke="#7CE0A3" stroke-width="1.2"/></svg>`).join("")}</div>
+      <p class="p in" style="--d:4;overflow-wrap:anywhere"><b>${nOf(D.biggest.files, "file", "files")}</b> changed${D.biggest.files > 120 ? ` (${fmt(D.biggest.files - 120)} not shown)` : ""} in ${isHidden(D.biggest.repo) ? "a private repo" : `<b>${esc(D.biggest.repo.name)}</b>`}.</p>
+      <span class="punch in" style="--d:5">${D.biggest.reviewed ? "Someone had to review that." : "Merged with zero reviews."}</span></div>
+  </div>${sig()}`,
   enter(el) {
-    const { g, W, H } = canvas(el, "#c"); const lh = 9;
+    // The diff scrolls only in the gap between the headline and the body copy, so no line runs behind text.
+    const { g, W, H } = canvas(el, "#c"), lh = 9, slide = el.getBoundingClientRect();
+    const top = el.querySelector(".copy.t").getBoundingClientRect().bottom - slide.y + 6, bottom = el.querySelector(".copy.b").getBoundingClientRect().top - slide.y - 6;
     loop((ms) => {
       g.clearRect(0, 0, W, H); const sp = Math.min(1.6, ms / 1800) * ms * 0.25, first = Math.floor(sp / lh);
+      g.save(); g.beginPath(); g.rect(0, top, W, Math.max(0, bottom - top)); g.clip();
       for (let r = -1; r < H / lh + 1; r++) {
-        const i = first + r, y = r * lh - (sp % lh), red = rnd(i * 3.1) > 0.94;
+        const i = first + r, y = r * lh - (sp % lh), red = isRedRow(i);
         g.fillStyle = "rgba(242,236,221,.16)"; g.fillRect(8, y + 2, 18, 4);
         g.fillStyle = red ? "rgba(255,77,94,.55)" : "rgba(124,224,163,.5)";
         let x = 36 + Math.floor(rnd(i) * 4) * 14;
         const n = 1 + Math.floor(rnd(i + 0.5) * 5);
         for (let k = 0; k < n && x < W - 10; k++) { const w = 14 + rnd(i * 7 + k) * 80; g.fillRect(x, y + 2, Math.min(w, W - 10 - x), 4); x += w + 7; }
       }
+      g.restore();
     });
   } });
 
 // SPEED
-if (D.speed.medianHours != null) add({ id: "speed", bg: bgImg("speed-bg", "var(--butter)", "center bottom"), fg: "var(--ink)",
-  x: () => `My typical PR went from opened to merged in ${dur(D.speed.medianHours)} this year. Fastest: ${dur(D.speed.fastest.hours)}. Slowest: ${dur(D.speed.slowest.hours)}. We don't talk about that one.`,
+// Degrees from straight up, on a log scale from 1 minute (-90) to 2 months (90).
+const gaugeAngle = (h) => -90 + Math.min(1, Math.log10(Math.max(1, h * 60)) / Math.log10(86400)) * 180;
+// Tick labels use the same units as dur(), so the dial reads like the headline and the copy.
+const GAUGE_TICKS = [[1 / 60, "1 min"], [1 / 6, "10 min"], [1, "1 h"], [6, "6 h"], [24, "1 day"], [168, "7 days"], [1440, "60 days"]];
+// The needle crosses the label ring, so a label too close to it slides along the ring to clear it,
+// away from the needle unless that would run off the end of the dial.
+const GAUGE_GAP = 10;
+function gaugeLabelAngle(tickA, needleA) {
+  if (Math.abs(tickA - needleA) >= GAUGE_GAP) return tickA;
+  const away = needleA + (tickA >= needleA ? GAUGE_GAP : -GAUGE_GAP);
+  return Math.abs(away) <= 90 ? away : needleA - Math.sign(away) * GAUGE_GAP;
+}
+if (D.speed.medianHours != null) add({ id: "speed", bg: bgImg("speed-bg", "var(--butter)", "center bottom"), fg: "var(--ink)", sigBg: "var(--butter)",
+  x: () => `My typical PR went from opened to merged in ${dur(D.speed.medianHours)} ${THIS_YEAR}. Fastest: ${dur(D.speed.fastest.hours)}. Slowest: ${dur(D.speed.slowest.hours)}. We don't talk about that one.`,
   html: () => {
-  const toA = (h) => -90 + Math.min(1, Math.log10(Math.max(1, h * 60)) / Math.log10(86400)) * 180;
-  const needleA = toA(D.speed.medianHours);
-  const ticks = [[1 / 60, "1 min"], [1 / 6, "10 min"], [1, "1 h"], [6, "6 h"], [24, "1 day"], [168, "1 wk"], [1440, "2 mo"]].map(([h, l]) => {
-    const a = (toA(h) - 90) * Math.PI / 180, hide = Math.abs(toA(h) - needleA) < 9;
-    return `<line x1="${200 + Math.cos(a) * 160}" y1="${200 + Math.sin(a) * 160}" x2="${200 + Math.cos(a) * 178}" y2="${200 + Math.sin(a) * 178}" stroke="#11142A" stroke-width="3"/>${hide ? "" : `<text x="${200 + Math.cos(a) * 138}" y="${200 + Math.sin(a) * 138 + 4}" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#11142A" text-anchor="middle">${l}</text>`}`;
+  const needleA = gaugeAngle(D.speed.medianHours);
+  const ticks = GAUGE_TICKS.map(([h, l]) => {
+    const a = (gaugeAngle(h) - 90) * Math.PI / 180, la = (gaugeLabelAngle(gaugeAngle(h), needleA) - 90) * Math.PI / 180;
+    // A label the needle pushed along the ring gets a thin arc back to its own tick.
+    const leader = la === a ? "" : `<path d="M ${200 + Math.cos(a) * 157} ${200 + Math.sin(a) * 157} A 157 157 0 0 ${la > a ? 1 : 0} ${200 + Math.cos(la) * 157} ${200 + Math.sin(la) * 157}" fill="none" stroke="#11142A" stroke-width="1.6"/>`;
+    return `${leader}<line x1="${200 + Math.cos(a) * 160}" y1="${200 + Math.sin(a) * 160}" x2="${200 + Math.cos(a) * 178}" y2="${200 + Math.sin(a) * 178}" stroke="#11142A" stroke-width="3"/><text x="${200 + Math.cos(la) * 134}" y="${200 + Math.sin(la) * 134 + 4}" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#11142A" text-anchor="middle">${l}</text>`;
   }).join("");
   return `
-  <div class="copy t"><p class="k in">Open to merged</p><p class="h xl in" style="--d:1">Your PRs merge in ${dur(D.speed.medianHours)}.</p><p class="p in" style="--d:2">That's the median. <b>${fmt(D.speed.under1h)}</b> merged in under an hour. The slowest took <b>${dur(D.speed.slowest.hours)}</b>.</p></div>
-  <svg viewBox="0 0 400 210" style="position:absolute;left:15cqw;top:38cqh;width:70cqw" role="img" aria-label="Speedometer of time to merge">
+  <div class="flow">
+  <div class="copy t"><p class="k in">Open to merged</p><p class="h xl in" style="--d:1">Your PRs merge in ${dur(D.speed.medianHours)}.</p><p class="p in" style="--d:2">That's the median.${D.speed.under1h ? ` <b>${fmt(D.speed.under1h)}</b> merged in under an hour.` : ""} The slowest took <b>${dur(D.speed.slowest.hours)}</b>.</p></div>
+  <div class="mid c" style="align-items:start"><svg viewBox="0 0 400 218" style="height:100%;max-height:44cqw;max-width:100%" role="img" aria-label="Speedometer of time to merge">
     <path d="M 20 200 A 180 180 0 0 1 380 200" fill="none" stroke="rgba(17,20,42,.12)" stroke-width="26"/>
-    <path d="M 20 200 A 180 180 0 0 1 380 200" fill="none" stroke="#11142A" stroke-width="26" pathLength="1" stroke-dasharray="1" stroke-dashoffset="${1 - (toA(D.speed.medianHours) + 90) / 180}"/>
+    <path d="M 20 200 A 180 180 0 0 1 380 200" fill="none" stroke="#11142A" stroke-width="26" pathLength="1" stroke-dasharray="1" stroke-dashoffset="${1 - (needleA + 90) / 180}"/>
     ${ticks}
     <g class="needle" id="needle"><line x1="200" y1="200" x2="200" y2="34" stroke="#FF5B1F" stroke-width="6" stroke-linecap="round"/></g>
     <circle cx="200" cy="200" r="14" fill="#11142A"/>
-  </svg>
-  <div class="copy b"><span class="punch in" style="--d:4;background:var(--ink);color:var(--butter)">Fastest merge: ${dur(D.speed.fastest.hours)}. LGTM speedrun.</span></div>${sig()}`;
+  </svg></div>
+  <div class="copy b"><span class="punch in" style="--d:4;background:var(--cream)">Fastest merge: ${dur(D.speed.fastest.hours)}. ${D.speed.fastest.reviewed ? "LGTM speedrun." : "Reviewed by nobody."}</span></div>
+  </div>${sig()}`;
 }, enter(el) {
-  const a = -90 + Math.min(1, Math.log10(Math.max(1, D.speed.medianHours * 60)) / Math.log10(86400)) * 180;
+  const a = gaugeAngle(D.speed.medianHours);
   requestAnimationFrame(() => (el.querySelector("#needle").style.transform = `rotate(${a}deg)`));
 } });
 
-// CLOCK: a retro starburst wall clock. Rays outside the dial are PM hours, the small burst inside is AM hours.
-add({ id: "clock", bg: bgImg("clock-bg", "var(--ink)"), fg: "var(--cream)",
-  x: () => { const hs = D.clock.hours, peak = hs.indexOf(Math.max(...hs)); return `My peak shipping hour in ${D.year} was ${peak % 12 || 12}${peak < 12 ? "am" : "pm"}. ${clockLine(peak)}`; },
+// CLOCK: a retro starburst wall clock. Rays outside the dial are PM hours, the burst around the hub is AM hours.
+// The hands stay inside the hub, so no hand ever covers a ray.
+const CLOCK_RAY = 52, CLOCK_HUB = 30;
+const clockRayLen = (n, max) => (n / max) * CLOCK_RAY;
+if (t.opened) add({ id: "clock", bg: bgImg("clock-bg", "var(--ink)"), fg: "var(--cream)",
+  x: () => { const hs = D.clock.hours, peak = hs.indexOf(Math.max(...hs)); return `${t.opened === 1 ? "I opened my only PR" : "I opened the most PRs"} at ${peak % 12 || 12}${peak < 12 ? "am" : "pm"} in ${D.year}. ${clockLine(peak)}`; },
   html: () => {
   const hs = D.clock.hours, max = Math.max(1, ...hs), C = 200, R = 112;
   const pol = (deg, r) => [C + Math.cos(((deg - 90) * Math.PI) / 180) * r, C + Math.sin(((deg - 90) * Math.PI) / 180) * r];
-  const ray = (h, r0, len, col, w, ball, i) => {
-    const n = hs[h], deg = (h % 12) * 30, [x0, y0] = pol(deg, r0), [x1, y1] = pol(deg, r0 + 6 + (n / max) * len);
+  // Every ray is a plain 8-wide line with square-cut ends, so the ink a ray gets is proportional to its count.
+  const ray = (h, r0, col, i) => {
+    const n = hs[h], deg = (h % 12) * 30, [x0, y0] = pol(deg, r0), [x1, y1] = pol(deg, r0 + clockRayLen(n, max));
+    if (!n) return "";
     return `<g opacity="0"><animate attributeName="opacity" to="1" dur=".35s" begin="${0.4 + i * 0.05}s" fill="freeze"/>
-      <line x1="${x0}" y1="${y0}" x2="${x1}" y2="${y1}" stroke="${col}" stroke-width="${w}" stroke-linecap="round"/>${ball ? `<circle cx="${x1}" cy="${y1}" r="${ball}" fill="${col}"/>` : ""}</g>`;
+      <line x1="${x0}" y1="${y0}" x2="${x1}" y2="${y1}" stroke="${col}" stroke-width="8"/></g>`;
   };
-  const pm = Array.from({ length: 12 }, (_, h) => ray(h + 12, R + 6, 70, "#FFD84D", 7, 8, h)).join("");
-  const am = Array.from({ length: 12 }, (_, h) => ray(h, 22, 40, "#FF9BC2", 5, 0, h + 12)).join("");
-  const dots = Array.from({ length: 12 }, (_, h) => { if (h % 3 === 0) return ""; const [x, y] = pol(h * 30, 96); return `<circle cx="${x}" cy="${y}" r="3.2" fill="#11142A"/>`; }).join("");
-  const nums = [[0, "12"], [3, "3"], [6, "6"], [9, "9"]].map(([h, l]) => { const [x, y] = pol(h * 30, 92); return `<text x="${x}" y="${y + 9}" fill="#11142A" font-family="Bricolage Grotesque, sans-serif" font-weight="800" font-size="27" text-anchor="middle">${l}</text>`; }).join("");
+  const pm = Array.from({ length: 12 }, (_, h) => ray(h + 12, R + 6, "#FFD84D", h)).join("");
+  const am = Array.from({ length: 12 }, (_, h) => ray(h, CLOCK_HUB, "#FF9BC2", h + 12)).join("");
+  const dots = Array.from({ length: 12 }, (_, h) => { if (h % 3 === 0) return ""; const [x, y] = pol(h * 30, 99); return `<circle cx="${x}" cy="${y}" r="2.8" fill="#11142A"/>`; }).join("");
+  const nums = [[0, "12"], [3, "3"], [6, "6"], [9, "9"]].map(([h, l]) => { const [x, y] = pol(h * 30, 96); return `<text x="${x}" y="${y + 7}" fill="#11142A" font-family="Bricolage Grotesque, sans-serif" font-weight="800" font-size="20" text-anchor="middle">${l}</text>`; }).join("");
   const peak = hs.indexOf(max), label = `${peak % 12 || 12}${peak < 12 ? "am" : "pm"}`, ha = (peak % 12) * 30;
   const next = (peak + 1) % 24, nextLabel = `${next % 12 || 12}${next < 12 ? "am" : "pm"}`;
   return `
-  <div class="copy t"><p class="k in">When you ship</p><p class="h xl in" style="--d:1">You ship hardest at ${label}.</p></div>
-  <svg viewBox="0 0 400 400" style="position:absolute;left:3cqw;top:27cqh;width:62cqw" role="img" aria-label="PRs opened by hour, on a starburst clock">
+  <div class="flow">
+  <div class="copy t"><p class="k in">When you open PRs</p><p class="h xl in" style="--d:1">${t.opened === 1 ? "You opened your only PR" : "You open the most PRs"} at ${label}.</p></div>
+  <div class="mid" style="display:flex;align-items:center;gap:3cqw">
+  <svg viewBox="26 26 348 348" style="flex:1 1 0;min-width:0;height:100%" role="img" aria-label="PRs opened by hour, on a starburst clock">
     ${pm}
     <circle cx="200" cy="200" r="${R}" fill="#F2ECDD"/>
     <circle cx="200" cy="200" r="${R}" fill="none" stroke="#FF5B1F" stroke-width="6"/>
     ${am}${dots}${nums}
-    <g transform="rotate(${ha} 200 200)"><line x1="200" y1="210" x2="200" y2="150" stroke="#11142A" stroke-width="9" stroke-linecap="round"/></g>
-    <line x1="200" y1="212" x2="200" y2="112" stroke="#11142A" stroke-width="5" stroke-linecap="round"/>
+    <circle cx="200" cy="200" r="${CLOCK_HUB - 3}" fill="#F2ECDD" stroke="#11142A" stroke-width="2.5"/>
+    <g transform="rotate(${ha} 200 200)"><line x1="200" y1="200" x2="200" y2="183" stroke="#11142A" stroke-width="6" stroke-linecap="round"/></g>
     <g><animateTransform attributeName="transform" type="rotate" from="0 200 200" to="360 200 200" dur="60s" repeatCount="indefinite"/>
-      <line x1="200" y1="226" x2="200" y2="104" stroke="#FF5B1F" stroke-width="2.2"/><circle cx="200" cy="226" r="5" fill="#FF5B1F"/></g>
-    <circle cx="200" cy="200" r="7" fill="#FF5B1F" stroke="#11142A" stroke-width="2"/>
+      <line x1="200" y1="206" x2="200" y2="178" stroke="#FF5B1F" stroke-width="2"/></g>
+    <circle cx="200" cy="200" r="4.5" fill="#FF5B1F" stroke="#11142A" stroke-width="1.8"/>
   </svg>
-  <div class="side" style="top:33cqh;right:5cqw;width:28cqw;color:var(--cream)">
-    <div class="stat in" style="--d:3;border-color:var(--cream)"><p class="h" style="color:var(--butter)">${fmt(max)}</p><p class="k">PRs opened between ${label} and ${nextLabel}</p></div>
-    <div class="legend in" style="--d:4;flex-direction:column;gap:8px"><span><i style="background:var(--butter);border-radius:50%"></i>PM hours, outer rays</span><span><i style="background:var(--pink)"></i>AM hours, inner burst</span><span style="opacity:.7">Longer ray, more PRs</span></div>
+  <div style="flex:none;width:clamp(108px,26cqw,30cqw);display:flex;flex-direction:column;gap:2cqh;background:var(--ink);border-radius:12px;padding:1.6cqh 2cqw">
+    <div class="in" style="--d:3;border-top:2px solid var(--cream);padding-top:6px"><p class="h" style="color:var(--butter);font-size:8cqw">${fmt(max)}</p><p class="k" style="margin-top:.6cqh;line-height:1.35">${max === 1 ? "PR" : "PRs"} opened between ${label} and ${nextLabel}</p></div>
+    <div class="legend in" style="--d:4;flex-direction:column;gap:8px"><span><i style="background:var(--butter)"></i>PM: outer rays</span><span><i style="background:var(--pink)"></i>AM: inner rays</span><span style="opacity:.7">Longer ray, more PRs</span></div>
   </div>
-  <div class="copy b"><span class="punch in" style="--d:6">${clockLine(peak)}</span></div>${sig()}`;
+  </div>
+  <div class="copy b"><span class="punch in" style="--d:6">${clockLine(peak)}</span></div>
+  </div>${sig()}`;
 } });
 
 // REPOS
+const REPO_COLS = ["#FF5B1F", "#2747FF", "#FF9BC2", "#FFD84D", "#7CE0A3", "#11142A", "#E9E3FF", "#FF4D5E"];
+const nOf = (n, one, many) => `${fmt(n)} ${n === 1 ? one : many}`;
 if (D.repos.length) add({ id: "repos", bg: "var(--cream)", fg: "var(--ink)",
-  x: () => `I shipped to ${t.repos} repos in ${D.year}. ${fmt(D.repos[0].n)} PRs went to ${isHidden(D.repos[0]) ? "one private repo" : D.repos[0].name.split("/")[1]} alone.`,
+  x: () => `I opened PRs in ${nOf(t.repos, "repo", "repos")} in ${D.year}. ${nOf(D.repos[0].n, "PR", "PRs")} went to ${isHidden(D.repos[0]) ? "one private repo" : D.repos[0].name.split("/")[1]}${t.repos > 1 ? " alone" : ""}.`,
   html: () => `
-  <div class="copy t"><p class="k in">Where you shipped${D.repos.some(isHidden) ? " · private repo names hidden" : ""}</p><p class="h lg in" style="--d:1">${fmt(D.repos[0].n)} PRs went to ${isHidden(D.repos[0]) ? "one private repo" : esc(D.repos[0].name.split("/")[1])}.</p>
-    <p class="p in" style="--d:2">The rest were spread across ${fmt(t.repos - 1)} other repos.</p></div>
-  <div id="tm" style="position:absolute;left:6cqw;right:6cqw;top:27cqh;bottom:9cqh"></div>${sig()}`,
+  <div class="flow">
+  <div class="copy t"><p class="k in">Where you opened PRs</p><p class="h lg in" style="--d:1">${nOf(D.repos[0].n, "PR", "PRs")} went to ${isHidden(D.repos[0]) ? "one private repo" : esc(D.repos[0].name.split("/")[1])}.</p>
+    ${t.repos > 1 || D.repos.some(isHidden) ? `<p class="p in" style="--d:2">${t.repos > 1 ? `The rest went to ${nOf(t.repos - 1, "other repo", "other repos")}.` : ""}${D.repos.some(isHidden) ? ` <span style="white-space:nowrap;opacity:.7">${LOCK} Private names are hidden.</span>` : ""}</p>` : ""}</div>
+  <div class="mid" id="tm"></div>
+  </div>${sig()}`,
   enter(el) {
-    const box = el.querySelector("#tm"), W = box.clientWidth, H = box.clientHeight;
-    const items = D.repos.map((r, i) => ({ label: isHidden(r) ? `#${i + 1} · ${Math.round((r.n / Math.max(1, t.opened)) * 100)}%` : r.name.split("/")[1], locked: isHidden(r), n: r.n, col: ["#FF5B1F", "#2747FF", "#FF9BC2", "#FFD84D", "#7CE0A3", "#11142A", "#FF5B1F", "#2747FF"][i] }));
-    if (D.otherRepoPrs) items.push({ label: `${t.repos - D.repos.length} more repos`, n: D.otherRepoPrs, col: "#D8D0BE" });
-    const out = [];
-    (function split(list, x, y, w, h) {
-      if (list.length === 1) { out.push({ ...list[0], x, y, w, h }); return; }
-      const total = list.reduce((s, i) => s + i.n, 0); let acc = list[0].n, k = 1;
-      while (k < list.length - 1 && acc + list[k].n <= total / 2) acc += list[k++].n;
-      const f = acc / total;
-      if (w >= h) { split(list.slice(0, k), x, y, w * f, h); split(list.slice(k), x + w * f, y, w * (1 - f), h); }
-      else { split(list.slice(0, k), x, y, w, h * f); split(list.slice(k), x, y + h * f, w, h * (1 - f)); }
-    })(items, 0, 0, W, H);
-    box.innerHTML = out.map((o, i) => `<div class="tile" style="--d:${i};left:${o.x + 3}px;top:${o.y + 3}px;width:${o.w - 6}px;height:${o.h - 6}px;background:${o.col};${o.col === "#11142A" || o.col === "#2747FF" ? "color:#F2ECDD" : ""}"><b>${fmt(o.n)}</b>${o.w > 70 && o.h > 46 ? `<span style="font-size:${Math.max(10, Math.min(19, o.w / 8.5))}px">${o.locked ? LOCK + " " : ""}${esc(o.label)}</span>` : ""}</div>`).join("");
+    // Tiles are laid out on a box one gutter larger than the real one, so the gutters fall between tiles and the
+    // outer edges line up with the copy.
+    const box = el.querySelector("#tm"), G = 6, W = box.clientWidth + G, H = box.clientHeight + G;
+    const items = D.repos.map((r, i) => ({ label: isHidden(r) ? `#${i + 1} · ${Math.round((r.n / Math.max(1, t.opened)) * 100)}%` : r.name.split("/")[1], locked: isHidden(r), n: r.n, col: REPO_COLS[i] }));
+    const layout = (list) => {
+      const out = [];
+      (function split(list, x, y, w, h) {
+        if (list.length === 1) { out.push({ ...list[0], x, y, w, h }); return; }
+        const total = list.reduce((s, i) => s + i.n, 0); let acc = list[0].n, k = 1;
+        while (k < list.length - 1 && acc + list[k].n <= total / 2) acc += list[k++].n;
+        const f = acc / total;
+        if (w >= h) { split(list.slice(0, k), x, y, w * f, h); split(list.slice(k), x + w * f, y, w * (1 - f), h); }
+        else { split(list.slice(0, k), x, y, w, h * f); split(list.slice(k), x, y + h * f, w, h * (1 - f)); }
+      })(list, 0, 0, W, H);
+      return out;
+    };
+    // The count is as large as the tile's width and height allow. A tile with no room for a legible count would be
+    // an unexplained block, so the smallest repo folds into the more-repos tile until every tile shows its count.
+    const numMax = Math.max(16, Math.min(44, W / 16));
+    const fit = (o) => { const w = o.w - G, h = o.h - G; return { w, h, num: Math.min(numMax, (w - 18) / (fmt(o.n).length * 0.6), (h - 16) / 0.9) }; };
+    let more = t.repos - D.repos.length, moreN = D.otherRepoPrs, out;
+    for (;;) {
+      out = layout(moreN ? [...items, { label: nOf(more, "more repo", "more repos"), n: moreN, col: "#D8D0BE" }] : items);
+      if (items.length <= 1 || out.every((o) => fit(o).num >= 10)) break;
+      moreN += items.pop().n; more++;
+    }
+    box.innerHTML = out.map((o, i) => {
+      const { w, h, num } = fit(o), lab = Math.max(10, Math.min(19, w / 8.5));
+      const showNum = num >= 10, showLab = showNum && w > 64 && h >= num * 0.9 + lab * 1.15 + 24;
+      return `<div class="tile" style="--d:${i};--n:${num}px;left:${o.x}px;top:${o.y}px;width:${w}px;height:${h}px;background:${o.col};${o.col === "#11142A" || o.col === "#2747FF" ? "color:#F2ECDD" : ""}">${showNum ? `<b>${fmt(o.n)}</b>` : ""}${showLab ? `<span style="font-size:${lab}px">${o.locked ? LOCK + " " : ""}${esc(o.label)}</span>` : ""}</div>`;
+    }).join("");
   } });
 
 // GRAVEYARD
-add({ id: "graveyard", bg: bgImg("grave-bg", "#161827"), fg: "var(--cream)",
+const GRAVE_SLOTS = 33;
+// When the dead outnumber the slots, the last slot becomes a "+N more" stone.
+const graveStones = (closed) => {
+  const shown = Math.min(closed > GRAVE_SLOTS ? GRAVE_SLOTS - 1 : GRAVE_SLOTS, closed);
+  return { shown, more: closed - shown };
+};
+// A yard with no stones has nothing to mourn, so the slide is left out.
+if (D.graveyard.closed) add({ id: "graveyard", bg: bgImg("grave-bg", "#161827"), fg: "var(--cream)",
   x: () => `${D.graveyard.closed} of my PRs died in ${D.year} without merging. Gone, but not force-pushed.`,
   html: () => {
-  const nums = D.graveyard.numbers || [], shown = nums.slice(0, 33);
-  const stone = (n, i) => `<svg viewBox="0 0 40 52" style="--d:${i}"><path d="M4 50 V18 a16 16 0 0 1 32 0 V50 Z" fill="#3A3F5C" stroke="#0E1020" stroke-width="2"/><text x="20" y="24" fill="#F2ECDD" opacity=".75" font-family="JetBrains Mono, monospace" font-size="7" font-weight="700" text-anchor="middle">RIP</text><text x="20" y="36" fill="#F2ECDD" opacity=".55" font-family="JetBrains Mono, monospace" font-size="6.5" text-anchor="middle">#${Number(n) || ""}</text><rect x="0" y="48" width="40" height="4" fill="#2A5A3A"/></svg>`;
+  const { shown, more } = graveStones(D.graveyard.closed);
+  // A stone says RIP and nothing else: a PR number means nothing without its repo, and the repo may be private.
+  const stone = (i, top = "RIP", line = "") => `<svg viewBox="0 0 40 52" style="--d:${i}"><path d="M4 50 V18 a16 16 0 0 1 32 0 V50 Z" fill="#3A3F5C" stroke="#0E1020" stroke-width="2"/><text x="20" y="${line ? 26 : 31}" fill="#F2ECDD" opacity=".8" font-family="JetBrains Mono, monospace" font-size="${Math.min(10.5, 48 / top.length)}" font-weight="700" text-anchor="middle">${top}</text>${line ? `<text x="20" y="38" fill="#F2ECDD" opacity=".8" font-family="JetBrains Mono, monospace" font-size="9" font-weight="700" text-anchor="middle">${line}</text>` : ""}<rect x="0" y="48" width="40" height="4" fill="#2A5A3A"/></svg>`;
   return `
   <canvas class="fill" id="c"></canvas>
-  <div class="copy t" style="right:26cqw"><p class="k in">The graveyard</p><p class="h mega in" style="--d:1;color:var(--pink)">${count(D.graveyard.closed)}</p><p class="h md in" style="--d:2">PRs never made it.</p><p class="p in" style="--d:3">Closed without merging.${D.graveyard.reverts ? ` ${D.graveyard.reverts} more came back as a revert.` : " Not one revert."}</p></div>
-  ${D.graveyard.reverts ? `<svg class="ghost" viewBox="0 0 60 70"><path d="M8 66 V28 a22 22 0 0 1 44 0 V66 l-7 -6 -7 6 -8 -6 -7 6 -8 -6 Z" fill="#F2ECDD" opacity=".92"/><circle cx="23" cy="28" r="3.5" fill="#161827"/><circle cx="37" cy="28" r="3.5" fill="#161827"/><ellipse cx="30" cy="40" rx="4" ry="5" fill="#161827"/></svg>` : ""}
-  <div class="yard">${shown.map(stone).join("")}</div>
-  <div class="copy b"><span class="punch in" style="--d:5;background:var(--pink)">Gone, but not force-pushed.</span></div>${sig()}`;
+  <div class="flow">
+  <div class="copy t" style="padding-right:24cqw"><p class="k in">The graveyard</p><p class="h mega in" style="--d:1;color:var(--pink)">${count(D.graveyard.closed)}</p><p class="h md in" style="--d:2">PRs never made it.</p><p class="p in" style="--d:3">Closed without merging.${D.graveyard.reverts ? ` You also opened ${nOf(D.graveyard.reverts, "revert", "reverts")}.` : " Not one revert."}</p>${D.graveyard.reverts ? `<svg class="ghost" viewBox="0 0 60 70"><path d="M8 66 V28 a22 22 0 0 1 44 0 V66 l-7 -6 -7 6 -8 -6 -7 6 -8 -6 Z" fill="#F2ECDD" opacity=".92"/><circle cx="23" cy="28" r="3.5" fill="#161827"/><circle cx="37" cy="28" r="3.5" fill="#161827"/><ellipse cx="30" cy="40" rx="4" ry="5" fill="#161827"/></svg>` : ""}</div>
+  <div class="mid yard">${Array.from({ length: shown }, (_, i) => stone(i)).join("")}${more ? stone(shown, `+${fmt(more)}`, "more") : ""}</div>
+  <div class="copy b"><span class="punch in" style="--d:5;background:var(--pink)">Gone, but not force-pushed.</span></div>
+  </div>${sig()}`;
 }, enter(el) {
+  // Stones are as large as the yard allows for however many there are: the fewest columns whose rows still fit.
+  const yard = el.querySelector(".yard"), n = yard.children.length, gap = parseFloat(getComputedStyle(yard).columnGap) || 0;
+  for (let cols = 1; cols <= n; cols++) {
+    const w = Math.min((yard.clientWidth - (cols - 1) * gap) / cols, yard.clientWidth * 0.2), rows = Math.ceil(n / cols);
+    if (rows * w * 1.3 + (rows - 1) * gap > yard.clientHeight && cols < n) continue;
+    yard.style.setProperty("--sw", `${Math.floor(w * 10) / 10}px`); break;
+  }
   const { g, W, H } = canvas(el, "#c");
   const F = Array.from({ length: 14 }, (_, i) => ({ x: rnd(i) * W, y: H * (0.5 + rnd(i + 1) * 0.5), r: 60 + rnd(i + 2) * 120, v: 0.01 + rnd(i + 3) * 0.02 }));
   loop((ms) => { g.clearRect(0, 0, W, H); for (const f of F) { const x = ((f.x + ms * f.v) % (W + 2 * f.r)) - f.r, gr = g.createRadialGradient(x, f.y, 0, x, f.y, f.r); gr.addColorStop(0, "rgba(180,190,230,.13)"); gr.addColorStop(1, "rgba(180,190,230,0)"); g.fillStyle = gr; g.fillRect(x - f.r, f.y - f.r, f.r * 2, f.r * 2); } });
 } });
 
 // SUMMARY: the share card is the slide itself
+// Daily merges from 1 Jan to today, in the opened slide's merged colour.
+const skyBars = (daily, end, W, H) => {
+  const days = daily.slice(0, end + 1), max = Math.max(1, ...days), pw = W / days.length;
+  return days.flatMap((n, i) => {
+    if (!n) return [];
+    const bh = Math.max(3, (n / max) * (H - 3));
+    return [{ x: i * pw, y: H - 2 - bh, w: Math.max(1.5, pw - 0.6), h: bh, fill: "#FF5B1F" }];
+  });
+};
+// Saying please 0 times is not a stat, and a please count without the days it covers would overclaim.
+const PLEASE = L?.prompts?.since && L.prompts.words.please;
 add({ id: "summary", bg: "var(--ink)", fg: "var(--cream)", hold: true,
-  x: () => `My ${D.year}: ${fmt(t.merged)} PRs shipped, ${A.pct}% with an AI agent in the loop, ${fmt(D.slop.emDashes)} em dashes${CL ? `, and I said please to Claude ${fmt(CL.prompts.words.please)} times` : ""}. I'm ${D.persona.name}.`,
+  x: () => `My ${D.year}: ${t.merged ? `${nOf(t.merged, "PR", "PRs")} shipped` : `${nOf(t.opened, "PR", "PRs")} opened`}, ${A.pct}% of my PRs with an AI agent in the loop, ${nOf(D.slop.emDashes, "em dash", "em dashes")} written${PLEASE ? `, and I said please to ${agentsOf(L.prompts.by)} ${PLEASE === 1 ? "once" : `${fmt(PLEASE)} times`}${L.prompts.since === THIS_YEAR ? "" : ` ${L.prompts.since}`}` : ""}. I'm ${D.persona.name}.`,
   html: () => `
   <canvas class="fill" id="conf" style="z-index:5;pointer-events:none"></canvas>
-  <div class="fill" style="height:34cqh;background:repeating-linear-gradient(90deg,rgba(0,0,0,.1) 0 7px,transparent 7px 22px),var(--orange)"></div>
-  <div class="copy t" style="top:7cqh"><p class="k" style="color:var(--ink)">Shipyear ${D.year}</p><p class="h xl" style="color:var(--ink);font-size:9cqw">@${esc(D.viewer.login)}</p></div>
-  ${AV ? `<img src="${AV}" alt="" class="pop" style="--d:1;position:absolute;left:6cqw;top:24cqh;width:20cqw;height:20cqw;border-radius:50%;object-fit:cover;box-shadow:0 0 0 6px var(--ink),0 0 0 10px var(--cream)">` : ""}
-  <div style="position:absolute;left:31cqw;top:34cqh;right:6cqw"><p class="h mega in" style="--d:2;color:var(--orange)">${count(t.merged)}</p><p class="h md in" style="--d:3">PRs shipped</p></div>
-  <canvas id="sky" class="in" style="--d:4;position:absolute;left:6cqw;top:56cqh;width:88cqw;height:11cqh"></canvas>
-  <div class="tiles" style="position:absolute;left:6cqw;right:6cqw;top:69cqh">
+  <div class="flow" style="left:0;right:0;top:0">
+  <div class="copy t" style="padding:var(--top) 6cqw 2.6cqh;background:repeating-linear-gradient(90deg,rgba(0,0,0,.1) 0 7px,transparent 7px 22px),var(--orange)"><p class="k" style="color:var(--ink);opacity:1">Shipyear ${D.year}</p><p class="h xl fit" style="color:var(--ink);font-size:9cqw;white-space:nowrap">@${esc(D.viewer.login)}</p></div>
+  <div style="display:flex;align-items:center;gap:4.5cqw;margin:0 6cqw">
+    ${AV ? `<img src="${AV}" alt="" class="pop" style="--d:1;flex:none;width:19cqw;height:19cqw;margin:1.4cqw;border-radius:50%;object-fit:cover;box-shadow:0 0 0 .8cqw var(--ink),0 0 0 1.4cqw var(--cream)">` : ""}
+    <div style="flex:1;min-width:0"><p class="h mega in" style="--d:2;color:var(--orange)">${count(t.merged || t.opened)}</p><p class="h md in" style="--d:3;margin-top:.6cqh">${t.merged ? (t.merged === 1 ? "PR shipped" : "PRs shipped") : t.opened === 1 ? "PR opened" : "PRs opened"}</p></div>
+  </div>
+  ${t.merged ? `<div class="mid" style="margin:0 6cqw;max-height:17cqh;display:flex;flex-direction:column;gap:.9cqh">
+    <div style="position:relative;flex:1;min-height:0"><canvas id="sky" class="in" style="--d:4;position:absolute;inset:0;width:100%;height:100%"></canvas></div>
+    <p class="k in" style="--d:4">PRs merged per day, 1 Jan to ${day(new Date(Y0 + todayIdx * DAY).toISOString().slice(0, 10))}</p>
+  </div>` : ""}
+  <div class="tiles" style="margin:auto 6cqw 0">
     <div class="tl pop" style="--d:5;background:var(--pink)"><b>${esc(D.persona.name.replace("The ", ""))}</b><span>PR personality</span></div>
     <div class="tl pop" style="--d:6;background:var(--butter)"><b>${A.pct}%</b><span>agent in the loop</span></div>
-    <div class="tl pop" style="--d:7;background:var(--mint)"><b>${CL ? `×${fmt(CL.prompts.words.please)}` : D.speed.medianHours != null ? dur(D.speed.medianHours) : "n/a"}</b><span>${CL ? `said "please" to Claude` : "median to merge"}</span></div>
-    <div class="tl pop" style="--d:8;background:var(--cream)"><b>${fmt(D.slop.emDashes)}</b><span>em dashes shipped</span></div>
+    <div class="tl pop" style="--d:7;background:var(--mint)"><b>${PLEASE ? `×${fmt(PLEASE)}` : D.speed.medianHours != null ? dur(D.speed.medianHours) : fmt(t.repos)}</b><span>${PLEASE ? `said "please" ${esc(L.prompts.since)}` : D.speed.medianHours != null ? "median to merge" : t.repos === 1 ? "repo" : "repos"}</span></div>
+    <div class="tl pop" style="--d:8;background:var(--cream)"><b>${fmt(D.slop.emDashes)}</b><span>em dashes written</span></div>
+  </div>
   </div>${sig()}`,
   enter(el) {
-    const s = canvas(el, "#sky"), daily = D.calendar.daily, max = Math.max(1, ...daily), pw = s.W / daily.length;
-    daily.forEach((n, i) => { if (!n) return; s.g.fillStyle = n === max ? "#FFD84D" : "#FF9BC2"; const bh = Math.max(3, (n / max) * (s.H - 3)); s.g.fillRect(i * pw, s.H - 2 - bh, Math.max(1.5, pw - 0.6), bh); });
-    s.g.fillStyle = "rgba(242,236,221,.3)"; s.g.fillRect(0, s.H - 1, s.W, 1);
+    if (el.querySelector("#sky")) {
+      const s = canvas(el, "#sky");
+      for (const b of skyBars(D.calendar.daily, todayIdx, s.W, s.H)) { s.g.fillStyle = b.fill; s.g.fillRect(b.x, b.y, b.w, b.h); }
+      s.g.fillStyle = "rgba(242,236,221,.3)"; s.g.fillRect(0, s.H - 1, s.W, 1);
+    }
     const { g, W, H } = canvas(el, "#conf");
     const P = Array.from({ length: 90 }, (_, i) => ({ x: W / 2, y: H * 0.45, vx: (rnd(i) - 0.5) * 0.9, vy: -0.4 - rnd(i + 1) * 0.7, c: PAL[i % PAL.length], s: 8 + rnd(i + 2) * 10, r: rnd(i + 3) * 6 }));
     loop((ms) => {
@@ -722,47 +1123,73 @@ add({ id: "summary", bg: "var(--ink)", fg: "var(--cream)", hold: true,
     });
   } });
 
-const ORDER = ["intro", "agents", "prompts", "skills", "slop", "bots", "opened", "persona", "biggest", "speed", "clock", "repos", "graveyard", "summary"];
+const ORDER = ["intro", "agents", "prompts", "tokens", "skills", "slop", "bots", "opened", "persona", "biggest", "speed", "clock", "repos", "graveyard", "summary"];
 S.sort((a, b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id));
 
 // ---------- player ----------
 const slidesEl = document.getElementById("slides"), barsEl = document.getElementById("bars");
 barsEl.innerHTML = S.map(() => "<i><b></b></i>").join("");
-let cur = -1, t0 = 0, paused = false, pausedAt = 0;
+let cur = -1;
 const DURATION = 6000;
+// The current slide's timer. It stops while any reason applies and only counts running time, so it resumes where
+// it stopped. held is the pause button and outlives a slide change; press, pinned and sheet are momentary.
+function playClock(t, held = false) {
+  const s = { held, press: false, pinned: false, sheet: false, done: 0, since: held ? null : t };
+  const stopped = () => s.held || s.press || s.pinned || s.sheet;
+  return {
+    state: s,
+    set(k, v, t) { s[k] = v; if (stopped()) { if (s.since !== null) { s.done += t - s.since; s.since = null; } } else if (s.since === null) s.since = t; },
+    restart(t) { s.done = 0; s.since = stopped() ? null : t; },
+    elapsed: (t) => s.done + (s.since === null ? 0 : t - s.since),
+  };
+}
+// Reduced motion starts paused: content that moves on by itself is what that setting asks to avoid.
+const clock = playClock(performance.now(), matchMedia("(prefers-reduced-motion: reduce)").matches);
 
 function render(i, x = "50%", y = "50%", animate = true) {
   token++;
   pinned = false;
+  clock.set("pinned", false, performance.now());
   const s = S[i], sec = document.createElement("section");
   sec.className = "slide" + (animate ? " enter" : "");
   sec.style.cssText = `--bg:${s.bg};--fg:${s.fg};--x:${x};--y:${y}`;
+  if (s.sigBg) { sec.dataset.sig = ""; sec.style.setProperty("--sigbg", s.sigBg); }
   sec.innerHTML = `<div class="grain"></div>` + s.html();
   slidesEl.appendChild(sec);
   while (slidesEl.children.length > 2) slidesEl.firstElementChild.remove();
   if (animate) sec.addEventListener("animationend", (e) => { if (e.target === sec) { while (slidesEl.firstElementChild !== sec) slidesEl.firstElementChild.remove(); sec.classList.remove("enter"); } });
   else while (slidesEl.firstElementChild !== sec) slidesEl.firstElementChild.remove();
   document.getElementById("again").hidden = !s.hold;
+  pauseBtn.hidden = !!s.hold;
   document.querySelector(".tap").style.display = s.hold ? "none" : "grid";
-  requestAnimationFrame(() => { sec.classList.add("on"); s.enter && s.enter(sec); countUp(sec); });
+  requestAnimationFrame(() => { sec.classList.add("on"); sec.querySelectorAll(".mega, .fit").forEach(fitText); s.enter && s.enter(sec); countUp(sec); });
 }
 function go(i, x, y) {
   const next = Math.max(0, Math.min(S.length - 1, i));
   if (next === cur) return;
   cur = next;
   [...barsEl.children].forEach((b, j) => (b.firstChild.style.width = j < cur ? "100%" : "0"));
-  t0 = performance.now();
   render(cur, x, y);
+  clock.restart(performance.now());
 }
 function tick(now) {
-  if (!paused && !S[cur].hold) {
-    const p = Math.min(1, (now - t0) / DURATION);
+  if (!S[cur].hold) {
+    const p = Math.min(1, clock.elapsed(now) / DURATION);
     barsEl.children[cur].firstChild.style.width = p * 100 + "%";
     if (p >= 1 && cur < S.length - 1) go(cur + 1, "85%", "50%");
   }
   requestAnimationFrame(tick);
 }
-function setPaused(v) { if (v === paused) return; paused = v; if (v) pausedAt = performance.now(); else t0 += performance.now() - pausedAt; }
+// A press pauses until release. The brush sets pinned before calling this, so the pin is picked up here too.
+function setPaused(v) { const t = performance.now(); clock.set("pinned", pinned, t); clock.set("press", v, t); }
+const pauseBtn = document.getElementById("pause");
+function togglePause() { clock.set("held", !clock.state.held, performance.now()); paintPause(); }
+function paintPause() {
+  const held = clock.state.held;
+  pauseBtn.setAttribute("aria-label", held ? "Play" : "Pause");
+  pauseBtn.setAttribute("aria-pressed", String(held));
+  pauseBtn.innerHTML = held ? '<svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2 1l7 4-7 4z"/></svg>' : '<svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2 1h2v8H2zM6 1h2v8H6z"/></svg>';
+}
 function countUp(root) {
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   for (const el of root.querySelectorAll("[data-count]")) {
@@ -777,14 +1204,22 @@ const pt = (e) => { const r = player.getBoundingClientRect(); return [`${e.clien
 document.getElementById("prev").onclick = (e) => go(cur - 1, ...pt(e));
 document.getElementById("next").onclick = (e) => go(cur + 1, ...pt(e));
 player.addEventListener("pointerdown", (e) => { if (!e.target.closest("button:not(.tap button)")) setPaused(true); });
+// The tap zones sit above the slide, so a link in a slide is found by position. The press is kept from pausing
+// and the click from changing slides, and the click is handed to the link.
+const linkAt = (e) => document.elementsFromPoint(e.clientX, e.clientY).find((n) => n.matches("#slides a[href]"));
+player.addEventListener("pointerdown", (e) => { if (linkAt(e)) e.stopPropagation(); }, true);
+player.addEventListener("click", (e) => { const a = linkAt(e); if (!a || e.target === a) return; e.stopPropagation(); e.preventDefault(); a.click(); }, true);
 // A slide can pin the pause (the date-range brush does, so the picked range stays on screen to share).
 let pinned = false;
-addEventListener("pointerup", () => { if (!pinned) setPaused(false); });
+addEventListener("pointerup", () => setPaused(false));
 addEventListener("keydown", (e) => {
   if (e.key === "ArrowRight") go(cur + 1, "85%", "50%");
   else if (e.key === "ArrowLeft") go(cur - 1, "15%", "50%");
-  else if (e.key === " ") { e.preventDefault(); setPaused(!paused); }
+  // On the focused pause button Space already clicks it.
+  else if (e.key === " " && e.target !== pauseBtn) { e.preventDefault(); togglePause(); }
 });
+pauseBtn.onclick = togglePause;
+paintPause();
 const priv = document.getElementById("priv");
 const privLabel = () => (priv.textContent = hidePrivate ? "Private: hidden" : "Private: shown");
 priv.onclick = () => { hidePrivate = !hidePrivate; privLabel(); render(cur, "50%", "50%", false); };
@@ -792,16 +1227,39 @@ privLabel();
 if (D.redacted) priv.hidden = true;
 
 function toast(msg) { const el = document.getElementById("toast"); el.textContent = msg; el.classList.add("show"); setTimeout(() => el.classList.remove("show"), 2600); }
+// The image is drawn from a copy of the slide inside an SVG, which cannot load web fonts: they have to be inlined
+// as data URLs or the text falls back to a wider font and wraps differently from the live slide. The font
+// stylesheet is requested with CORS so its rules can be read here. Only the faces the page has loaded are
+// inlined, since the stylesheet lists dozens of unicode-range files the slide never uses.
+const fontData = new Map();
+const faceKey = (family, weight, range) => [family, weight, range].map((v) => String(v).toLowerCase().replace(/["'\s]/g, "")).join("|").replace(/(u\+|-)0+(?=[0-9a-f])/g, "$1");
+async function fontEmbedCSS() {
+  const loaded = new Set([...document.fonts].filter((f) => f.status === "loaded").map((f) => faceKey(f.family, f.weight, f.unicodeRange)));
+  const faces = [];
+  for (const sheet of document.styleSheets) {
+    let rules; try { rules = sheet.cssRules; } catch { continue; }
+    for (const r of rules) if (r.type === CSSRule.FONT_FACE_RULE && loaded.has(faceKey(r.style.getPropertyValue("font-family"), r.style.getPropertyValue("font-weight"), r.style.getPropertyValue("unicode-range")))) faces.push(r);
+  }
+  const css = await Promise.all(faces.map(async (r) => {
+    const url = (r.style.getPropertyValue("src").match(/url\(["']?([^"')]+)/) || [])[1];
+    if (!url) return "";
+    // A failure is dropped from the cache, so the next Share fetches that face again.
+    if (!fontData.has(url)) fontData.set(url, fetch(url).then((res) => { if (!res.ok) throw new Error(`font ${res.status}`); return res.blob(); }).then((b) => new Promise((ok, no) => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.onerror = no; fr.readAsDataURL(b); })).catch(() => { fontData.delete(url); return null; }));
+    const data = await fontData.get(url);
+    return data ? r.cssText.replace(url, data) : "";
+  }));
+  return css.join("\n");
+}
 async function snapshot() {
   const sec = slidesEl.lastElementChild;
-  return htmlToImage.toPng(sec, { pixelRatio: 1080 / sec.offsetWidth, cacheBust: false, filter: (n) => !(n.classList && n.classList.contains("noexport")) });
+  return htmlToImage.toPng(sec, { pixelRatio: 1080 / sec.offsetWidth, cacheBust: false, fontEmbedCSS: await fontEmbedCSS().catch(() => ""), filter: (n) => !(n.classList && n.classList.contains("noexport")) });
 }
 function intent(text) { return open("https://x.com/intent/post?text=" + encodeURIComponent(text + "\n\nGet yours: npx shipyear"), "_blank", "noopener"); }
 // X's post link can only carry text, so the image goes on the clipboard and the user pastes it into the composer.
 let sheetUrl = null, sheetName = "";
 const sheet = document.getElementById("sheet");
 document.getElementById("share").onclick = () => {
-  setPaused(true);
+  clock.set("sheet", true, performance.now());
   sheetName = `shipyear-${D.year}-${String(cur + 1).padStart(2, "0")}.png`;
   sheet.dataset.text = S[cur].x();
   document.getElementById("sheetTitle").textContent = "Making your image...";
@@ -819,9 +1277,9 @@ document.getElementById("share").onclick = () => {
 };
 document.getElementById("openX").onclick = () => intent(sheet.dataset.text);
 document.getElementById("saveImg").onclick = () => { if (!sheetUrl) return; const a = document.createElement("a"); a.href = sheetUrl; a.download = sheetName; a.click(); toast("Saved"); };
-document.getElementById("closeSheet").onclick = () => { sheet.classList.remove("open"); setPaused(false); };
+document.getElementById("closeSheet").onclick = () => { sheet.classList.remove("open"); clock.set("sheet", false, performance.now()); };
 document.getElementById("again").onclick = () => go(0, "50%", "50%");
-document.fonts.ready.then(() => { go(0, "50%", "50%"); requestAnimationFrame(tick); });
+document.fonts.ready.then(() => { go(0, "50%", "50%"); requestAnimationFrame(tick); fontEmbedCSS().catch(() => {}); });
 </script>
 </body>
 </html>
