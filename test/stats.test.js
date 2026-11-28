@@ -1,7 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { buildStory, classify, slopScore, workdaysSoFar, redactPrivate } from "../src/stats.js";
-import { summarisePrompts } from "../src/agents.js";
 import { classifySkill } from "../src/publishers.js";
 
 const repo = (name, isPrivate = false) => ({ nameWithOwner: name, isPrivate });
@@ -33,40 +32,20 @@ test("buildStory summarises a tiny year exactly", () => {
     pr({ number: 7, title: "Revert \"feat: dark mode\"", createdAt: "2026-03-07T10:00:00Z", mergedAt: null, state: "CLOSED" }),
   ];
   const s = buildStory({ viewer: { login: "me", name: "Me" }, prs, reviewedCount: 4, year: 2026, timeZone: "UTC", now: new Date("2026-01-09T12:00:00Z") });
-  assert.deepEqual(s.totals, { opened: 3, merged: 2, closedUnmerged: 1, open: 0, mergeRate: 67, additions: 920, deletions: 104, reviewed: 4, repos: 2, workdays: 7, perWorkday: 0.4 });
+  assert.deepEqual(s.totals, { opened: 3, merged: 2, closedUnmerged: 1, open: 0, mergeRate: 67, additions: 920, deletions: 104, reviewed: 4, repos: 2, mergedAdditions: 910, mergedDeletions: 102, netNegativeMerged: 0, unreviewedMerged: 2, workdays: 7, perWorkday: 0.4 });
   assert.deepEqual({ best: s.calendar.best, streak: s.calendar.streak, activeDays: s.calendar.activeDays }, { best: { date: "2026-03-03", n: 1 }, streak: 1, activeDays: 2 });
   assert.deepEqual(s.types, [{ type: "fix", n: 1, pct: 33 }, { type: "feat", n: 1, pct: 33 }, { type: "revert", n: 1, pct: 33 }]);
   assert.equal(s.persona.name, "The Fixer");
   assert.deepEqual({ name: s.clock.name, weekend: s.clock.weekend, weekdays: s.clock.weekdays }, { name: "Night Owl", weekend: 1, weekdays: [1, 1, 0, 0, 0, 1, 0] });
   assert.deepEqual(s.speed, {
-    medianHours: 24.3, under1h: 1,
-    fastest: { title: "fix: crash on save", hours: 0.5, repo: { name: "me/app", private: false }, url: prs[0].url },
-    slowest: { title: "feat: dark mode", hours: 48, repo: { name: "work/secret", private: true }, url: prs[1].url },
+    medianHours: 24.3, medianHoursRaw: 24.25, fastestSeconds: 1800, under1h: 1,
+    fastest: { title: "fix: crash on save", hours: 0.5, reviewed: false, repo: { name: "me/app", private: false }, url: prs[0].url },
+    slowest: { title: "feat: dark mode", hours: 48, reviewed: false, repo: { name: "work/secret", private: true }, url: prs[1].url },
   });
   assert.deepEqual(s.agents.by, [{ agent: "Claude Code", n: 1 }, { agent: "Codex", n: 1 }]);
   assert.deepEqual({ prs: s.agents.prs, pct: s.agents.pct, signed: s.agents.signed, inLoopOnly: s.agents.inLoopOnly }, { prs: 2, pct: 67, signed: 2, inLoopOnly: 0 });
-  assert.deepEqual(s.bots, { comments: 1, humanComments: 1, top: [{ login: "coderabbitai", n: 1 }] });
-  assert.deepEqual(s.graveyard, { closed: 1, numbers: [7], reverts: 1, revertTitles: [{ title: "Revert \"feat: dark mode\"", repo: { name: "me/app", private: false } }] });
-});
-
-test("summarisePrompts counts words, skips slash commands and other years", () => {
-  const at = (s) => new Date(s).getTime();
-  const out = summarisePrompts([
-    { display: "bro why is this broken", timestamp: at("2026-02-01T10:00:00") },
-    { display: "continue", timestamp: at("2026-02-01T10:05:00") },
-    { display: "Continue.", timestamp: at("2026-02-01T11:00:00") },
-    { display: "/clear", timestamp: at("2026-02-01T11:01:00") },
-    { display: "/keep-shipping", timestamp: at("2026-02-01T11:02:00") },
-    { display: "please fix [Image #1]", timestamp: at("2026-02-01T23:00:00") },
-    { display: "bro", timestamp: at("2025-12-31T10:00:00") },
-  ], 2026);
-  assert.deepEqual({ ...out, hours: undefined }, {
-    total: 4, images: 1, longest: 22, hours: undefined,
-    words: { bro: 1, wtf: 0, please: 1, thanks: 0, swears: 0, continue: 2 },
-    topRepeat: { text: "continue", count: 2 },
-    commands: [["keep-shipping", 1]],
-    commandsAll: { "keep-shipping": 1 },
-  });
+  assert.deepEqual(s.bots, { comments: 1, humanComments: 1, share: { label: "50%", cells: 50 }, top: [{ login: "coderabbitai", n: 1 }] });
+  assert.deepEqual(s.graveyard, { closed: 1, reverts: 1, revertTitles: [{ title: "Revert \"feat: dark mode\"", repo: { name: "me/app", private: false } }] });
 });
 
 test("workdaysSoFar counts Mon to Fri up to today, or the whole of a past year", () => {
@@ -85,8 +64,8 @@ test("an agent prompt in the PR's repo within 8 hours before it opened counts as
   const presence = { byRepo: { "me/app": [Date.parse("2026-04-01T03:00:00Z"), Date.parse("2026-04-02T20:00:00Z")] }, since: Date.parse("2026-01-01T00:00:00Z") };
   const s = buildStory({ viewer: { login: "me" }, prs, presence, year: 2026, now: new Date("2026-04-05T00:00:00Z") });
   assert.deepEqual(
-    { prs: s.agents.prs, pct: s.agents.pct, signed: s.agents.signed, inLoopOnly: s.agents.inLoopOnly, logsSince: s.agents.logsSince },
-    { prs: 1, pct: 33, signed: 0, inLoopOnly: 1, logsSince: "2026-01-01" },
+    { prs: s.agents.prs, pct: s.agents.pct, signed: s.agents.signed, inLoopOnly: s.agents.inLoopOnly, logsFrom: s.agents.logsFrom },
+    { prs: 1, pct: 33, signed: 0, inLoopOnly: 1, logsFrom: null },
   );
 });
 
@@ -115,7 +94,7 @@ test("redactPrivate removes titles, urls and names of private repos and keeps pu
     pr({ title: "public fix", body: "", repository: repo("me/app"), additions: 1 }),
   ];
   const s = redactPrivate(buildStory({ viewer: { login: "me" }, prs, year: 2026, now: new Date("2026-04-05T00:00:00Z") }));
-  assert.deepEqual(s.biggest, { title: null, additions: 999, deletions: 2, files: 1, repo: { name: "private", private: true }, url: null, quote: null });
+  assert.deepEqual(s.biggest, { title: null, additions: 999, deletions: 2, deletionShare: 0.002, files: 1, reviewed: false, repo: { name: "private", private: true }, url: null, quote: null });
   assert.deepEqual(s.repos, [{ name: "private", private: true, n: 1 }, { name: "me/app", private: false, n: 1 }]);
   assert.equal(JSON.stringify(s).includes("acme") || JSON.stringify(s).includes("secret"), false);
 });
@@ -132,5 +111,39 @@ test("slop tells count each typographic tell across PR descriptions", () => {
     pr({ body: "## Summary\nMore — and more. 🤖 Generated" }),
   ];
   const s = buildStory({ viewer: { login: "me" }, prs, year: 2026, now: new Date("2026-04-05T00:00:00Z") });
-  assert.deepEqual(s.slop.tells.map((x) => [x.sym, x.n]), [["Em", 2], ["Bd", 1], ["Cx", 1], ["Ar", 1], ["Tp", 1], ["Rb", 1], ["Sm", 1]]);
+  assert.deepEqual(s.slop.tells.map((x) => [x.sym, x.n]), [["Em", 2], ["Ar", 1], ["Rb", 1], ["Sm", 1]]);
+});
+
+test("agents.ring splits every PR into one segment per signer, then prompted-only, then no agent", () => {
+  const claude = { body: "🤖 Generated with [Claude Code](https://claude.com/claude-code)" };
+  const prs = [pr(claude), pr(claude), pr(claude), pr({ headRefName: "codex/dark-mode" }), pr({ headRefName: "me/by-hand" })];
+  const s = buildStory({ viewer: { login: "me", name: "Me" }, prs, year: 2026, timeZone: "UTC", now: new Date("2026-03-09T12:00:00Z") });
+  assert.deepEqual(s.agents.ring, [
+    { kind: "signed", agent: "Claude Code", n: 3 },
+    { kind: "signed", agent: "Codex", n: 1 },
+    { kind: "none", n: 1 },
+  ]);
+});
+
+test("agents.ring puts PRs opened after a prompt between the signers and the no-agent remainder", () => {
+  const prs = [
+    pr({ headRefName: "codex/a", createdAt: "2026-04-01T10:00:00Z", repository: repo("me/app") }),
+    pr({ body: "", headRefName: "fix/b", createdAt: "2026-04-01T10:00:00Z", repository: repo("me/app") }),
+    pr({ body: "", headRefName: "fix/c", createdAt: "2026-04-01T10:00:00Z", repository: repo("me/other") }),
+  ];
+  const presence = { byRepo: { "me/app": [Date.parse("2026-04-01T03:00:00Z")] }, since: Date.parse("2026-01-01T00:00:00Z") };
+  const s = buildStory({ viewer: { login: "me" }, prs, presence, year: 2026, now: new Date("2026-04-05T00:00:00Z") });
+  assert.deepEqual(s.agents.ring, [
+    { kind: "signed", agent: "Codex", n: 1 },
+    { kind: "prompted", n: 1 },
+    { kind: "none", n: 1 },
+  ]);
+});
+
+test("agents.ring keeps the top three signers and folds the rest into other agents", () => {
+  const branches = ["claude/a", "claude/b", "claude/c", "codex/a", "codex/b", "copilot/a", "cursor/a", "devin/a"];
+  const prs = branches.map((headRefName) => pr({ body: "", headRefName }));
+  const s = buildStory({ viewer: { login: "me" }, prs, year: 2026, now: new Date("2026-04-05T00:00:00Z") });
+  const signed = (agent, n) => ({ kind: "signed", agent, n });
+  assert.deepEqual(s.agents.ring, [signed("Claude Code", 3), signed("Codex", 2), signed("Copilot", 1), signed("other agents", 2)]);
 });

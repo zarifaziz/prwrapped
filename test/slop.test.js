@@ -1,0 +1,177 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { buildStory, userText, templateLines, wordCount, TELLS, SLOP_THRESHOLDS, SLOP_MIN_WORDS, REPEAT_MIN_PRS } from "../src/stats.js";
+import { fetchTemplates } from "../src/github.js";
+
+const lines = (...ls) => ls.join("\n");
+const repo = (name) => ({ nameWithOwner: name, isPrivate: false });
+const pr = (body, name = "team/app") => ({
+  title: "feat: add thing", body, url: `https://github.com/${name}/pull/${Math.random()}`, createdAt: "2026-03-02T10:00:00Z",
+  mergedAt: "2026-03-02T12:00:00Z", closedAt: null, state: "MERGED", additions: 10, deletions: 2, changedFiles: 1,
+  headRefName: "feat/thing", repository: repo(name), commits: { nodes: [] }, comments: { totalCount: 0, nodes: [] },
+  reviews: { totalCount: 0, nodes: [] },
+});
+const story = (prs, templates) => buildStory({ viewer: { login: "me" }, prs, templates, year: 2026, now: new Date("2026-11-27T00:00:00Z") });
+const tellCounts = (s) => s.slop.tells.map((t) => [t.sym, t.n]);
+const one = (body, template) => userText([body], () => templateLines(template ? [template] : []))[0];
+
+const TEMPLATE = lines(
+  "<!-- Describe your change. Link the issue. -->",
+  "## Summary",
+  "",
+  "## Checklist",
+  "- [ ] Tests added",
+  "- [ ] Docs updated",
+  "**Breaking change?** No",
+);
+
+test("template lines go, whatever the tick state, spacing or comments; the user's own lines stay", () => {
+  const body = lines(
+    "<!-- Describe your change.",
+    "Link the issue. -->",
+    "##   Summary",
+    "Caches the parsed config so reloads skip the disk.",
+    "## Checklist",
+    "- [x] Tests added",
+    "  - [ ]   Docs updated  ",
+    "- [x] Benchmarked on the big fixture",
+    "**Breaking change?** No",
+  );
+  assert.equal(one(body, TEMPLATE), lines("", "Caches the parsed config so reloads skip the disk.", "- [x] Benchmarked on the big fixture"));
+});
+
+test("a line edited from the template is the user's and stays", () => {
+  assert.equal(one(lines("## Summary", "**Breaking change?** Yes, the flag is renamed"), TEMPLATE), "**Breaking change?** Yes, the flag is renamed");
+});
+
+test("with no template only HTML comments and code go", () => {
+  assert.equal(one(lines("<!-- hidden -->Visible", "```js", "a -> b", "```", "Uses `x -> y` here")), lines("Visible", "", "Uses   here"));
+});
+
+// Ten PRs with bodies; `footer` lines carry "Shipped by the release train." and every body has its own first line.
+const repeated = (n, footer) => Array.from({ length: n }, (_, i) => lines(`Change number ${i}.`, ...(i < footer ? ["Shipped by the release train."] : [])));
+
+test("a line in 30% of a user's PR bodies is stripped from all of them", () => {
+  assert.deepEqual(userText(repeated(10, 3)).slice(0, 4), ["Change number 0.", "Change number 1.", "Change number 2.", "Change number 3."]);
+});
+
+test("a line in just under 30% of a user's PR bodies stays", () => {
+  assert.deepEqual(userText(repeated(10, 2)).slice(0, 3), [
+    lines("Change number 0.", "Shipped by the release train."), lines("Change number 1.", "Shipped by the release train."), "Change number 2.",
+  ]);
+});
+
+test(`below ${REPEAT_MIN_PRS} PR bodies nothing counts as repeated, even a line in all of them`, () => {
+  assert.deepEqual(userText(repeated(REPEAT_MIN_PRS - 1, REPEAT_MIN_PRS - 1)).slice(0, 2), [
+    lines("Change number 0.", "Shipped by the release train."), lines("Change number 1.", "Shipped by the release train."),
+  ]);
+});
+
+test("empty bodies do not count toward the 30%", () => {
+  const bodies = [...repeated(10, 3), ...Array(10).fill("")];
+  assert.deepEqual(userText(bodies).slice(0, 2), ["Change number 0.", "Change number 1."]);
+});
+
+test("a typed -> counts as an arrow in prose, but not in fenced or inline code", () => {
+  const s = story([pr(lines("Parse -> validate → save.", "```rust", "fn f() -> u8 { 1 }", "~~~", "```", "Calls `a->b` and ``c -> d``."))]);
+  assert.deepEqual(tellCounts(s), [["Ar", 2]]);
+});
+
+test("bold phrases, ticked boxes and \"this PR\" are not tells", () => {
+  assert.deepEqual(TELLS.map((t) => t.sym), ["Em", "Ar", "Rb", "Ck", "Fu", "Sm"]);
+  assert.deepEqual(tellCounts(story([pr(lines("**Bold** and **more bold**.", "- [x] done", "* [X] also done", "This PR fixes what this pr broke."))])), []);
+});
+
+test("words per PR are counted on the same stripped text as the tells", () => {
+  const s = story([pr(lines("## Checklist", "- [x] Tests added", "One two three — four.", "```", "code — words here", "```"))], { "team/app": [TEMPLATE] });
+  assert.deepEqual({ descWords: s.slop.descWords, emDashes: s.slop.emDashes, tells: tellCounts(s) }, { descWords: 5, emDashes: 1, tells: [["Em", 1]] });
+});
+
+// A team template full of tells (a "## Summary" heading, ✅ boxes and an arrow), filled in by hand.
+const TEAM_TEMPLATE = lines("## Summary", "<!-- What does this PR change? -->", "", "## Checks", "- [ ] ✅ Tests pass", "- [ ] ✅ Lint passes", "- [ ] → Linked the ticket");
+const handWritten = (i) => lines("## Summary", `Fixes the retry loop in worker ${i} so a timeout no longer drops the job.`, `We saw it ${i} times in staging last week and the logs showed the same stack.`,
+  `The change keeps job ${i} on the queue and backs off for a few seconds before trying again, which matches the other workers.`,
+  "## Checks", "- [x] ✅ Tests pass", "- [x] ✅ Lint passes", "- [ ] → Linked the ticket");
+
+test("a team with a tell-heavy PR template that writes by hand scores Human", () => {
+  const prs = Array.from({ length: 50 }, (_, i) => pr(handWritten(i)));
+  const s = story(prs, { "team/app": [TEAM_TEMPLATE] });
+  assert.deepEqual({ tells: tellCounts(s), descWords: s.slop.descWords, verdict: s.slop.meter.verdict }, { tells: [], descWords: 2700, verdict: "Human" });
+  assert.equal(story(prs).slop.meter.verdict, "Human", "the 30% repeat rule alone also catches the template");
+});
+
+// ---------- the labelled sample ----------
+
+const SAMPLE = JSON.parse(readFileSync(new URL("./fixtures/slop-sample.json", import.meta.url), "utf8"));
+// What the verdict sees: a user whose PRs are drawn from one group, read until they pass SLOP_MIN_WORDS. Seeded, so exact.
+function pseudoUsers(group, n = 5000) {
+  const xs = SAMPLE.prs.filter((p) => p.group === group);
+  let seed = 7;
+  const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+  return Array.from({ length: n }, () => {
+    let words = 0, tells = 0;
+    while (words < SLOP_MIN_WORDS) { const x = xs[Math.floor(rnd() * xs.length)]; words += x.words; tells += Object.values(x.tells).reduce((a, b) => a + b, 0); }
+    return (tells / words) * 1000;
+  });
+}
+const share = (xs, f) => xs.filter(f).length / xs.length;
+// The accepted false-positive rate: at most 1 in 100 human-written users called Clanker.
+const HUMAN_CLANKER_MAX = 0.01;
+// Measured with the cut-offs as set: 26 of 5,000 human-written users reach Suspicious,
+// and 96 of 5,000 agent-written users fall below it.
+const HUMAN_SUSPICIOUS_MAX = 26 / 5000;
+const AGENT_HUMAN_MAX = 96 / 5000;
+
+test("the sample was counted with the tells as they are now", () => {
+  const hash = createHash("sha256").update(TELLS.map((t) => `${t.sym}:${t.count}`).join("\n")).digest("hex").slice(0, 16);
+  assert.deepEqual({ hash, syms: Object.keys(SAMPLE.prs[0].tells), groups: [SAMPLE.prs.filter((p) => p.group === "human").length, SAMPLE.prs.filter((p) => p.group === "agent").length] },
+    { hash: SAMPLE.tellsHash, syms: TELLS.map((t) => t.sym), groups: [50, 48] });
+});
+
+test("cut-offs keep human writers out of Clanker and agent writers out of Human", () => {
+  const human = pseudoUsers("human"), agent = pseudoUsers("agent");
+  assert.ok(share(human, (r) => r >= SLOP_THRESHOLDS.clanker) <= HUMAN_CLANKER_MAX, `human at Clanker: ${share(human, (r) => r >= SLOP_THRESHOLDS.clanker)}`);
+  assert.ok(share(human, (r) => r >= SLOP_THRESHOLDS.suspicious) <= HUMAN_SUSPICIOUS_MAX, `human at Suspicious or worse: ${share(human, (r) => r >= SLOP_THRESHOLDS.suspicious)}`);
+  assert.ok(share(agent, (r) => r < SLOP_THRESHOLDS.suspicious) <= AGENT_HUMAN_MAX, `agent at Human: ${share(agent, (r) => r < SLOP_THRESHOLDS.suspicious)}`);
+});
+
+// ---------- template fetch ----------
+
+// Stubs GitHub's GraphQL endpoint: `reply` gets each query and its variables and returns { status, json }.
+async function withGitHub(reply, fn) {
+  const real = globalThis.fetch, calls = [];
+  globalThis.fetch = async (_url, init) => {
+    const { query, variables } = JSON.parse(init.body);
+    calls.push(variables);
+    const { status = 200, json } = reply(query, variables);
+    return new Response(JSON.stringify(json), { status });
+  };
+  try { return { out: await fn(), calls: calls.length }; } finally { globalThis.fetch = real; }
+}
+const tree = (...entries) => ({ entries: entries.map(([name, type, object]) => ({ name, type, ...(object && { object }) })) });
+
+test("fetchTemplates reads every standard location, any case, in two queries", async () => {
+  const files = { "HEAD:PULL_REQUEST_TEMPLATE.md": "root", "HEAD:docs/pull_request_template.md": "docs", "HEAD:.github/Pull_Request_Template/bug.md": "bug", "HEAD:.github/Pull_Request_Template/feature.md": "feature" };
+  const got = await withGitHub((q, v) => q.includes("root:")
+    ? { json: { data: { r0: {
+      root: tree(["PULL_REQUEST_TEMPLATE.md", "blob"], ["README.md", "blob"]),
+      docs: tree(["pull_request_template.md", "blob"]),
+      gh: tree(["workflows", "tree", tree(["ci.yml", "blob"])], ["Pull_Request_Template", "tree", tree(["bug.md", "blob"], ["feature.md", "blob"], ["notes.txt", "blob"])]),
+    } } } }
+    : { json: { data: Object.fromEntries(Object.keys(v).filter((k) => k[0] === "e").map((k) => [`f${k.slice(1)}`, { object: { text: files[v[k]] } }])) } },
+  () => fetchTemplates("t", ["team/app"]));
+  assert.deepEqual(got, { out: { "team/app": ["root", "docs", "bug", "feature"] }, calls: 2 });
+});
+
+test("fetchTemplates treats a missing template, an unreadable repo and an API error as no template", async () => {
+  const missing = await withGitHub(() => ({ json: { data: { r0: { root: tree(["README.md", "blob"]), docs: null, gh: null } } } }), () => fetchTemplates("t", ["team/app"]));
+  const unreadable = await withGitHub(() => ({ json: { data: { r0: null }, errors: [{ type: "NOT_FOUND", message: "Could not resolve to a Repository" }] } }), () => fetchTemplates("t", ["acme/secret"]));
+  const broken = await withGitHub(() => ({ status: 400, json: { errors: [{ message: "Something went wrong" }] } }), () => fetchTemplates("t", ["team/app"]));
+  assert.deepEqual([missing, unreadable, broken], [{ out: {}, calls: 1 }, { out: {}, calls: 1 }, { out: {}, calls: 1 }]);
+});
+
+test("fetchTemplates asks nothing when there are no repos", async () => {
+  assert.deepEqual(await withGitHub(() => assert.fail("no request expected"), () => fetchTemplates("t", [])), { out: {}, calls: 0 });
+});
