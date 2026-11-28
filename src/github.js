@@ -39,7 +39,7 @@ const PR_FIELDS = `
   ... on PullRequest {
     number title body url createdAt mergedAt closedAt state additions deletions changedFiles headRefName
     repository { nameWithOwner isPrivate }
-    commits(first: 10) { totalCount nodes { commit { message } } }
+    commits(first: 10) { totalCount nodes { commit { message author { user { login } } committer { user { login } } } } }
     comments(first: 40) { totalCount nodes { author { login } } }
     reviews(first: 20) { totalCount nodes { author { login } state } }
   }`;
@@ -74,6 +74,54 @@ async function searchRange(token, login, from, to, onPage) {
   return out;
 }
 
+const TEMPLATE_FILE = /^pull_request_template\.md$/i;
+const TEMPLATE_DIR = /^pull_request_template$/i;
+const BATCH = 50;
+const vars = (pairs) => `(${Object.keys(pairs).map((k) => `$${k}: String!`).join(", ")})`;
+
+// Each repo's PR templates, keyed "owner/name", so the slop count can leave template text out.
+// One query lists the folders GitHub reads templates from and one reads the files found, per 50 repos.
+// A repo that is gone, unreadable or erroring has no template; this never fails the run.
+export async function fetchTemplates(token, repos) {
+  const paths = [];
+  for (let i = 0; i < repos.length; i += BATCH) {
+    const chunk = repos.slice(i, i + BATCH), v = {};
+    const body = chunk.map((r, j) => {
+      [v[`o${j}`], v[`n${j}`]] = r.split("/");
+      return `r${j}: repository(owner: $o${j}, name: $n${j}) {
+        root: object(expression: "HEAD:") { ...T }
+        docs: object(expression: "HEAD:docs") { ...T }
+        gh: object(expression: "HEAD:.github") { ... on Tree { entries { name type object { ...T } } } }
+      }`;
+    }).join("\n");
+    const data = await gql(token, `query${vars(v)} { ${body} } fragment T on Tree { entries { name type } }`, v).catch(() => ({}));
+    chunk.forEach((repo, j) => {
+      const r = data[`r${j}`];
+      const blobs = (tree, dir) => (tree?.entries || []).filter((e) => e.type === "blob" && TEMPLATE_FILE.test(e.name)).map((e) => dir + e.name);
+      const found = [...blobs(r?.root, ""), ...blobs(r?.docs, "docs/"), ...blobs(r?.gh, ".github/")];
+      for (const d of r?.gh?.entries || []) {
+        if (d.type === "tree" && TEMPLATE_DIR.test(d.name)) found.push(...(d.object?.entries || []).filter((e) => e.type === "blob" && /\.md$/i.test(e.name)).map((e) => `.github/${d.name}/${e.name}`));
+      }
+      for (const path of found) paths.push({ repo, path });
+    });
+  }
+  const out = {};
+  for (let i = 0; i < paths.length; i += BATCH) {
+    const chunk = paths.slice(i, i + BATCH), v = {};
+    const body = chunk.map(({ repo, path }, j) => {
+      [v[`o${j}`], v[`n${j}`]] = repo.split("/");
+      v[`e${j}`] = `HEAD:${path}`;
+      return `f${j}: repository(owner: $o${j}, name: $n${j}) { object(expression: $e${j}) { ... on Blob { text } } }`;
+    }).join("\n");
+    const data = await gql(token, `query${vars(v)} { ${body} }`, v).catch(() => ({}));
+    chunk.forEach(({ repo }, j) => {
+      const text = data[`f${j}`]?.object?.text;
+      if (text) (out[repo] ||= []).push(text);
+    });
+  }
+  return out;
+}
+
 export async function fetchGitHub(token, year, onProgress = () => {}) {
   const { viewer } = await gql(token, `query { viewer { login name avatarUrl } }`, {});
   const months = Array.from({ length: 12 }, (_, m) => [new Date(Date.UTC(year, m, 1)), new Date(Date.UTC(year, m + 1, 0))]);
@@ -92,5 +140,6 @@ export async function fetchGitHub(token, year, onProgress = () => {}) {
   );
   const seen = new Set();
   const unique = prs.filter((p) => p && p.url && !seen.has(p.url) && seen.add(p.url));
-  return { viewer, prs: unique, reviewedCount: reviewed.search.issueCount };
+  const templates = await fetchTemplates(token, [...new Set(unique.map((p) => p.repository.nameWithOwner))]);
+  return { viewer, prs: unique, reviewedCount: reviewed.search.issueCount, templates };
 }

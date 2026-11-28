@@ -1,4 +1,4 @@
-// Works out who published each Claude Code skill, so the story can credit them.
+// Works out who published each agent skill, so the story can credit them.
 import { existsSync, realpathSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { homedir } from "node:os";
@@ -17,18 +17,18 @@ export const PACKS = [
 const PLUGINS = { superpowers: PACKS[1], "frontend-design": PACKS[2], "document-skills": PACKS[2], "example-skills": PACKS[2], "anthropic-skills": PACKS[2] };
 
 // True for folders inside home that are not ones macOS guards with privacy prompts.
-export function safeFolder(p) {
+export function safeFolder(p, home = homedir()) {
   if (typeof p !== "string" || !isAbsolute(p)) return false;
-  const rel = relative(homedir(), p);
+  const rel = relative(home, p);
   if (!rel || rel.startsWith("..") || isAbsolute(rel)) return false;
   return !rel.split(/[\\/]/).some((part) => ["Library", "Documents", "Desktop", "Downloads", "Pictures", "Movies", "Music", "Applications"].includes(part));
 }
 
-function gitRemote(dir) {
+function gitRemote(dir, home) {
   let p = dir;
   // Stop at home: never climb into a home-level dotfiles repo or above it.
-  while (safeFolder(p) && !existsSync(join(p, ".git"))) p = dirname(p);
-  if (!safeFolder(p)) return null;
+  while (safeFolder(p, home) && !existsSync(join(p, ".git"))) p = dirname(p);
+  if (!safeFolder(p, home)) return null;
   try {
     const url = execFileSync("git", ["-C", p, "remote", "get-url", "origin"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: 5000 }).trim();
     const m = url.match(/github\.com[:/](.+?)(\.git)?$/);
@@ -56,17 +56,20 @@ export function classifySkill(name, { siblings = [], repo = null, login = "" } =
   return { id: "you", owner: login, mine: true };
 }
 
-export function publisherOf(name, { login, folders = [] }) {
+// Each harness's own skills folder, in home and in a project.
+const SKILL_DIRS = [[".claude", "skills"], [".agents", "skills"], [".codex", "skills"], [".pi", "agent", "skills"], [".pi", "skills"], [".opencode", "skill"], [".config", "opencode", "skill"]];
+
+export function publisherOf(name, { login, folders = [], home = homedir() }) {
   const bare = name.split(":").pop();
   if (!/^[\w.-]+$/.test(bare) || bare.includes("..")) return classifySkill(name, { login });
-  const roots = [join(homedir(), ".claude", "skills"), join(homedir(), ".agents", "skills"), ...folders.filter(safeFolder).flatMap((f) => [join(f, ".claude", "skills"), join(f, ".agents", "skills")])];
+  const roots = [home, ...folders.filter((f) => safeFolder(f, home))].flatMap((f) => SKILL_DIRS.map((d) => join(f, ...d)));
   for (const root of roots) {
     const dir = join(root, bare);
     if (!existsSync(dir)) continue;
     const siblings = PACKS.flatMap((p) => p.markers).filter((m) => existsSync(join(root, m)));
     let real = dir;
     try { real = realpathSync(dir); } catch {}
-    return classifySkill(name, { siblings, repo: gitRemote(real), login });
+    return classifySkill(name, { siblings, repo: gitRemote(real, home), login });
   }
   return classifySkill(name, { login });
 }
