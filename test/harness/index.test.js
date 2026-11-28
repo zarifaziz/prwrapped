@@ -183,14 +183,17 @@ test("readAll: an empty home finds nothing", async (t) => {
 
 const dirsOf = (command, base = "/h/meta") => { const r = newResult("x", "X"); touch(r, "/h", base, null, { command }); return r.touched.map((p) => p.dir); };
 
-test("touch: a shell command is read to 4,096 characters, with at most 16 cd or git -C targets, and no folder over 1,024 characters or 64 levels", () => {
-  const deep = "/" + Array(64).fill("d").join("/"), long = "/h/" + "x".repeat(1021);
+test("touch: a shell command is read to 4,096 characters less its cut-off last part, with at most 16 cd or git -C targets, and no folder over 1,024 characters or 40 levels", () => {
+  const deep = "/" + Array(40).fill("d").join("/"), long = "/h/" + "x".repeat(1021);
+  const cutInWord = "cd a && echo ".padEnd(4096 - " && cd app".length, "x") + " && cd app-v2 && ls";
   assert.deepEqual([
-    dirsOf("cd a && cd b".padEnd(4096) + " && cd late"),
+    dirsOf("cd a && cd b && echo ".padEnd(4096, "x") + " && cd late"),
+    [cutInWord.slice(4090, 4096), ...dirsOf(cutInWord)],
     dirsOf(Array.from({ length: 20 }, (_, i) => (i % 2 ? `git -C g${i} log` : `cd c${i}`)).join("; ")),
     dirsOf(`ls ${deep} ${deep}/e ${long} ${long}x`),
   ], [
     ["/h/meta", "/h/meta/a", "/h/meta/a/b"],
+    ["cd app", "/h/meta", "/h/meta/a"],
     ["/h/meta", ...Array.from({ length: 16 }, (_, i) => `/h/meta/${Array.from({ length: Math.floor(i / 2) + 1 }, (_, k) => `c${2 * k}`).join("/")}${i % 2 ? `/g${i}` : ""}`)],
     ["/h/meta", deep, long],
   ]);

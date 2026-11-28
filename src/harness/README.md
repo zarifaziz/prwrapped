@@ -58,9 +58,11 @@ run learns only from that year's logs. A file path gives its folder; a search pa
 folder the call ran in when the harness records one (a Claude Code line's `cwd`, a Codex call's `workdir` or
 `cwd`), else the session's. Shell parsing is only that: one level of quotes off, a leading `~` expanded, anything
 holding `$`, a backtick or `(` skipped, and `cd -` and a bare `cd` ignored. A command splits on `;`, `&&`, `||`
-and newlines outside quotes, stops at the first `<<` outside quotes, and drops a `#` comment to the end of its line.
-Only the first 4,096 characters and 16 `cd` or `git -C` targets of a command are read, a folder over 1,024 characters
-or 64 levels is skipped, and each harness keeps at most 20,000 folders, with a note when it drops more. Fields per harness: Claude Code
+and newlines outside quotes (a backslash keeps the next character), stops at the first `<<` outside quotes, and
+drops the rest of a line from a `#` that starts a word.
+Only the first 4,096 characters of a command are read, without the part the cut falls in, and 16 `cd` or `git -C`
+targets; a folder over 1,024 characters or 40 levels is skipped; and each harness keeps at most 20,000 unique
+pairs of session folder and folder, with a note when it drops more. Fields per harness: Claude Code
 `file_path`, `notebook_path`, `path` and `Bash` `command`; Codex SQLite `commandExecution` `command` and `cwd` and
 `fileChange` `changes[].path`, rollouts `exec_command` `cmd` and `workdir` and `apply_patch` headers;
 OpenCode `state.input` `filePath`, `path`, `workdir`, `patchText` and the shell `command`, in all three eras; Pi

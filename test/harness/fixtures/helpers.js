@@ -78,7 +78,8 @@ export const touched = (cwd, dirs) => [...new Set(dirs)].map((dir) => ({ cwd, di
 export const META = "/home/dev/meta";
 export const READ = `${META}/repo-a/src/index.ts`, SEARCH = `${META}/repo-c`;
 export const SHELL = ["cd x && git push", "cd a && cd b", "git -C y status", 'cd "$DIR"', "cd -", "cd", 'cd "my dir"', `cat ${META}/abs/notes.txt`, "cd `pwd`/z", "cd $(pwd)/z", "cd ~/dotfiles", "cd q; cd r", "cd u || cd v", "cd n1\ncd n2",
-  'git commit -m "docs; cd w1 to build"', "cat <<EOF\ncd w2\nEOF", "cd c1 #; cd c2", "echo cd /tmp"];
+  'git commit -m "docs; cd w1 to build"', "cat <<EOF\ncd w2\nEOF", "cd c1 #; cd c2", "echo cd /tmp",
+  "cd k1 && echo issue#12 && cd k2", 'echo "say \\"hi; cd e1"'];
 // home is the fake home a test reads with, for the ~ in the last command.
 export const SHELL_DIRS = (home, base = META) => [base, `${base}/x`, `${base}/a`, `${base}/a/b`, `${base}/y`, `${base}/my dir`, `${META}/abs/notes.txt`, `${home}/dotfiles`,
-  `${base}/q`, `${base}/q/r`, `${base}/u`, `${base}/u/v`, `${base}/n1`, `${base}/n1/n2`, `${base}/c1`, "/tmp"];
+  `${base}/q`, `${base}/q/r`, `${base}/u`, `${base}/u/v`, `${base}/n1`, `${base}/n1/n2`, `${base}/c1`, "/tmp", `${base}/k1`, `${base}/k1/k2`];

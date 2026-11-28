@@ -70,7 +70,7 @@ export function finish(r) {
 // (else against cwd). files are file paths, dirs folders, command a shell command and patch an apply_patch body.
 // Real folders and commands are far inside these limits; they keep one hostile command or log from stalling the
 // presence walk or filling memory.
-export const TOUCH_LIMITS = { maxChars: 4096, maxTargets: 16, maxDirChars: 1024, maxDepth: 64, maxPairs: 20000 };
+export const TOUCH_LIMITS = { maxChars: 4096, maxTargets: 16, maxDirChars: 1024, maxDepth: 40, maxPairs: 20000 };
 
 export function touch(r, home, cwd, base, { files = [], dirs = [], command = null, patch = null }) {
   if (typeof cwd !== "string" || !isAbsolute(cwd)) return;
@@ -117,6 +117,7 @@ function segments(command) {
   for (let i = 0; i < command.length; i++) {
     const c = command[i];
     if (comment) { if (c === "\n") { out.push(cur); cur = ""; comment = false; } continue; }
+    if (c === "\\" && quote !== "'" && i + 1 < command.length) { cur += c + command[++i]; continue; }
     if (quote) { if (c === quote) quote = null; cur += c; continue; }
     if (c === "\n" || c === ";") { out.push(cur); cur = ""; continue; }
     if ((c === "&" || c === "|") && command[i + 1] === c) { out.push(cur); cur = ""; i++; continue; }
@@ -135,7 +136,10 @@ function shellDirs(command, base, home) {
   const out = [base];
   let here = base, targets = 0;
   const follow = () => targets++ < TOUCH_LIMITS.maxTargets;
-  for (const part of segments(command.slice(0, TOUCH_LIMITS.maxChars))) {
+  const cut = command.length > TOUCH_LIMITS.maxChars, parts = segments(cut ? command.slice(0, TOUCH_LIMITS.maxChars) : command);
+  // The cut can fall inside a word, and half a folder name can be another folder's whole name.
+  if (cut) parts.pop();
+  for (const part of parts) {
     const words = part.match(WORD) ?? [];
     const to = words[0] === "cd" && words[1] !== "-" ? shellPath(words[1], home) : null;
     if (to && follow()) out.push((here = resolve(here, to)));
