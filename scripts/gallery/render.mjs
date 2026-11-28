@@ -1,0 +1,26 @@
+// Runs one scenario through the real pipeline (adapters, aggregation, buildStory, redaction, template) with a fake
+// home and made-up PRs. Only the network is replaced: avatars are identicons and no repo is looked up on GitHub.
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { makePage } from "../../src/page.js";
+import { makeHome, makePrs, identicon } from "./build.mjs";
+
+export async function renderScenario(spec, { keepHome = false } = {}) {
+  const home = mkdtempSync(join(tmpdir(), `shipyear-gallery-${spec.id}-`));
+  try {
+    const viewer = { ...spec.viewer, avatarUrl: `https://avatars.githubusercontent.com/${spec.viewer.login}` };
+    const prs = makePrs(spec, viewer);
+    makeHome(home, spec, prs);
+    const year = spec.year ?? 2026;
+    const { story, html } = await makePage({
+      raw: { viewer, prs, reviewedCount: spec.reviewedCount ?? Math.round(prs.length * 0.6), templates: spec.templates ?? {} },
+      year, timeZone: spec.timeZone, home, env: {}, readLogs: true,
+      isPublic: async (id) => !spec.prs.repos.some(([name, , priv]) => name === id && priv),
+      avatar: async (url) => identicon(url), now: new Date("2026-11-27T09:00:00Z"),
+    });
+    return { story, html, home, prs };
+  } finally {
+    if (!keepHome) rmSync(home, { recursive: true, force: true });
+  }
+}
