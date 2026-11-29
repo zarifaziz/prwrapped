@@ -115,6 +115,7 @@ body{background:radial-gradient(1200px 800px at 50% 30%,#151a3a,var(--dock));col
 .files svg{width:clamp(10px,2.1cqw,16px);height:auto;opacity:0;transform:translateY(8px)}
 .on .files svg{animation:rise .4s cubic-bezier(.2,.9,.2,1) forwards;animation-delay:calc(var(--d) * 12ms + 600ms)}
 .punch{display:inline-block;align-self:flex-start;background:var(--butter);color:var(--ink);font-family:var(--display);font-weight:800;font-size:clamp(13px,2.9cqw,22px);letter-spacing:-.01em;padding:.35em .6em;border-radius:8px;rotate:-2deg;box-shadow:0 4px 0 var(--ink)}
+.punch.fit{white-space:nowrap;max-width:100%;overflow:hidden}
 /* signature footer: part of every exported image */
 .sig{position:absolute;left:6cqw;right:6cqw;bottom:3.2cqh;z-index:7;display:flex;justify-content:space-between;align-items:center;gap:10px;font-family:var(--mono);font-size:clamp(9px,1.6cqw,12px);font-weight:700;letter-spacing:.08em;text-transform:uppercase}
 .sig span{display:flex;align-items:center;gap:8px;min-width:0}
@@ -418,6 +419,13 @@ function fitText(n) {
 }
 // Puts back the size a line had before fitText, so a box that has grown can fit it again from the full size.
 function unfit(n) { if (n.fitFrom !== undefined) n.style.fontSize = n.fitFrom; }
+// Fits a one-line roast line, twice because the display face is wider at small sizes. Under 11px it would be
+// unreadable on a phone, so it wraps at 11px instead.
+function fitLine(n) {
+  if (!n) return;
+  n.style.whiteSpace = ""; fitText(n); fitText(n);
+  if (parseFloat(n.style.fontSize) < 11) { n.style.fontSize = "11px"; n.style.whiteSpace = "normal"; }
+}
 // Calls refit 120 ms after the slide last changed size, and returns a function that stops watching. An observer
 // reports once as soon as it starts, with the size the slide already has, which is not a resize.
 function watchSize(el, refit) {
@@ -499,8 +507,9 @@ function ringLabelPos(mid) {
   return `left:${50 + LABEL_R * sin}%;top:${50 - LABEL_R * cos}%;translate:${-50 + 50 * sin}% ${-50 - 50 * cos}%`;
 }
 // Starts each pill on its segment's midpoint ray, just clear of the ring, then tries the shortest moves
-// along the ring and outward until it is inside the slide and clear of the copy and the bigger pills. Each copy
-// block's whole rectangle is blocked, and so is every line of copy and footer, measured minus its entrance transform.
+// along the ring and outward until it is inside the slide, below the top copy block's top edge, and clear of the
+// copy and the bigger pills. If none fits it tries moves back toward the ring's centre line. Each copy block's whole
+// rectangle is blocked, and so is every line of copy and footer, measured minus its entrance transform.
 function settleLabels(el) {
   // Each pill is measured from where its left and top put it, so a second settle starts from the same place.
   for (const pill of el.querySelectorAll(".rl")) pill.style.marginLeft = pill.style.marginTop = "";
@@ -514,7 +523,11 @@ function settleLabels(el) {
   };
   const hit = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
   const offRing = (b) => Math.hypot(Math.max(b.left - cx, 0, cx - b.right), Math.max(b.top - cy, 0, cy - b.bottom)) >= clear;
-  const blocked = [...el.querySelectorAll(".copy .in, .sig")].flatMap(lines).concat([...el.querySelectorAll(".copy")].map((n) => n.getBoundingClientRect()));
+  const copies = [...el.querySelectorAll(".copy")].map((n) => n.getBoundingClientRect());
+  const blocked = [...el.querySelectorAll(".copy .in, .sig")].flatMap(lines).concat(copies);
+  // Above the top copy block is where the player's controls sit.
+  const ceiling = Math.max(slide.top + pad, copies[0]?.top ?? -Infinity);
+  const near = (p, q) => Math.hypot(...p) - Math.hypot(...q);
   for (const pill of el.querySelectorAll(".rl")) {
     const r = pill.getBoundingClientRect(), a = (Number(pill.dataset.mid) * Math.PI) / 180, step = r.height / 2;
     const out = [Math.sin(a), -Math.cos(a)], along = [Math.cos(a), Math.sin(a)];
@@ -523,11 +536,11 @@ function settleLabels(el) {
     let d = clear;
     for (let i = 0; i < 200 && !offRing(box(cx + out[0] * d, cy + out[1] * d)); i++) d += 2;
     const [bx, by] = [cx + out[0] * d, cy + out[1] * d];
-    const moves = [];
-    for (let k = -10; k <= 10; k++) for (let j = 0; j <= 8; j++) moves.push([k, j]);
-    moves.sort((p, q) => Math.hypot(...p) - Math.hypot(...q));
-    const tries = moves.map(([k, j]) => box(bx + (along[0] * k + out[0] * j) * step, by + (along[1] * k + out[1] * j) * step));
-    const fits = (b) => b.top >= slide.top + pad && b.bottom <= slide.bottom - pad && offRing(b) && !blocked.some((o) => hit(o, b));
+    // Back toward the ring's centre line there is room beside its shoulder, tried only when nothing further out fits.
+    const moves = [], inward = [];
+    for (let k = -10; k <= 10; k++) for (let j = -6; j <= 8; j++) (j < 0 ? inward : moves).push([k, j]);
+    const tries = [...moves.sort(near), ...inward.sort(near)].map(([k, j]) => box(bx + (along[0] * k + out[0] * j) * step, by + (along[1] * k + out[1] * j) * step));
+    const fits = (b) => b.top >= ceiling && b.bottom <= slide.bottom - pad && offRing(b) && !blocked.some((o) => hit(o, b));
     const best = tries.find(fits) ?? tries[0];
     pill.style.marginLeft = `${best.x - r.x}px`; pill.style.marginTop = `${best.y - r.y}px`;
     blocked.push(best);
@@ -572,10 +585,13 @@ if (A.prs || L) add({ id: "agents", bg: bgImg("agents-bg", "var(--ink)"), fg: "v
     <div class="copy b" style="background:var(--ink);border-radius:14px;padding:1.4cqh 2.4cqw;margin:0 -2.4cqw">
       <p class="p in" style="--d:4;max-width:none">${!A.signed ? "<b>None</b>" : A.signed === t.opened ? "<b>All</b>" : `<b>${esc(prShare(A.signed))}</b>`} were signed by the agent.${A.inLoopOnly ? ` ${A.signed ? "Another " : ""}<b>${esc(prShare(A.inLoopOnly))}</b> were opened within ${nOf(A.windowHours, "hour", "hours")} of you prompting one in the same repo.` : ""}${A.logsFrom ? ` Logs start ${esc(A.logsFrom)}, so earlier PRs only count if signed.` : ""}</p>
       ${SUB ? `<p class="p in" style="--d:5;max-width:none">${Agents(SUB.by)} spawned <b>${fmt(SUB.n)}</b> ${SUB.n === 1 ? "subagent" : "subagents"}${esc(subSince)}. Each dot is ${subagentDots(SUB.n).unit === 1 ? "one" : fmt(subagentDots(SUB.n).unit)}.</p>` : ""}
-      ${punch("agents.pill", pct < 100 ? `The other ${100 - pct}% were artisanal.` : "", 6)}
+      ${punch("agents.pill", pct < 100 ? `The other ${100 - pct}% were artisanal.` : "", 6, { fit: true })}
     </div>
   </div>${sig()}`;
 }, enter(el) {
+  // A second line of pill would take its height from the ring, where the labels need it.
+  const pill = el.querySelector(".punch.fit");
+  fitLine(pill);
   settleLabels(el);
   // The dots orbit the ring wherever the layout put it, and are only drawn below the headline. The body copy
   // sits on a solid panel above the canvas, so no dot runs through text.
@@ -589,7 +605,7 @@ if (A.prs || L) add({ id: "agents", bg: bgImg("agents-bg", "var(--ink)"), fg: "v
     for (const p of P) { const a = p.a + ms * p.s; g.fillStyle = `rgba(242,236,221,${0.2 + 0.35 * (p.z - 0.8)})`; g.fillRect(cx + Math.cos(a) * p.r * k, cy + Math.sin(a) * p.r * 0.9 * k, p.z, p.z); }
     g.restore();
   });
-  return () => settleLabels(el);
+  return () => { fitLine(pill); settleLabels(el); };
 } });
 
 // PROMPTS
@@ -762,14 +778,16 @@ if (TELLS.length) add({ id: "slop", bg: "var(--cream)", fg: "var(--ink)",
 if (D.bots.comments) add({ id: "bots", bg: bgImg("bots-bg", "var(--cobalt)", "center bottom"), fg: "var(--cream)", sigBg: "var(--cobalt)",
   x: () => `${D.bots.share.label} of the comments and reviews on my PRs ${THIS_YEAR} came from bots.${D.bots.top[0] ? ` My most engaged colleague is ${D.bots.top[0].login}.` : ""}`,
   html: () => {
-  const { label, cells } = D.bots.share;
+  const { label, cells } = D.bots.share, top = D.bots.top[0];
+  // Over the backdrop a small line fails contrast, so when a roast line takes the pill the fact joins the paragraph.
+  const noisy = top ? `Noisiest bot: ${esc(top.login)} ×${fmt(top.n)}` : "";
   const robot = `<svg viewBox="0 0 24 24"><line x1="12" y1="2" x2="12" y2="6" stroke="#FFD84D" stroke-width="2"/><circle cx="12" cy="2.5" r="1.8" fill="#FFD84D"/><rect x="3" y="6" width="18" height="15" rx="3" fill="#FFD84D"/><rect x="7" y="11" width="3" height="3" fill="#2747FF"/><rect x="14" y="11" width="3" height="3" fill="#2747FF"/><rect x="8" y="17" width="8" height="1.6" fill="#2747FF"/></svg>`;
   const human = `<svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="9" fill="#F2ECDD"/><circle cx="9" cy="12" r="1.3" fill="#2747FF"/><circle cx="15" cy="12" r="1.3" fill="#2747FF"/><path d="M8.5 16 q3.5 3 7 0" stroke="#2747FF" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg>`;
   return `
   <div class="flow">
-    <div class="copy t"><p class="k in">Your PR reviewers</p><p class="h mega in" style="--d:1">${esc(label)}</p><p class="h md in" style="--d:2">of the comments and reviews on your PRs came from bots.</p><p class="p in" style="--d:3"><b>${fmt(D.bots.comments)}</b> from bots. <b>${fmt(D.bots.humanComments)}</b> from people with a pulse.</p></div>
+    <div class="copy t"><p class="k in">Your PR reviewers</p><p class="h mega in" style="--d:1">${esc(label)}</p><p class="h md in" style="--d:2">of the comments and reviews on your PRs came from bots.</p><p class="p in" style="--d:3"><b>${fmt(D.bots.comments)}</b> from bots. <b>${fmt(D.bots.humanComments)}</b> from people with a pulse.${noisy && roastAt("bots.pill") ? ` ${noisy}.` : ""}</p></div>
     <div class="mid c"><div class="panel wafflebox"><div class="waffle" style="grid-template-columns:repeat(10,1fr)">${Array.from({ length: 100 }, (_, i) => (i < cells ? robot : human).replace("<svg", `<svg style="--d:${i}"`)).join("")}</div></div></div>
-    <div class="copy b">${punch("bots.pill", D.bots.top[0] ? `Noisiest bot: ${esc(D.bots.top[0].login)} ×${fmt(D.bots.top[0].n)}` : "", 5, { fact: true })}</div>
+    <div class="copy b">${punch("bots.pill", noisy, 5)}</div>
   </div>${sig()}`;
 } });
 
@@ -896,15 +914,8 @@ if (D.types.length) add({ id: "persona", bg: "var(--pink)", fg: "var(--ink)",
   </div>${sig()}`;
   },
   enter(el) {
-    // The display face is wider at small sizes, so the roast line is fitted twice, as the tokens count is. Under 11px
-    // it would be unreadable on a phone, so it wraps to two lines at 11px instead.
     const rl = el.querySelector(".rline.fit");
-    const fitLine = () => {
-      if (!rl) return;
-      rl.style.whiteSpace = ""; fitText(rl); fitText(rl);
-      if (parseFloat(rl.style.fontSize) < 11) { rl.style.fontSize = "11px"; rl.style.whiteSpace = "normal"; }
-    };
-    fitLine();
+    fitLine(rl);
     const card = el.querySelector("#card"), wrap = el.querySelector(".cardwrap"), front = el.querySelector(".front"), my = token;
     let lastMove = -1e9;
     // The tap zones sit above the slide, so listen on the whole player and map the pointer onto the card.
@@ -927,7 +938,7 @@ if (D.types.length) add({ id: "persona", bg: "var(--pink)", fg: "var(--ink)",
       card.style.setProperty("--ry", ry + "deg"); card.style.setProperty("--rx", rx + "deg");
       front.style.setProperty("--mx", 50 + ry * 4 + "%"); front.style.setProperty("--my", 35 - rx * 4 + "%");
     });
-    return fitLine;
+    return () => fitLine(rl);
   } });
 
 // BIGGEST PR
@@ -1308,11 +1319,12 @@ function pick(lines, salt) {
 const roastAt = (at) => pick(ROAST.filter((x) => x.at === at), at);
 const line = (at) => roastAt(at)?.text || "";
 // today: the pill's HTML without a roast line ("" for none), already escaped. fact: today's text is a fact, so it
-// stays as a small line above unless the roast line restates it (keeps). style: appended inside style="", so it
-// starts with ";". With no line this is exactly today's pill.
-const punch = (at, today, d, { fact = false, style = "" } = {}) => {
+// stays as a small line above unless the roast line restates it (keeps). fit: a roast line gets the class the
+// slide's enter() fits to one line. style: appended inside style="", so it starts with ";". With no line this is
+// exactly today's pill.
+const punch = (at, today, d, { fact = false, fit = false, style = "" } = {}) => {
   const r = roastAt(at);
-  return `${r && fact && today && !r.x.keeps ? `<p class="k in" style="--d:${d}">${today}</p>` : ""}${r || today ? `<span class="punch in" style="--d:${d}${style}">${r ? esc(r.text) : today}</span>` : ""}`;
+  return `${r && fact && today && !r.x.keeps ? `<p class="k in" style="--d:${d}">${today}</p>` : ""}${r || today ? `<span class="punch in${r && fit ? " fit" : ""}" style="--d:${d}${style}">${r ? esc(r.text) : today}</span>` : ""}`;
 };
 
 // The closing roast slide: one line per row (scale, habit, the low point, the witnesses). Row 2 needs agent logs.
@@ -1321,12 +1333,13 @@ const CLOSERS = ["No further questions.", "That is the whole file.", "Same time 
 const roastRows = () => [1, 2, 3, 4].map((r) => (r === 2 && !L ? null : pick(ROAST.filter((x) => x.row === r), `row${r}`))).filter(Boolean).map((g) => g.text);
 const ROAST_SLIDE = { id: "roast", bg: "var(--red)", fg: "var(--ink)",
   x: () => `My ${D.year}, read back to me.`,
-  html: () => `
+  // The rows share the card's height, in type sized so that four rows of 60 characters still fit.
+  html: () => { const rows = roastRows(); return `
   <div class="flow">
     <div class="copy t"><p class="k in">The roast</p><p class="h lg in" style="--d:1">${byHash(HEADLINES, "headline")}</p></div>
-    <div class="mid panel skills" style="flex:0 1 auto">${roastRows().map((r, i) => `<p class="h md in" style="--d:${i + 2}${i ? ";border-top:2px solid rgba(17,20,42,.15);padding-top:1.2cqh" : ""}">${esc(r)}</p>`).join("")}</div>
-    <div class="copy b" style="margin-top:auto"><span class="punch in" style="--d:7">${byHash(CLOSERS, "closer")}</span></div>
-  </div>${sig()}` };
+    <div class="mid panel skills" style="gap:0">${rows.map((r, i) => `<p class="h in" style="--d:${i + 2};flex:1;display:flex;align-items:center;font-size:${[7, 6.2, 5.4][rows.length - 2]}cqw${i ? ";border-top:2px solid rgba(17,20,42,.15)" : ""}">${esc(r)}</p>`).join("")}</div>
+    <div class="copy b"><span class="punch in" style="--d:7">${byHash(CLOSERS, "closer")}</span></div>
+  </div>${sig()}`; } };
 
 const ORDER = ["intro", "agents", "prompts", "tokens", "skills", "slop", "bots", "opened", "persona", "biggest", "speed", "clock", "repos", "graveyard", "roast", "summary"];
 const sortSlides = () => S.sort((a, b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id));

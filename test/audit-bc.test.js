@@ -148,6 +148,40 @@ test("ring label settling returns on a narrow slide where a wide pill beside the
   assert.deepEqual([pill.style.marginLeft, pill.style.marginTop].map((v) => Math.round(parseFloat(v) * 10) / 10), [160.4, 120]);
 });
 
+test("a ring label with no room between the headline and the ring tucks beside the ring, never above the headline", () => {
+  const p = page(story([pr({})]));
+  const rect = (x, y, width, height) => ({ x, y, width, height, left: x, top: y, right: x + width, bottom: y + height });
+  class DOMRect { constructor(x, y, w, h) { Object.assign(this, rect(x, y, w, h)); } }
+  // A 360 by 450 slide: the headline block ends at 150, the ring starts at 160, and the label belongs above the ring.
+  const pill = { dataset: { mid: "0" }, style: {}, getBoundingClientRect: () => rect(120, 110, 120, 34) };
+  const el = {
+    getBoundingClientRect: () => rect(0, 0, 360, 450),
+    querySelector: () => ({ getBoundingClientRect: () => rect(130, 160, 100, 100) }),
+    querySelectorAll: (sel) => (sel === ".rl" ? [pill] : sel === ".copy" ? [{ getBoundingClientRect: () => rect(20, 70, 320, 80) }] : []),
+  };
+  p.run("settleLabels(__el)", { __el: el, DOMRect });
+  const at = (q, x0, y0) => [x0 + parseFloat(q.style.marginLeft), y0 + parseFloat(q.style.marginTop)].map((v) => Math.round(v * 10) / 10);
+  // Left of the ring, below the headline block, 49 px from the ring's centre where 46.5 clears it. The free strip
+  // above the headline, from 27 to 62, is where the player's controls sit.
+  assert.deepEqual(at(pill, 120, 110), [10.8, 162.5]);
+});
+
+test("a ring label takes a spot out from the ring before a nearer one beside it", () => {
+  const p = page(story([pr({})]));
+  const rect = (x, y, width, height) => ({ x, y, width, height, left: x, top: y, right: x + width, bottom: y + height });
+  class DOMRect { constructor(x, y, w, h) { Object.assign(this, rect(x, y, w, h)); } }
+  // A block from 70 to 160 fills the six steps above the ring. Seven steps out is free, and so is a spot beside
+  // the ring that is six steps along and one back.
+  const pill = { dataset: { mid: "0" }, style: {}, getBoundingClientRect: () => rect(120, 110, 120, 34) };
+  const el = {
+    getBoundingClientRect: () => rect(0, 0, 360, 470),
+    querySelector: () => ({ getBoundingClientRect: () => rect(130, 180, 100, 100) }),
+    querySelectorAll: (sel) => (sel === ".rl" ? [pill] : sel === ".copy" ? [rect(20, 0, 320, 5), rect(0, 70, 360, 90)].map((r) => ({ getBoundingClientRect: () => r })) : []),
+  };
+  p.run("settleLabels(__el)", { __el: el, DOMRect });
+  assert.deepEqual([120 + parseFloat(pill.style.marginLeft), 110 + parseFloat(pill.style.marginTop)].map((v) => Math.round(v * 10) / 10), [120, 29.5]);
+});
+
 test("subagent dots: one per subagent up to 1,500, then each dot stands for the smallest round number that fits", () => {
   const dots = page(story([pr({})])).ev("subagentDots");
   assert.deepEqual([1, 1500, 1501, 5000, 1000000].map((n) => ({ n, ...dots(n) })), [

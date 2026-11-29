@@ -84,14 +84,14 @@ function page(D, globals = {}) {
 }
 
 // A slide element whose querySelector hands back one fake node per selector, sized from sizes (test/audit-bc.test.js).
-function fakeSlide(sizes) {
+function fakeSlide(sizes, missing = []) {
   const nodes = {};
   const node = (sel) => {
     const [width, height] = sizes[sel] || [100, 100], calls = [], state = { fillStyle: "" };
     const g = new Proxy(state, { get: (o, k) => (k in o ? o[k] : (...args) => { calls.push([k, o.fillStyle, ...args]); }), set: (o, k, v) => ((o[k] = v), true) });
     return { calls, style: {}, innerHTML: "", textContent: "", clientWidth: width, clientHeight: height, getContext: () => g, getBoundingClientRect: () => ({ left: 0, top: 0, right: width, bottom: height, width, height }) };
   };
-  return { querySelector: (sel) => (nodes[sel] ||= node(sel)), node: (sel) => nodes[sel] };
+  return { querySelector: (sel) => (missing.includes(sel) ? null : (nodes[sel] ||= node(sel))), node: (sel) => nodes[sel] };
 }
 
 // ---------- helpers ----------
@@ -479,6 +479,7 @@ const CASES = [
   ["intro", { "totals.opened": 20 }, {}],
   ["volume", { "totals.opened": 15, "totals.merged": 15, "totals.workdays": 5, "totals.perWorkday": 3, "calendar.weeksSoFar": 1 }, { "volume.leak": "3 PRs a working day. Not a pace, a leak." }],
   ["volume", { "totals.opened": 14, "totals.merged": 14, "totals.workdays": 5, "totals.perWorkday": 2.8, "calendar.weeksSoFar": 1 }, {}],
+  ["volume", { "totals.opened": 25, "totals.merged": 25, "totals.workdays": 0, "totals.perWorkday": 0, "calendar.weeksSoFar": 1 }, {}],
   ["volume", {}, { "volume.bar": "PR opened. The chart below has one bar.", "volume.one": "1 PR. The rest of the year is off the record." }],
   ["volume", { "totals.opened": 6, "totals.merged": 0, "calendar.weeksSoFar": 47 }, { "volume.rate": "About one PR every 7 weeks. No rush.", "volume.unmerged": "Opened 6, merged 0. Main was never in danger." }],
   ["volume", { "totals.opened": 6, "totals.merged": 3, "calendar.weeksSoFar": 12 }, { "volume.rate": "About one PR every 2 weeks. No rush." }],
@@ -696,6 +697,19 @@ const closing = (D) => {
   return { rows: plain(roastRows()), headline: text(html.match(/<p class="h lg in"[^>]*>(.*?)<\/p>/)[1]), closer: text(html.match(/<span class="punch[^>]*>(.*?)<\/span>/)[1]), all: text(html) };
 };
 
+// The closing slide's card for n made-up rows.
+const card = (n) => {
+  const { ROAST, ROAST_SLIDE } = slides(STORIES.full(), { roast: true });
+  for (const x of ROAST) x.row = 0;
+  for (let i = 0; i < n; i++) ROAST.push({ id: `r${i}`, bucket: `r${i}`, row: i + 1, when: () => ({}), text: () => `Row ${i + 1} & co.` });
+  return ROAST_SLIDE.html().match(/<div class="mid panel skills"[\s\S]*?<\/div>/)[0];
+};
+
+test("12b: the closing slide's rows share the card's height, in larger type the fewer there are", () => {
+  const row = (i, size, rule) => `<p class="h in" style="--d:${i + 2};flex:1;display:flex;align-items:center;font-size:${size}cqw${rule ? ";border-top:2px solid rgba(17,20,42,.15)" : ""}">Row ${i + 1} &amp; co.</p>`;
+  assert.deepEqual([2, 3, 4].map(card), [[7, 2], [6.2, 3], [5.4, 4]].map(([size, n]) => `<div class="mid panel skills" style="gap:0">${Array.from({ length: n }, (_, i) => row(i, size, i > 0)).join("")}</div>`));
+});
+
 test("12: the closing slide is the same on every load, and the login and year choose its lines", () => {
   const me = closing(STORIES.full()), again = closing(STORIES.full()), D = STORIES.full();
   D.viewer.login = "zed";
@@ -782,6 +796,12 @@ test("14: the toggle adds the closing slide before the summary and takes it out,
   ]);
   // The opened slide's own pill appears with the first press on it and goes with the second.
   assert.deepEqual(pill, [true, false]);
+  // A press repaints the bars: watched slides full, the rest empty.
+  const bars = page(playerStory());
+  bars.start(); bars.arrow("ArrowRight");
+  bars.ev("barsEl.children = Array.from({ length: 9 }, () => ({ firstChild: { style: {} } }))");
+  bars.press();
+  assert.deepEqual(bars.ev('barsEl.children.map((b) => b.firstChild.style.width).join(" ")'), "100% 0 0 0 0 0 0 0 0");
   const one = page(withFields({ ...quiet, "totals.repos": 1 }));
   one.start();
   const before = one.ev("token");
@@ -819,15 +839,15 @@ const byId = (D, opts) => { const l = slides(D, opts); return { ...l, s: Object.
 // Every slot that has a line, with what it shows.
 const slotMap = (D, roast = false) => { const { ROAST, line } = slides(D, { roast }); return Object.fromEntries([...new Set(ROAST.map((x) => x.at).filter(Boolean))].map((at) => [at, line(at)]).filter(([, v]) => v)); };
 // The opened slide's sub line as update() writes it once a picked range is reset, and the pill as update() leaves it.
-const openedUpdate = (D, roast = false) => {
-  const p = page(D), el = fakeSlide({ "#c": [300, 150] });
+const openedUpdate = (D, roast = false, hasPill = true) => {
+  const p = page(D), el = fakeSlide({ "#c": [300, 150] }, hasPill ? [] : [".punch"]);
   p.start();
   if (roast) p.ev("roast = true");
   p.ev("oRange = [3, 5]");
   p.enter("opened", el);
-  const pill = el.querySelector(".punch"), inRange = pill.style.visibility;
+  const pill = el.querySelector(".punch"), inRange = pill?.style.visibility;
   p.fire("dblclick", { clientX: 0, clientY: 0 });
-  return { os: el.node("#os").textContent, visibility: [inRange, pill.style.visibility], hiddenSet: "hidden" in pill };
+  return { os: el.node("#os").textContent, visibility: pill && [inRange, pill.style.visibility], hiddenSet: !!pill && "hidden" in pill };
 };
 const one = () => story([pr({ headRefName: "codex/x" })]);
 const six = () => story([...many(5, (i) => ({ createdAt: `2026-03-0${i + 2}T10:00:00Z`, mergedAt: null, state: "CLOSED", repository: { nameWithOwner: i ? "me/app" : "me/web", isPrivate: false } })), pr({ mergedAt: null, state: "OPEN" })]);
@@ -854,12 +874,13 @@ test("9: a small-year line beats a roast line, a roast line beats today's copy, 
   ]);
 });
 
-test("10: a pill's fact stays as a small line above the roast line, the slop rate moves to the kicker, and the chat header takes a line", () => {
+test("10: a pill's fact stays on the slide beside the roast line, the slop rate moves to the kicker, and the chat header takes a line", () => {
   const { s } = byId(STORIES.full(), { roast: true });
   const k = (html) => (html.match(/class="k in"/g) || []).length;
   assert.deepEqual([grab(s.slop, KICKER), grab(s.slop, PUNCH)], ["The slop-o-meter · 22.5 per 1,000 words", "Verdict: Clanker. Blink twice if you wrote these."]);
-  assert.deepEqual([grab(s.bots, COPY_B), grab(s.speed, COPY_B), grab(s.tokens, PUNCH), k(s.tokens)], [
-    "Noisiest bot: coderabbitai ×22 Comments: bots 22, people 18. They are organised.", "Fastest merge: 1 h. LGTM speedrun. 8 merges had no human review. The honour system.", "94% was the model re-reading the conversation. Again.", 1,
+  assert.deepEqual([grab(s.bots, P_LINE), grab(s.bots, COPY_B), k(s.bots), grab(s.speed, COPY_B), grab(s.tokens, PUNCH), k(s.tokens)], [
+    "22 from bots. 18 from people with a pulse. Noisiest bot: coderabbitai ×22.", "Comments: bots 22, people 18. They are organised.", 1,
+    "Fastest merge: 1 h. LGTM speedrun. 8 merges had no human review. The honour system.", "94% was the model re-reading the conversation. Again.", 1,
   ]);
   assert.deepEqual(s.prompts.match(/<small([^>]*)>([\s\S]*?)<\/small>/).slice(1), [' style="font-size:clamp(9px,2cqw,15px);white-space:normal;opacity:1"', "12 pleases, 0 thank yous. Transactional."]);
   const reflex = byId(edit(STORIES.full(), { ...sp(20, { hours: 0, seconds: 7, by: null }, { hours: 5, by: "person" }), "totals.unreviewedMerged": 1 }), { roast: true }).s;
@@ -897,6 +918,30 @@ test("23: the unsigned-agents line prints the page's own presence window", () =>
 test("16: the opened slide's pill shows with roast on, and turns invisible while a date range is picked without leaving the layout", () => {
   assert.deepEqual([grab(byId(one(), { roast: true }).s.opened, PUNCH), openedUpdate(one(), true)], [
     "1 PR. The rest of the year is off the record.", { os: "PR opened. The chart below has one bar. 1 merged.", visibility: ["hidden", ""], hiddenSet: false },
+  ]);
+  // With roast off a year of 20 or more PRs has no pill, and picking a range still updates the slide.
+  assert.deepEqual(openedUpdate(STORIES.full(), false, false), { os: "PRs opened, about 0.1 per working day. 20 merged.", visibility: null, hiddenSet: false });
+});
+
+test("25: the agents slide's roast pill is fitted to one line, and wraps at 11px rather than going smaller", () => {
+  const pill = (roast) => byId(STORIES.full(), { roast }).s.agents.match(/<span class="punch[\s\S]*?<\/span>/)[0];
+  assert.deepEqual([pill(true), pill(false)], ['<span class="punch in fit" style="--d:6">12 subagents spawned. Delegation, delegated.</span>', '<span class="punch in" style="--d:6">The other 75% were artisanal.</span>']);
+  // 100px of room, W px of text at a computed 20px; after is the text's width before the refit. seen is the pill's
+  // size each time the ring labels were looked up, so the labels settle around the pill as fitted.
+  const fit = (W, after = W) => {
+    const n = { style: { fontSize: "" }, clientWidth: 100, scrollWidth: W }, slide = fakeSlide({ "#c": [300, 375] }), seen = [];
+    const p = page(STORIES.full(), { getComputedStyle: () => ({ fontSize: "20px", transform: "none" }) });
+    p.ev("roast = true");
+    const refit = p.enter("agents", { ...slide, querySelector: (sel) => (sel === ".punch.fit" ? n : slide.querySelector(sel)), querySelectorAll: (sel) => (sel === ".rl" && seen.push(n.style.fontSize), []), getBoundingClientRect: () => ({ x: 0, y: 0, left: 0, top: 0, width: 300, height: 375 }) });
+    const first = [n.style.fontSize, n.style.whiteSpace];
+    n.scrollWidth = after;
+    refit();
+    return [first, [n.style.fontSize, n.style.whiteSpace], [...new Set(seen)]];
+  };
+  assert.deepEqual([fit(150), fit(250), fit(250, 150)], [
+    [["13.333333333333334px", ""], ["13.333333333333334px", ""], ["13.333333333333334px"]],
+    [["11px", "normal"], ["11px", "normal"], ["11px"]],
+    [["11px", "normal"], ["13.333333333333334px", ""], ["11px", "13.333333333333334px"]],
   ]);
 });
 
