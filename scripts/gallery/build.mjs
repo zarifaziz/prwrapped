@@ -55,8 +55,13 @@ const SIG = {
   copilot: (r) => ({ branch: "copilot/" }),
 };
 
+// A complete file list: per group [folder, files, additions, deletions], spread evenly with the remainder on its last file.
+const fileList = (groups) => groups.flatMap(([dir, n, add, del]) => Array.from({ length: n }, (_, i) => ({
+  path: `${dir}/file${i}.ts`, additions: Math.floor(add / n) + (i === n - 1 ? add % n : 0), deletions: Math.floor(del / n) + (i === n - 1 ? del % n : 0) })));
+
 // spec.prs: { n, year, repos: [[name, weight, private?]], types: [[type, w]], hours: [[hour, w]], weekend, mergeRate,
-// closeRate, mergeHours: [lo, hi] log-uniform, style: [[style, w]], signed: [[agent, w]], reviewers, bots, months, huge }
+// closeRate, mergeHours: [lo, hi] log-uniform, style: [[style, w]], signed: [[agent, w]], reviewers, bots, months,
+// huge: [{ at, additions, deletions, files, title, repo?, fileGroups? }] }
 export function makePrs(spec, viewer) {
   const r = rng(spec.seed * 7 + 1), p = spec.prs, out = [];
   const months = p.months || [0, 11];
@@ -97,7 +102,9 @@ export function makePrs(spec, viewer) {
       reviews: { totalCount: reviewers.length, nodes: reviewers.map((login) => ({ author: { login }, state: "APPROVED" })) },
     });
   }
-  for (const h of p.huge || []) Object.assign(out[h.at], { additions: h.additions, deletions: h.deletions, changedFiles: h.files, title: h.title, mergedAt: out[h.at].mergedAt || out[h.at].createdAt, state: "MERGED" });
+  for (const h of p.huge || []) Object.assign(out[h.at], { additions: h.additions, deletions: h.deletions, changedFiles: h.files, title: h.title, mergedAt: out[h.at].mergedAt || out[h.at].createdAt, state: "MERGED",
+    ...(h.repo && { repository: { nameWithOwner: h.repo, isPrivate: false }, url: `https://github.com/${h.repo}/pull/${h.at + 1}` }),
+    ...(h.fileGroups && { files: fileList(h.fileGroups), filesComplete: true }) });
   for (const x of p.exact || []) out.push(x(viewer));
   return out.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
 }

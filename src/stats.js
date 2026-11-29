@@ -263,6 +263,39 @@ export function workdaysSoFar(year, now) {
   return n;
 }
 
+// The user's year is cut on their own clock, because GitHub is searched by UTC day with a day either side.
+export const inYear = (p, year, timeZone) => { const t = Date.parse(p.createdAt); return t >= yearStart(year, timeZone) && t < yearStart(year + 1, timeZone); };
+
+// Lines a person wrote. Folder rules match directory segments only, so a file named `dist` still counts.
+const LOCKFILES = new Set(["package-lock.json", "npm-shrinkwrap.json", "pnpm-lock.yaml", "go.sum", "go.work.sum", "packages.lock.json", "gradle.lockfile", "package.resolved", "cartfile.resolved", ".pnp.cjs"]);
+const SKIP_DIRS = new Set(["node_modules", "bower_components", "vendor", "third_party", "pods", ".venv", "venv", "site-packages", "dist", "compiled", ".next", "coverage", "htmlcov", ".yarn", "__snapshots__", "__generated__", "generated", "__fixtures__", "testdata", "cassettes"]);
+const NOT_WRITTEN = /(\.lockb?|\.snap|\.min\.js|\.min\.css|\.map|\.bundle\.js|\.chunk\.js|\.pb\.(go|cc|h|ts)|_pb\.js|_pb\.d\.ts|_pb2\.py|_pb2_grpc\.py|\.g\.dart|\.freezed\.dart|\.designer\.cs|\.pbxproj|\.xib|\.storyboard|\.jsonl?|\.ndjson|\.geojson|\.csv|\.tsv|\.svg|\.ipynb|\.log)$|\.lock\.(ya?ml|hcl)$|\.generated\.|\.gen\.|^zz_generated\./;
+export function isWritten(path) {
+  const dirs = path.toLowerCase().split("/"), name = dirs.pop();
+  if (LOCKFILES.has(name) || NOT_WRITTEN.test(name) || dirs.some((d) => SKIP_DIRS.has(d))) return false;
+  return !name.endsWith(".txt") || name === "cmakelists.txt";
+}
+const total = (files, k) => files.reduce((n, f) => n + f[k], 0);
+export function counted(p) {
+  const all = p.files || [], kept = all.filter((f) => isWritten(f.path));
+  return { additions: total(kept, "additions"), deletions: total(kept, "deletions"), files: kept.length, dropped: all.length - kept.length };
+}
+// The most counted additions p could have, given the lines its list has not shown yet.
+export const upper = (p) => (p.files ? counted(p).additions + Math.max(0, p.additions - total(p.files, "additions")) : p.additions);
+// GitHub ends a file list at 3,000 files with hasNextPage false, so a list that says it is complete can still miss lines.
+const fullyRead = (p) => p.filesComplete === true && Array.isArray(p.files) && total(p.files, "additions") === p.additions && total(p.files, "deletions") === p.deletions;
+// Most added lines, then most deleted, then the first listed.
+const largest = (xs, size) => xs.reduce((best, x) => { if (!best) return x; const [a, d] = size(x), [ba, bd] = size(best); return a > ba || (a === ba && d > bd) ? x : best; }, undefined);
+
+// The PR with the most counted additions, only when no PR whose list is not fully read could still beat it.
+export function biggestOf(merged) {
+  const leader = largest(merged.filter((p) => fullyRead(p) && counted(p).additions > 0), (p) => { const c = counted(p); return [c.additions, c.deletions]; });
+  // At least the leader's count, because an exact tie could still win on deleted lines.
+  const blocks = leader ? (u) => u >= counted(leader).additions : (u) => u > 0;
+  const blockers = merged.filter((p) => !fullyRead(p) && blocks(upper(p))).sort((a, b) => upper(b) - upper(a));
+  return { pr: blockers.length ? null : leader ?? null, blockers };
+}
+
 // Strips everything identifying about private repos before the story is written to disk,
 // so index.html is safe to share even though the browser can't un-hide anything.
 export function redactPrivate(story) {
@@ -275,9 +308,7 @@ export function redactPrivate(story) {
 }
 
 export function buildStory({ viewer, prs: fetched, reviewedCount = 0, local = null, presence = null, templates = {}, year, timeZone = "UTC", now = new Date() }) {
-  // GitHub is searched by UTC day with a day either side, so the year is cut here on the user's clock.
-  const from = yearStart(year, timeZone), to = yearStart(year + 1, timeZone);
-  const prs = fetched.filter((p) => { const t = Date.parse(p.createdAt); return t >= from && t < to; });
+  const prs = fetched.filter((p) => inYear(p, year, timeZone));
   const workdays = workdaysSoFar(year, now);
   const merged = prs.filter((p) => p.mergedAt);
   const closed = prs.filter((p) => !p.mergedAt && p.state === "CLOSED");
@@ -346,8 +377,10 @@ export function buildStory({ viewer, prs: fetched, reviewedCount = 0, local = nu
   const reviewedBy = (p) => (humanReviewed(p) ? "person" : (p.reviews?.nodes || []).some((r) => r.author.login !== viewer.login) ? "bot" : null);
   const pick = (x) => x && { title: x.p.title, hours: Math.round(x.h * 100) / 100, reviewedBy: reviewedBy(x.p), repo: repoLabel(x.p), url: x.p.url };
 
-  // Biggest PR.
-  const biggest = [...merged].sort((a, b) => b.additions + b.deletions - (a.additions + a.deletions))[0];
+  // Biggest PR: counted lines when the file lists prove it is the biggest, otherwise the raw biggest with raw numbers.
+  const { pr: proven } = biggestOf(merged), rawBiggest = largest(merged, (p) => [p.additions, p.deletions]), c = proven && counted(proven);
+  const biggest = proven ? { p: proven, additions: c.additions, deletions: c.deletions, files: c.files, filtered: c.dropped > 0 || proven !== rawBiggest }
+    : rawBiggest && { p: rawBiggest, additions: rawBiggest.additions, deletions: rawBiggest.deletions, files: rawBiggest.changedFiles, filtered: false };
 
   // Repos.
   const repoCounts = new Map();
@@ -424,7 +457,7 @@ export function buildStory({ viewer, prs: fetched, reviewedCount = 0, local = nu
       fastest: pick(byMergeTime[0]),
       slowest: pick(byMergeTime[byMergeTime.length - 1]),
     },
-    biggest: biggest && { title: biggest.title, additions: biggest.additions, deletions: biggest.deletions, deletionShare: biggest.additions + biggest.deletions ? Math.round((biggest.deletions / (biggest.additions + biggest.deletions)) * 1000) / 1000 : 0, files: biggest.changedFiles, reviewedBy: reviewedBy(biggest), repo: repoLabel(biggest), url: biggest.url },
+    biggest: biggest && { title: biggest.p.title, additions: biggest.additions, deletions: biggest.deletions, deletionShare: biggest.additions + biggest.deletions ? Math.round((biggest.deletions / (biggest.additions + biggest.deletions)) * 1000) / 1000 : 0, files: biggest.files, filtered: biggest.filtered, reviewedBy: reviewedBy(biggest.p), repo: repoLabel(biggest.p), url: biggest.p.url },
     repos: repos.slice(0, 8),
     otherRepoPrs: repos.slice(8).reduce((n, r) => n + r.n, 0),
     agents: {

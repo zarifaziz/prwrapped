@@ -196,6 +196,26 @@ test("fetchGitHub searches PRs a day either side of the UTC year and counts revi
   ]);
 });
 
+test("fetchGitHub reads file lists for merged PRs in the user's own year only and returns them on the PRs", async () => {
+  // In Sydney, 2025-12-31T14:00Z is 1 Jan 2026 and 2026-12-31T14:00Z is 1 Jan 2027.
+  const merged = (number, createdAt) => ({ ...pr("", "me/app"), number, url: `https://github.com/me/app/pull/${number}`, createdAt, mergedAt: createdAt, additions: 30, deletions: 0 });
+  const inside = merged(1, "2025-12-31T14:00:00Z"), outside = merged(2, "2026-12-31T14:00:00Z");
+  const served = [{ path: "src/a.ts", additions: 20, deletions: 0 }, { path: "yarn.lock", additions: 10, deletions: 0 }];
+  const asked = [];
+  const { out } = await withGitHub((q, v) => {
+    if (q.includes("pullRequest(")) { asked.push(v); return { json: { data: { p0: { pullRequest: { files: { pageInfo: { hasNextPage: false, endCursor: "x" }, nodes: served } } } } } }; }
+    if (q.includes("root:")) return { json: { data: {} } };
+    if (!v.q) return { json: { data: { viewer: { login: "me", name: "Me", avatarUrl: "x" } } } };
+    if (v.q.startsWith("reviewed-by")) return { json: { data: { search: { issueCount: 0 } } } };
+    const nodes = v.q.endsWith("2025-12-31..2026-01-31") ? [inside] : v.q.endsWith("2026-12-01..2027-01-01") ? [outside] : [];
+    return { json: { data: { search: { issueCount: nodes.length, pageInfo: { hasNextPage: false, endCursor: null }, nodes } } } };
+  }, () => fetchGitHub("t", 2026, () => {}, "Australia/Sydney"));
+  assert.deepEqual([asked, out.prs.map((p) => [p.number, p.files ?? null, p.filesComplete ?? null])], [
+    [{ o0: "me", n0: "app", i0: 1, a0: null }],
+    [[1, served, true], [2, null, null]],
+  ]);
+});
+
 test("fetchTemplates reads every standard location, any case, in two queries", async () => {
   const files = { "HEAD:PULL_REQUEST_TEMPLATE.md": "root", "HEAD:docs/pull_request_template.md": "docs", "HEAD:.github/Pull_Request_Template/bug.md": "bug", "HEAD:.github/Pull_Request_Template/feature.md": "feature" };
   const got = await withGitHub((q, v) => q.includes("root:")

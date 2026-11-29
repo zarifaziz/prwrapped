@@ -35,7 +35,9 @@ export const SCENARIOS = [
         ...Array.from({ length: 24 }, (_, i) => [`maya-okafor/side-${["ant", "bee", "cod", "doe", "eel", "fox", "gnu", "hen", "ibis", "jay", "kiwi", "lark", "mole", "newt", "orca", "puma", "quail", "ray", "seal", "tern", "urchin", "vole", "wren", "yak"][i]}`, 1])],
       signed: [["claude", 4], [null, 5], ["copilot", 0.2]], style: [["slop", 2], ["terse", 3], ["hand", 1]],
       bots: [["coderabbitai[bot]", 0.5], ["github-actions[bot]", 0.3]], reviewRate: 0.45,
-      huge: [{ at: 200, additions: 482113, deletions: 9120, files: 1840, title: "chore: vendor the generated api client" }],
+      // The file list sums to the raw totals, so the slide counts the 340 src files and leaves the vendored ones out.
+      huge: [{ at: 200, additions: 482113, deletions: 9120, files: 1840, title: "chore: vendor the generated api client", repo: "maya-okafor/tidepool",
+        fileGroups: [["vendor/api-client", 1500, 341000, 0], ["src/api", 340, 141113, 9120]] }],
     },
     skillDirs: { ".claude/skills": [...MATT, "ship-it", "release-notes"] },
     agents: [{ harness: "claude", from: "2026-01-01", transcriptsFrom: "2026-10-04", sessions: 900, prompts: 8, anchorShare: 0.8,

@@ -113,7 +113,7 @@ test("redactPrivate removes titles, urls and names of private repos and keeps pu
     pr({ title: "public fix", body: "", repository: repo("me/app"), additions: 1 }),
   ];
   const s = redactPrivate(buildStory({ viewer: { login: "me" }, prs, year: 2026, now: new Date("2026-04-05T00:00:00Z") }));
-  assert.deepEqual(s.biggest, { title: null, additions: 999, deletions: 2, deletionShare: 0.002, files: 1, reviewedBy: null, repo: { name: "private", private: true }, url: null, quote: null });
+  assert.deepEqual(s.biggest, { title: null, additions: 999, deletions: 2, deletionShare: 0.002, files: 1, filtered: false, reviewedBy: null, repo: { name: "private", private: true }, url: null, quote: null });
   assert.deepEqual(s.repos, [{ name: "private", private: true, n: 1 }, { name: "me/app", private: false, n: 1 }]);
   assert.equal(JSON.stringify(s).includes("acme") || JSON.stringify(s).includes("secret"), false);
 });

@@ -912,8 +912,9 @@ if (D.types.length) add({ id: "persona", bg: "var(--pink)", fg: "var(--ink)",
 
 // BIGGEST PR
 const isRedRow = (i) => rnd(i * 3.1) < D.biggest.deletionShare;
+const leftOut = () => (D.biggest.filtered ? " Lockfiles, vendored and generated files and data are left out." : "");
 if (D.biggest) add({ id: "biggest", bg: "#0A1410", fg: "var(--cream)",
-  x: () => `My biggest PR ${THIS_YEAR}: +${nOf(D.biggest.additions, "line", "lines")} across ${nOf(D.biggest.files, "file", "files")}. ${{ person: "Someone reviewed it. I have questions for them.", bot: "Only a bot reviewed it." }[D.biggest.reviewedBy] || "It merged with zero reviews."}`,
+  x: () => `My biggest PR ${THIS_YEAR}: +${nOf(D.biggest.additions, "line", "lines")} across ${nOf(D.biggest.files, "file", "files")}.${leftOut()} ${{ person: "Someone reviewed it. I have questions for them.", bot: "Only a bot reviewed it." }[D.biggest.reviewedBy] || "It merged with zero reviews."}`,
   html: () => `
   <canvas class="fill" id="c"></canvas>
   <div class="fill" style="background:linear-gradient(180deg,#0A1410 6%,rgba(10,20,16,.3) 42%,rgba(10,20,16,.3) 60%,#0A1410 90%)"></div>
@@ -925,7 +926,7 @@ if (D.biggest) add({ id: "biggest", bg: "#0A1410", fg: "var(--cream)",
     <div class="copy b">
       ${isHidden(D.biggest.repo) ? "" : `<p class="h md in clamp2" style="--d:3">${esc(D.biggest.title)}</p>`}
       <div class="files">${Array.from({ length: Math.min(D.biggest.files, 120) }, (_, i) => `<svg viewBox="0 0 12 15" style="--d:${i}"><path d="M1 1h6.5L11 4.5V14H1Z" fill="rgba(124,224,163,.18)" stroke="#7CE0A3" stroke-width="1.2"/><path d="M7.5 1v3.5H11" fill="none" stroke="#7CE0A3" stroke-width="1.2"/></svg>`).join("")}</div>
-      <p class="p in" style="--d:4;overflow-wrap:anywhere"><b>${nOf(D.biggest.files, "file", "files")}</b> changed${D.biggest.files > 120 ? ` (${fmt(D.biggest.files - 120)} not shown)` : ""} in ${isHidden(D.biggest.repo) ? "a private repo" : `<b>${esc(D.biggest.repo.name)}</b>`}.</p>
+      <p class="p in" style="--d:4;overflow-wrap:anywhere"><b>${nOf(D.biggest.files, "file", "files")}</b> changed${D.biggest.files > 120 ? ` (${fmt(D.biggest.files - 120)} not shown)` : ""} in ${isHidden(D.biggest.repo) ? "a private repo" : `<b>${esc(D.biggest.repo.name)}</b>`}.${leftOut()}</p>
       <span class="punch in" style="--d:5">${{ person: "Someone had to review that.", bot: "Only a bot read that far." }[D.biggest.reviewedBy] || "Merged with zero reviews."}</span></div>
   </div>${sig()}`,
   enter(el) {

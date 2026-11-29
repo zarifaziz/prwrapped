@@ -71,7 +71,7 @@ test("biggest is the largest merged PR and records whether someone else reviewed
     pr({ title: "big merge", additions: 300, deletions: 100, reviews: reviewBy("me") }),
     pr({ title: "small", additions: 5, deletions: 1, reviews: reviewBy("alice") }),
   ]);
-  assert.deepEqual(s.biggest, { title: "big merge", additions: 300, deletions: 100, deletionShare: 0.25, files: 1, reviewedBy: null, repo: { name: "me/app", private: false }, url: "https://github.com/x/" + (seq - 1) });
+  assert.deepEqual(s.biggest, { title: "big merge", additions: 300, deletions: 100, deletionShare: 0.25, files: 1, filtered: false, reviewedBy: null, repo: { name: "me/app", private: false }, url: "https://github.com/x/" + (seq - 1) });
 });
 
 test("a PR's reviewedBy is person when any person reviewed it, bot when only bots did, and null otherwise", () => {
@@ -97,6 +97,16 @@ test("biggest share text says line for one added line and lines for more", () =>
   assert.deepEqual([share(1), share(2)], [
     "My biggest PR this year: +1 line across 1 file. It merged with zero reviews.",
     "My biggest PR this year: +2 lines across 1 file. It merged with zero reviews.",
+  ]);
+});
+
+test("biggest slide says what was left out only when filtering changed its numbers or its pick", () => {
+  const files = [{ path: "src/a.ts", additions: 1200, deletions: 30 }, { path: "src/b.ts", additions: 0, deletions: 0 }, { path: "package-lock.json", additions: 400, deletions: 0 }];
+  const lines = (prs) => { const p = page(story(prs)).slide("biggest"); return [p.x(), p.html().match(/<p class="p in" style="--d:4;overflow-wrap:anywhere">(.*?)<\/p>/s)[1]]; };
+  assert.deepEqual([lines([pr({ additions: 1600, deletions: 30, changedFiles: 3, files, filesComplete: true })]), lines([pr({ additions: 1200, deletions: 30, changedFiles: 2 })])], [
+    ["My biggest PR this year: +1,200 lines across 2 files. Lockfiles, vendored and generated files and data are left out. It merged with zero reviews.",
+      "<b>2 files</b> changed in <b>me/app</b>. Lockfiles, vendored and generated files and data are left out."],
+    ["My biggest PR this year: +1,200 lines across 2 files. It merged with zero reviews.", "<b>2 files</b> changed in <b>me/app</b>."],
   ]);
 });
 

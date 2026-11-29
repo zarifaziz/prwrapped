@@ -418,6 +418,17 @@ test("the gallery's fake home is a resolved path, as a real home is, so skill fo
   try { assert.deepEqual(realpathSync(h), h); } finally { rmSync(h, { recursive: true, force: true }); }
 });
 
+test("a file path from a PR's file list reaches no page, redacted or not, and a saved raw.local.json gives the same biggest PR", async () => {
+  const files = [{ path: "src/canarypathzq/a.ts", additions: 40, deletions: 1 }, { path: "canarypathzq.lock", additions: 9, deletions: 0 }];
+  const raw = { viewer: { login: "me", name: "Me", avatarUrl: "x" }, reviewedCount: 0, templates: {},
+    prs: [pr({ additions: 49, deletions: 1, changedFiles: 2, files, filesComplete: true, repository: { nameWithOwner: "acme/secret", isPrivate: true } }), pr({ url: "https://github.com/me/app/pull/2", additions: 5 })] };
+  const render = (r, includePrivate) => makePage({ raw: r, year: 2026, timeZone: "UTC", home: "/nonexistent", env: {}, readLogs: false, includePrivate, isPublic: async () => false, avatar: async () => null, now: new Date("2026-11-27T00:00:00Z") });
+  const [hidden, shown, reread] = [await render(raw, false), await render(raw, true), await render(JSON.parse(JSON.stringify(raw)), true)];
+  assert.deepEqual([hidden.html.includes("canarypathzq"), shown.html.includes("canarypathzq"), shown.story.biggest, reread.story.biggest], [false, false,
+    { title: "feat: add thing", additions: 40, deletions: 1, deletionShare: 0.024, files: 1, filtered: true, reviewedBy: null, repo: { name: "acme/secret", private: true }, url: "https://github.com/me/app/pull/1" },
+    { title: "feat: add thing", additions: 40, deletions: 1, deletionShare: 0.024, files: 1, filtered: true, reviewedBy: null, repo: { name: "acme/secret", private: true }, url: "https://github.com/me/app/pull/1" }]);
+});
+
 test("the page data carries no PR description quotes", () => {
   assert.deepEqual(Object.keys(story(null, [pr({ body: "This PR introduces a comprehensive and robust change. ".repeat(10) })]).slop), ["emDashes", "descWords", "tells", "meter"]);
 });

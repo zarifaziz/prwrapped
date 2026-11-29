@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { program } from "./program.js";
-import { yearStart } from "./stats.js";
+import { yearStart, inYear, biggestOf } from "./stats.js";
 
 export function getToken() {
   if (process.env.GITHUB_TOKEN) return process.env.GITHUB_TOKEN;
@@ -11,7 +11,7 @@ export function getToken() {
   }
 }
 
-async function gql(token, query, variables, attempt = 0) {
+async function gql(token, query, variables, attempt = 0, { retry = true } = {}) {
   let res;
   try {
     res = await fetch("https://api.github.com/graphql", {
@@ -21,12 +21,12 @@ async function gql(token, query, variables, attempt = 0) {
       signal: AbortSignal.timeout(30000),
     });
   } catch (e) {
-    if (attempt < 3) return gql(token, query, variables, attempt + 1);
+    if (retry && attempt < 3) return gql(token, query, variables, attempt + 1);
     throw new Error(`Could not reach GitHub: ${e.message}`);
   }
   if (res.status === 401) throw new Error("GitHub rejected the token. Run `gh auth login` again, or check GITHUB_TOKEN.");
   // Search returns 502s under heavy nested queries and 403s for secondary rate limits; both pass on a later retry.
-  if ((res.status >= 500 || res.status === 403 || res.status === 429) && attempt < 5) {
+  if (retry && (res.status >= 500 || res.status === 403 || res.status === 429) && attempt < 5) {
     const wait = Number(res.headers.get("retry-after")) * 1000 || 1500 * 2 ** attempt;
     await new Promise((r) => setTimeout(r, Math.min(wait, 60000)));
     return gql(token, query, variables, attempt + 1);
@@ -126,6 +126,39 @@ export async function fetchTemplates(token, repos) {
   return out;
 }
 
+const FILE_BATCH = 10;
+
+// Reads file lists, 100 files per PR per query, for the merged PRs that could still be the biggest on hand-written
+// lines, until biggestOf proves one, the PR leading the rest cannot be read further, or budget or time runs out. Sets
+// files and filesComplete on the PRs it reads. Any failure just stops reading, so the slide falls back to raw lines.
+export async function fetchBiggestFiles(token, merged, { budget = 40, deadlineMs = 60000 } = {}) {
+  const end = Date.now() + deadlineMs, cursors = new Map(), unreadable = new Set();
+  const readable = (p) => !unreadable.has(p) && p.filesComplete !== true;
+  for (let sent = 0; sent < budget && Date.now() < end; sent++) {
+    const { blockers } = biggestOf(merged);
+    // Nothing below the top blocker can beat its bound, so when it cannot be read no proof is possible.
+    if (!blockers.length || !readable(blockers[0])) return;
+    const batch = blockers.filter(readable).slice(0, FILE_BATCH), v = {};
+    const body = batch.map((p, j) => {
+      [v[`o${j}`], v[`n${j}`]] = p.repository.nameWithOwner.split("/");
+      v[`i${j}`] = p.number;
+      v[`a${j}`] = cursors.get(p) ?? null;
+      return `p${j}: repository(owner: $o${j}, name: $n${j}) { pullRequest(number: $i${j}) { files(first: 100, after: $a${j}) { pageInfo { hasNextPage endCursor } nodes { path additions deletions } } } }`;
+    }).join("\n");
+    const decl = batch.map((_, j) => `$o${j}: String!, $n${j}: String!, $i${j}: Int!, $a${j}: String`).join(", ");
+    let data;
+    try { data = await gql(token, `query(${decl}) { ${body} }`, v, 0, { retry: false }); } catch { return; }
+    batch.forEach((p, j) => {
+      const f = data[`p${j}`]?.pullRequest?.files;
+      const whole = (n) => typeof n?.path === "string" && Number.isInteger(n.additions) && Number.isInteger(n.deletions);
+      if (!Array.isArray(f?.nodes) || !f.nodes.every(whole) || !f.pageInfo || (f.pageInfo.hasNextPage && !f.pageInfo.endCursor)) return unreadable.add(p);
+      p.files = [...(p.files || []), ...f.nodes];
+      p.filesComplete = !f.pageInfo.hasNextPage;
+      cursors.set(p, f.pageInfo.endCursor);
+    });
+  }
+}
+
 // Search days are UTC days, and a year on the user's clock starts up to 14 hours either side of UTC's, so the PR
 // search takes a day more at each end and buildStory keeps the user's own year.
 export async function fetchGitHub(token, year, onProgress = () => {}, timeZone = "UTC") {
@@ -146,6 +179,7 @@ export async function fetchGitHub(token, year, onProgress = () => {}, timeZone =
   );
   const seen = new Set();
   const unique = prs.filter((p) => p && p.url && !seen.has(p.url) && seen.add(p.url));
+  await fetchBiggestFiles(token, unique.filter((p) => p.mergedAt && inYear(p, year, timeZone)));
   const templates = await fetchTemplates(token, [...new Set(unique.map((p) => p.repository.nameWithOwner))]);
   return { viewer, prs: unique, reviewedCount: reviewed.search.issueCount, templates };
 }
