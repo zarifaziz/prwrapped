@@ -131,10 +131,10 @@ const REPLIES = { absolutelyRight: "You're absolutely right, the retry was never
 function sessionsFor(r, a, ctx) {
   const out = [], from = Date.parse(a.from), to = a.to ? Math.min(Date.parse(a.to), ctx.until) : ctx.until;
   const anchors = ctx.anchors.filter((x) => x.t >= from && x.t <= to && r.chance(a.anchorShare ?? 0));
-  const starts = [...anchors.map((t) => ({ t: t.t - r.int(1, 6) * H, repo: t.repo })), ...Array.from({ length: a.sessions }, () => ({ t: from + r.next() * (to - from), repo: r.weighted(ctx.repoWeights) }))];
+  const starts = [...anchors.map((t) => ({ t: t.t - r.int(1, 90) * 60e3, repo: t.repo, anchored: true })), ...Array.from({ length: a.sessions }, () => ({ t: from + r.next() * (to - from), repo: r.weighted(ctx.repoWeights) }))];
   starts.forEach((st, i) => {
     const hourOf = new Date(st.t).getUTCHours();
-    const t0 = a.hours ? st.t - hourOf * H + r.weighted(a.hours) * H : st.t;
+    const t0 = a.hours && !st.anchored ? st.t - hourOf * H + r.weighted(a.hours) * H : st.t;
     const s = { id: `${a.harness}-${i.toString(36)}-${r.int(1e5, 9e5)}`, cwd: ctx.folder(st.repo), branch: `feat/${r.pick(NOUNS).replace(/ /g, "-")}`, start: t0, prompts: [], replies: [], skills: [], subagents: [] };
     const np = r.int(1, a.prompts ?? 6);
     for (let k = 0; k < np; k++) {
