@@ -227,14 +227,14 @@ export function slopScore(body) {
 }
 
 // The first signature in table order that matches names the agent: every signature of the first harness (Claude Code)
-// before any of the next, then Copilot, Cursor and Devin. Text is the PR body and commit messages; a committer
+// before any of the next, then Copilot, Cursor and Devin. A weak signature counts only when no other one matches. Text is the PR body and commit messages; a committer
 // signature is checked against the commit authors' and committers' logins.
 function agentOf(pr) {
   const commits = (pr.commits?.nodes || []).map((n) => n.commit);
   const text = [pr.body || "", ...commits.map((c) => c.message)].join("\n");
   const logins = commits.flatMap((c) => [c.author?.user?.login, c.committer?.user?.login]).filter((l) => typeof l === "string");
   const hit = (s) => (s.where === "text" ? s.re.test(text) : s.where === "branch" ? s.re.test(pr.headRefName || "") : logins.some((l) => s.re.test(l)));
-  return ALL_SIGNATURES.find(hit)?.name ?? null;
+  return (ALL_SIGNATURES.find((s) => !s.weak && hit(s)) ?? ALL_SIGNATURES.find((s) => s.weak && hit(s)))?.name ?? null;
 }
 
 function localParts(isoString, timeZone) {

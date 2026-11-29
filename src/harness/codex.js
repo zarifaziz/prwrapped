@@ -12,8 +12,10 @@ export const id = "codex";
 export const name = "Codex";
 
 export const signatures = [
-  { where: "text", re: /\bcodex\b|chatgpt\.com\/codex/i },
+  { where: "text", re: /chatgpt\.com\/codex/i },
   { where: "branch", re: /^codex\//i },
+  // The bare word also turns up in PRs that only mention Codex, so every other signature outranks it.
+  { where: "text", re: /\bcodex\b/i, weak: true },
 ];
 
 // Codex puts AGENTS.md, environment and notification text into user-role messages, each opening with one of these

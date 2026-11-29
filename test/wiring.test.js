@@ -292,6 +292,18 @@ test("signed by: every harness's PR signature, plus Copilot, Cursor and Devin", 
   assert.deepEqual(story(null, prs).agents.by, [{ agent: "OpenCode", n: 3 }, { agent: "Amp", n: 2 }, { agent: "Claude Code", n: 1 }, { agent: "Codex", n: 1 }, { agent: "Copilot", n: 1 }]);
 });
 
+test("signed by: the bare word codex never outranks another agent's marker, branch or bot commit", () => {
+  const commit = (message, author = "me") => ({ nodes: [{ commit: { message, author: { user: { login: author } }, committer: { user: { login: "me" } } } }] });
+  const prs = [
+    pr({ body: "also works with codex", headRefName: "opencode/issue7-login" }),
+    pr({ body: "tested against codex", commits: commit("fix: x\n\nCo-authored-by: Amp <amp@ampcode.com>") }),
+    pr({ body: "compared with codex", commits: commit("fix: y", "opencode-agent[bot]") }),
+    pr({ body: "https://chatgpt.com/codex/tasks/1", headRefName: "opencode/issue8-logout" }),
+    pr({ body: "codex wrote this" }),
+  ];
+  assert.deepEqual(story(null, prs).agents.by, [{ agent: "OpenCode", n: 2 }, { agent: "Codex", n: 2 }, { agent: "Amp", n: 1 }]);
+});
+
 // ---------- one clock ----------
 
 test("dates and the year filter use the user's time zone: a prompt late on 31 Dec belongs to that year", async () => {

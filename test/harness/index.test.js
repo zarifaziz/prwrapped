@@ -48,7 +48,7 @@ test("merge: ranks harnesses by typed prompts, tags every row, sums phrases", ()
 });
 
 test("signatures: one table across harnesses", () => {
-  assert.deepEqual(SIGNATURES.map((s) => `${s.harness}:${s.where}`), ["claude:text", "claude:branch", "codex:text", "codex:branch", "opencode:committer", "opencode:branch", "amp:text", "amp:text"]);
+  assert.deepEqual(SIGNATURES.map((s) => `${s.harness}:${s.where}${s.weak ? ":weak" : ""}`), ["claude:text", "claude:branch", "codex:text", "codex:branch", "codex:text:weak", "opencode:committer", "opencode:branch", "amp:text", "amp:text"]);
   const hit = (where, value) => SIGNATURES.filter((s) => s.where === where && s.re.test(value)).map((s) => s.harness);
   assert.deepEqual([hit("committer", "opencode-agent[bot]"), hit("branch", "opencode/issue42-fix-login"), hit("branch", "opencode/feature"), hit("branch", "claude/x")], [["opencode"], ["opencode"], [], ["claude"]]);
 });

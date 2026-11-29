@@ -93,7 +93,8 @@ substring (curly apostrophes count too). Only assistant text, never thinking or 
 SQLite store, `phraseSql(column)` counts the same way inside the query, so the text stays in the DB.
 
 **Signatures.** PR attribution patterns, joined into `SIGNATURES` by `index.js`. `where` is `"text"`
-(PR body or commit message), `"branch"` or `"committer"`: `{ where: "branch", re: /^codex\// }`.
+(PR body or commit message), `"branch"` or `"committer"`: `{ where: "branch", re: /^codex\// }`. A signature marked
+`weak: true` (the bare word "codex" in the text) names its agent only when no other signature of any agent matches.
 
 ## Running them
 
