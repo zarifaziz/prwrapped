@@ -418,10 +418,10 @@ test("the all-five scenario's page holds none of its logs' private strings, and 
     CANARY.message, CANARY.command, CANARY.plugin, CANARY.branch, CANARY.bot, CANARY.touched];
   const found = (s) => canaries.filter((c) => s.includes(c));
   const leaks = found(html), roastLeaks = found(rendered(st, { roast: true }));
-  // A page with private names in it may print them while Private is shown; with Private hidden, roast mode may add none.
-  const before = found(rendered(shown, { hidePrivate: true })), roastLeaksPrivateHidden = found(rendered(shown, { roast: true, hidePrivate: true })).filter((c) => !before.includes(c));
+  // A page with private names in its data prints none of them while Private is hidden, with or without roast.
+  const privateHidden = found(rendered(shown, { hidePrivate: true })), roastLeaksPrivateHidden = found(rendered(shown, { roast: true, hidePrivate: true }));
   // The agent half must be on the page, or a page with no agent data at all would pass.
-  assert.deepEqual([planted, st.agents.local?.used, st.agents.local?.prompts?.total, leaks, roastLeaks, roastLeaksPrivateHidden], [true, ["Claude Code", "Codex", "OpenCode", "Pi", "Amp"], 987, [], [], []]);
+  assert.deepEqual([planted, st.agents.local?.used, st.agents.local?.prompts?.total, leaks, roastLeaks, privateHidden, roastLeaksPrivateHidden], [true, ["Claude Code", "Codex", "OpenCode", "Pi", "Amp"], 987, [], [], [], []]);
 });
 
 test("the gallery's fake home is a resolved path, as a real home is, so skill folders map to their repos", async () => {

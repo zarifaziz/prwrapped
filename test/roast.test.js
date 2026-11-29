@@ -978,7 +978,7 @@ test("17: the persona line is fitted to one line twice, and wraps at 11px rather
 // ---------- no stray values with roast on ----------
 
 const MAKERS = { claude: makeClaudeHome, codex: makeCodexHome, opencode: makeOpenCodeHome, pi: makePiHome, amp: makeAmpHome };
-// A fake home holding the fixture logs of the given harnesses, as test/wiring.test.js builds it.
+// A fake home holding the fixture logs of the given harnesses.
 async function logsOf(t, ...harnesses) {
   const h = tmpHome(t);
   for (const k of harnesses) await MAKERS[k](h);

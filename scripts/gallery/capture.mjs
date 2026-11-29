@@ -287,7 +287,7 @@ export async function capture(chrome, file, outDir, { settle = 4200, sizes = Obj
     await send("Page.navigate", { url: "file://" + file });
     await sleep(1200);
     await ev(`document.fonts.ready.then(() => new Promise((r) => setTimeout(r, 500)))`);
-    const shoot = async (i, id, png) => {
+    const shoot = async (pass, i, id, png) => {
       await ev(`cur = -1; go(${i}); setPaused(true); pinned = true; 1`);
       await sleep(settle);
       // A machine that is asleep or busy can starve the page of frames, which leaves entrances invisible and
@@ -299,7 +299,7 @@ export async function capture(chrome, file, outDir, { settle = 4200, sizes = Obj
         seen = now.text;
         if (!settled) await sleep(400);
       }
-      if (!settled) throw new Error(`${name} ${id}: the slide never settled`);
+      if (!settled) throw new Error(`${pass} ${id}: the slide never settled`);
       const box = await ev(`(() => { const r = document.getElementById("player").getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; })()`);
       const shot = await send("Page.captureScreenshot", { format: "png", clip: { ...box, scale: 1 } });
       writeFileSync(join(outDir, png), Buffer.from(shot.data, "base64"));
@@ -321,14 +321,16 @@ export async function capture(chrome, file, outDir, { settle = 4200, sizes = Obj
     for (let i = 0; i < ids.length; i++) {
       const id = ids[i];
       if (only && !only.includes(id)) continue;
-      report[name][id] = await shoot(i, id, `${name}-${String(i + 1).padStart(2, "0")}-${id}.png`);
+      report[name][id] = await shoot(name, i, id, `${name}-${String(i + 1).padStart(2, "0")}-${id}.png`);
     }
     // The toggle can add the closing slide, so ids are read again and shot by their new index.
-    const changed = await ev(`(() => { const before = new Map(S.map((s) => [s.id, s.html()])); document.getElementById("roast").click(); return S.map((s) => [s.id, before.get(s.id) !== s.html()]); })()`);
+    const changed = await ev(`(() => { const before = new Map(S.map((s) => [s.id, s.html()])); document.getElementById("roast").click(); return roast && S.map((s) => [s.id, before.get(s.id) !== s.html()]); })()`);
+    // A click that did nothing would leave this pass empty, which reads as a story with no roast lines.
+    if (!changed) throw new Error(`${name}: Roast did not turn on`);
     report[name + "Roast"] = {};
     for (const [i, [id, diff]] of changed.entries()) {
       if (!diff || (only && !only.includes(id))) continue;
-      report[name + "Roast"][id] = await shoot(i, id, `${name}-roast-${String(i + 1).padStart(2, "0")}-${id}.png`);
+      report[name + "Roast"][id] = await shoot(name + "Roast", i, id, `${name}-roast-${String(i + 1).padStart(2, "0")}-${id}.png`);
     }
   }
   return report;

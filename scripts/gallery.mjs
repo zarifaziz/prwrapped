@@ -40,8 +40,9 @@ async function main() {
     for (const spec of list) {
       const dir = join(OUT, spec.id);
       mkdirSync(dir, { recursive: true });
-      // Which slides the roast pass shoots can change between runs, so no old screenshot is left to look current.
-      for (const f of readdirSync(dir)) if (/^(desk|phone)-.*\.png$/.test(f)) rmSync(join(dir, f));
+      // Which slides the roast pass shoots can change between runs, so no old screenshot is left to look current,
+      // and no old report is left to list screenshots a stopped run never took.
+      for (const f of readdirSync(dir)) if (/^((bare-)?(desk|phone)-.*\.png|checks\.json)$/.test(f)) rmSync(join(dir, f));
       const { story, html } = await renderScenario(spec);
       writeFileSync(join(dir, "index.html"), html);
       const report = await capture(chrome, join(dir, "index.html"), dir);
@@ -122,7 +123,7 @@ body.byslide #scenarios{display:none}body:not(.byslide) #slides{display:none}
 </style>
 <header><h1>PR Wrapped scenario gallery</h1>
 <p>${all.length} made-up users, each rendered through the real pipeline: harness adapters reading made-up logs in a fake home, the aggregation step, <code>buildStory</code>, redaction and the template. Only the network is replaced (identicon avatars, no GitHub calls). No owner data is used.</p>
-<p>Every slide was screenshotted in its settled state at the desktop player size (900×1000) and on a 360-wide phone, then checked for collisions (boxes leaving the slide, clipped text, text over text, text over marks) and legibility: each line of text against every background pixel behind it, from a second screenshot with the text made transparent. Thresholds: contrast at least 4.5:1 for text under 24px (under 18.66px when bold) and 3:1 for larger text, and a spread of at most ${VARIATION} in CIE L* across the pixels behind any line, so a busy pattern fails even when its average contrast passes. Text drawn into a canvas (the month labels and peak label on the weeks chart) is not covered. Result: ${clean ? `<span class="ok">every slide passed both checks</span>` : `<span class="no">some slides fail; they are marked in red below</span>`}.</p>
+<p>Every slide was screenshotted in its settled state at the desktop player size (900×1000) and on a 360-wide phone, and again with Roast on wherever that changes the slide, then checked for collisions (boxes leaving the slide, clipped text, text over text, text over marks) and legibility: each line of text against every background pixel behind it, from a second screenshot with the text made transparent. Thresholds: contrast at least 4.5:1 for text under 24px (under 18.66px when bold) and 3:1 for larger text, and a spread of at most ${VARIATION} in CIE L* across the pixels behind any line, so a busy pattern fails even when its average contrast passes. Text drawn into a canvas (the month labels and peak label on the weeks chart) is not covered. Result: ${clean ? `<span class="ok">every slide passed both checks</span>` : `<span class="no">some slides fail; they are marked in red below</span>`}.</p>
 <p>Click any screenshot for the live story. Regenerate with <code>node scripts/gallery.mjs</code>.</p></header>
 <nav>${nav}<button type="button" id="toggle">Same slide across scenarios</button></nav>
 <div id="scenarios">${sections}</div>
