@@ -26,6 +26,12 @@ function slides(story) {
   const src = TEMPLATE.slice(start, TEMPLATE.indexOf("// ---------- player ----------")).replace("/*__DATA__*/null", () => JSON.stringify(story));
   return Object.fromEntries(runInNewContext(`${src}\nS`, {}).map((s) => [s.id, s]));
 }
+// Every slide's share text and markup, the closing roast slide included when roast is on.
+function rendered(story, { roast = false, hidePrivate = true } = {}) {
+  const start = TEMPLATE.indexOf("<script>\nconst D = ") + "<script>".length;
+  const src = TEMPLATE.slice(start, TEMPLATE.indexOf("// ---------- player ----------")).replace("/*__DATA__*/null", () => JSON.stringify(story));
+  return runInNewContext(`${src}\nhidePrivate = ${hidePrivate}; roast = ${roast}; roast ? [...S, ROAST_SLIDE] : S`, {}).flatMap((s) => [s.x(), s.html()]).join("\n");
+}
 const text = (html) => html.replace(/<[^>]+>/g, " ").replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&gt;/g, ">").replace(/&lt;/g, "<").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
 
 const MAKERS = { claude: makeClaudeHome, codex: makeCodexHome, opencode: makeOpenCodeHome, pi: makePiHome, amp: makeAmpHome };
@@ -398,19 +404,24 @@ test("the most-repeated message leaves out shell and memory input and anything t
 
 // ---------- nothing private reaches the page ----------
 
-test("the all-five scenario's page holds none of its logs' private strings", async () => {
+test("the all-five scenario's page holds none of its logs' private strings, and roast mode adds none", async () => {
   const spec = SCENARIOS.find((s) => s.id === "all-five");
   const { html, story: st, home: h } = await renderScenario(spec, { keepHome: true });
+  const { story: shown } = await renderScenario(spec, { includePrivate: true });
   // The folder canary must reach the adapters' touched pairs, or its absence from the page proves nothing.
   let planted;
   try {
     const { touched } = await readAgents({ home: h, env: {}, year: spec.year ?? 2026, timeZone: spec.timeZone, login: spec.viewer.login, isPublic: async () => false });
     planted = touched.some((x) => x.dir.includes(CANARY.touched));
   } finally { rmSync(h, { recursive: true, force: true }); }
-  const leaks = [CANARY.prompt, "zebracanary", CANARY.mcp, CANARY.token, CANARY.privateRepo, "canaryfolder", h, "/code/", "SKILL.md", "gpt-5.5", "claude-opus-5",
-    CANARY.message, CANARY.command, CANARY.plugin, CANARY.branch, CANARY.bot, CANARY.touched].filter((s) => html.includes(s));
+  const canaries = [CANARY.prompt, "zebracanary", CANARY.mcp, CANARY.token, CANARY.privateRepo, "canaryfolder", h, "/code/", "SKILL.md", "gpt-5.5", "claude-opus-5",
+    CANARY.message, CANARY.command, CANARY.plugin, CANARY.branch, CANARY.bot, CANARY.touched];
+  const found = (s) => canaries.filter((c) => s.includes(c));
+  const leaks = found(html), roastLeaks = found(rendered(st, { roast: true }));
+  // A page with private names in it may print them while Private is shown; with Private hidden, roast mode may add none.
+  const before = found(rendered(shown, { hidePrivate: true })), roastLeaksPrivateHidden = found(rendered(shown, { roast: true, hidePrivate: true })).filter((c) => !before.includes(c));
   // The agent half must be on the page, or a page with no agent data at all would pass.
-  assert.deepEqual([planted, st.agents.local?.used, st.agents.local?.prompts?.total, leaks], [true, ["Claude Code", "Codex", "OpenCode", "Pi", "Amp"], 987, []]);
+  assert.deepEqual([planted, st.agents.local?.used, st.agents.local?.prompts?.total, leaks, roastLeaks, roastLeaksPrivateHidden], [true, ["Claude Code", "Codex", "OpenCode", "Pi", "Amp"], 987, [], [], []]);
 });
 
 test("the gallery's fake home is a resolved path, as a real home is, so skill folders map to their repos", async () => {

@@ -277,6 +277,8 @@ export async function openChrome() {
 }
 
 // Screenshots every slide of file at each size into outDir as <size>-<nn>-<id>.png, and returns the checks per slide.
+// Then Roast goes on in the same page, and every slide whose markup changed, plus the closing roast slide, is shot
+// again as <size>-roast-<nn>-<id>.png, with its checks under <size>Roast.
 export async function capture(chrome, file, outDir, { settle = 4200, sizes = Object.keys(SIZES), ids: only = null } = {}) {
   const { send, ev } = chrome, report = {};
   for (const name of sizes) {
@@ -285,11 +287,7 @@ export async function capture(chrome, file, outDir, { settle = 4200, sizes = Obj
     await send("Page.navigate", { url: "file://" + file });
     await sleep(1200);
     await ev(`document.fonts.ready.then(() => new Promise((r) => setTimeout(r, 500)))`);
-    const ids = await ev(`S.map((s) => s.id)`);
-    report[name] = {};
-    for (let i = 0; i < ids.length; i++) {
-      const id = ids[i], nn = String(i + 1).padStart(2, "0"), png = `${name}-${nn}-${id}.png`;
-      if (only && !only.includes(id)) continue;
+    const shoot = async (i, id, png) => {
       await ev(`cur = -1; go(${i}); setPaused(true); pinned = true; 1`);
       await sleep(settle);
       // A machine that is asleep or busy can starve the page of frames, which leaves entrances invisible and
@@ -316,7 +314,21 @@ export async function capture(chrome, file, outDir, { settle = 4200, sizes = Obj
       if (process.env.QA_BARE) writeFileSync(join(outDir, `bare-${png}`), Buffer.from(bare.data, "base64"));
       await ev(SHOW_TEXT);
       const leg = legibility(texts, decodePng(Buffer.from(bare.data, "base64")), sz.dsf);
-      report[name][id] = { png, collisions, legibility: leg.fails, measured: leg.all, texts: texts.length, body };
+      return { png, collisions, legibility: leg.fails, measured: leg.all, texts: texts.length, body };
+    };
+    const ids = await ev(`S.map((s) => s.id)`);
+    report[name] = {};
+    for (let i = 0; i < ids.length; i++) {
+      const id = ids[i];
+      if (only && !only.includes(id)) continue;
+      report[name][id] = await shoot(i, id, `${name}-${String(i + 1).padStart(2, "0")}-${id}.png`);
+    }
+    // The toggle can add the closing slide, so ids are read again and shot by their new index.
+    const changed = await ev(`(() => { const before = new Map(S.map((s) => [s.id, s.html()])); document.getElementById("roast").click(); return S.map((s) => [s.id, before.get(s.id) !== s.html()]); })()`);
+    report[name + "Roast"] = {};
+    for (const [i, [id, diff]] of changed.entries()) {
+      if (!diff || (only && !only.includes(id))) continue;
+      report[name + "Roast"][id] = await shoot(i, id, `${name}-roast-${String(i + 1).padStart(2, "0")}-${id}.png`);
     }
   }
   return report;

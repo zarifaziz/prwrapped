@@ -2,13 +2,22 @@
 // proof that with the toggle off a year of 20 or more PRs renders exactly as it did before roast mode existed.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync, writeFileSync, existsSync } from "node:fs";
+import { readFileSync, writeFileSync, existsSync, rmSync } from "node:fs";
 import { execFileSync } from "node:child_process";
+import { join } from "node:path";
 import { createHash } from "node:crypto";
 import vm, { runInNewContext } from "node:vm";
 import { buildStory, redactPrivate } from "../src/stats.js";
 import { SCENARIOS } from "../scripts/gallery/scenarios.mjs";
 import { renderScenario } from "../scripts/gallery/render.mjs";
+import { slideRows } from "../scripts/gallery/present.mjs";
+import { readAgents } from "../src/agents.js";
+import { tmpHome } from "./harness/fixtures/helpers.js";
+import { makeClaudeHome } from "./harness/fixtures/claude.js";
+import { makeCodexHome } from "./harness/fixtures/codex.js";
+import { makeOpenCodeHome } from "./harness/fixtures/opencode.js";
+import { makePiHome } from "./harness/fixtures/pi.js";
+import { makeAmpHome } from "./harness/fixtures/amp.js";
 
 const TEMPLATE = readFileSync(new URL("../src/story.html", import.meta.url), "utf8");
 const PAGE_SCRIPT = TEMPLATE.split("<script>").find((s) => s.includes("/*__DATA__*/null")).split("</script>")[0];
@@ -919,4 +928,52 @@ test("17: the persona line is fitted to one line twice, and wraps at 11px rather
   const p = page(STORIES.allAgent(), { getComputedStyle: () => { throw new Error("nothing to fit"); } }), slide = fakeSlide({});
   const refit = p.enter("persona", { querySelector: (sel) => (sel === ".rline.fit" ? null : slide.querySelector(sel)) });
   assert.deepEqual([typeof refit, refit()], ["function", undefined]);
+});
+
+// ---------- no stray values with roast on ----------
+
+const MAKERS = { claude: makeClaudeHome, codex: makeCodexHome, opencode: makeOpenCodeHome, pi: makePiHome, amp: makeAmpHome };
+// A fake home holding the fixture logs of the given harnesses, as test/wiring.test.js builds it.
+async function logsOf(t, ...harnesses) {
+  const h = tmpHome(t);
+  for (const k of harnesses) await MAKERS[k](h);
+  if (harnesses.includes("amp") && harnesses.length === 1) rmSync(join(h, ".local", "share", "amp", "threads"), { recursive: true });
+  return (await readAgents({ home: h, env: {}, year: 2026, timeZone: "UTC", login: "me" })).local;
+}
+
+test("21: with roast on no slide and not the closing slide prints null, undefined or NaN, for any harness mix, a thin story or no PRs", async (t) => {
+  const bad = [];
+  const check = (name, D) => {
+    const { S, ROAST_SLIDE } = slides(D, { roast: true });
+    const all = [...S, ROAST_SLIDE].flatMap((s) => [s.x(), text(s.html())]).join("\n");
+    if (/\b(null|undefined|NaN)\b/.test(all)) bad.push(name);
+  };
+  const mixes = [["claude"], ["codex"], ["opencode", "codex"], ["pi"], ["amp"], [], ["claude", "codex", "opencode", "pi", "amp"]];
+  for (const m of mixes) for (const prs of [[pr()], []]) check(`${m.join("+") || "none"} ${prs.length}`, story(prs, { local: await logsOf(t, ...m) }));
+  check("full", STORIES.full());
+  for (const [name, local] of [["no logs", null], ["empty logs", L0], ["prompts only", P({ please: 3 })]]) check(name, story([pr()], { local }));
+  assert.deepEqual(bad, []);
+});
+
+// ---------- the gallery sheet ----------
+
+test("the gallery sheet lists the roast slide as present only when the roast pass shot it, and its roast rows only what that pass shot", () => {
+  const shots = (...ids) => Object.fromEntries(ids.map((id) => [id, {}]));
+  const story = { agents: { local: null } }, slides = shots("intro", "agents", "opened", "summary");
+  const absent = [["prompts", "no agent logs"], ["tokens", "no agent logs"], ["skills", "no agent logs"], ["slop", "no typographic tells in the descriptions"], ["bots", "no bot comments or reviews"],
+    ["persona", "left out by the page"], ["biggest", "nothing merged"], ["speed", "nothing merged, so no time to merge"], ["clock", "no PRs opened"], ["repos", "left out by the page"], ["graveyard", "no PR closed without merging"]];
+  assert.deepEqual([
+    slideRows({ desk: slides, phone: slides, deskRoast: shots("agents", "opened", "roast"), phoneRoast: shots("agents", "roast") }, story),
+    slideRows({ desk: slides, phone: slides, deskRoast: shots("opened"), phoneRoast: shots("opened") }, story),
+  ], [{
+    present: ["intro", "agents", "opened", "roast", "summary"],
+    absent,
+    rows: [["Desktop player", "desk", ["intro", "agents", "opened", "summary"]], ["Phone, 360 wide", "phone", ["intro", "agents", "opened", "summary"]],
+      ["Desktop, roast on", "deskRoast", ["agents", "opened", "roast"]], ["Phone, roast on", "phoneRoast", ["agents", "roast"]]],
+  }, {
+    present: ["intro", "agents", "opened", "summary"],
+    absent: [...absent, ["roast", "fewer than 2 closing rows hold"]],
+    rows: [["Desktop player", "desk", ["intro", "agents", "opened", "summary"]], ["Phone, 360 wide", "phone", ["intro", "agents", "opened", "summary"]],
+      ["Desktop, roast on", "deskRoast", ["opened"]], ["Phone, roast on", "phoneRoast", ["opened"]]],
+  }]);
 });
