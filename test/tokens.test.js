@@ -112,9 +112,9 @@ test("page data: rows outside the story year are not counted, and the start day 
   assert.deepEqual([await get(2026, "UTC"), await get(2026, "America/New_York"), await get(2025, "America/New_York")], [[55, "this year"], [5, "since 31 May"], [1050, "since 31 Dec"]]);
 });
 
-test("the logs are read from 8 hours before the year, but tokens are counted from its first moment", () => {
+test("the logs are read from 2 hours before the year, but tokens are counted from its first moment", () => {
   const iso = (w) => Object.fromEntries(Object.entries(w).map(([k, v]) => [k, new Date(v).toISOString()]));
-  assert.deepEqual(iso(readWindow(2026, "UTC")), { since: "2025-12-31T16:00:00.000Z", until: "2026-12-31T23:59:59.999Z", tokensSince: "2026-01-01T00:00:00.000Z" });
+  assert.deepEqual(iso(readWindow(2026, "UTC")), { since: "2025-12-31T22:00:00.000Z", until: "2026-12-31T23:59:59.999Z", tokensSince: "2026-01-01T00:00:00.000Z" });
 });
 
 test("page data: no usage in any log means no token data at all", async () => {

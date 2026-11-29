@@ -119,7 +119,7 @@ test("agents slide prints the subagent window and when prompt logs begin", () =>
   assert.deepEqual({ share: slide.x(), body: paras(slide.html()) }, {
     share: "100% of my PRs in 2026 had an AI agent in the loop. Claude Code spawned 40 subagents since 4 Oct alone.",
     body: [
-      "50% were signed by the agent. Another 50% were opened within 8 hours of you prompting one in the same repo. Logs start 20 May, so earlier PRs only count if signed.",
+      "50% were signed by the agent. Another 50% were opened within 2 hours of you prompting one in the same repo. Logs start 20 May, so earlier PRs only count if signed.",
       "Claude Code spawned 40 subagents since 4 Oct. Each dot is one.",
     ],
   });
@@ -156,11 +156,11 @@ test("agents slide's signed sentence is true with none, some and all signed, and
   const line = (prs) => paras(slides(story({ prs, presence, cl: local({ subagents: null }) })).agents.html())[0];
   assert.deepEqual([[plain], [prompted, plain], [signed, plain], [signed, signed], [signed, prompted], [signed, prompted, plain]].map(line), [
     "None were signed by the agent.",
-    "None were signed by the agent. 50% were opened within 8 hours of you prompting one in the same repo.",
+    "None were signed by the agent. 50% were opened within 2 hours of you prompting one in the same repo.",
     "50% were signed by the agent.",
     "All were signed by the agent.",
-    "50% were signed by the agent. Another 50% were opened within 8 hours of you prompting one in the same repo.",
-    "33% were signed by the agent. Another 33% were opened within 8 hours of you prompting one in the same repo.",
+    "50% were signed by the agent. Another 50% were opened within 2 hours of you prompting one in the same repo.",
+    "33% were signed by the agent. Another 33% were opened within 2 hours of you prompting one in the same repo.",
   ]);
 });
 
@@ -176,9 +176,22 @@ test("agents slide prints a share of 99.5% or more as >99% unless it is every PR
     ">99% were signed by the agent.",
     ">99% were signed by the agent.",
     "All were signed by the agent.",
-    "None were signed by the agent. >99% were opened within 8 hours of you prompting one in the same repo.",
-    "1% were signed by the agent. Another >99% were opened within 8 hours of you prompting one in the same repo.",
-    "None were signed by the agent. 100% were opened within 8 hours of you prompting one in the same repo.",
+    "None were signed by the agent. >99% were opened within 2 hours of you prompting one in the same repo.",
+    "1% were signed by the agent. Another >99% were opened within 2 hours of you prompting one in the same repo.",
+    "None were signed by the agent. 100% were opened within 2 hours of you prompting one in the same repo.",
+  ]);
+});
+
+test("agents slide states the presence window the page data carries", () => {
+  const line = (windowHours) => {
+    const s = story({ cl: local({ subagents: null }) });
+    Object.assign(s.agents, { prs: 1, signed: 0, inLoopOnly: 1, windowHours, logsFrom: null });
+    s.totals.opened = 2;
+    return paras(slides(s).agents.html())[0];
+  };
+  assert.deepEqual([line(1), line(8)], [
+    "None were signed by the agent. 50% were opened within 1 hour of you prompting one in the same repo.",
+    "None were signed by the agent. 50% were opened within 8 hours of you prompting one in the same repo.",
   ]);
 });
 

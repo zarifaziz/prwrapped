@@ -74,17 +74,17 @@ test("workdaysSoFar counts Mon to Fri up to today, or the whole of a past year",
   );
 });
 
-test("an agent prompt in the PR's repo within 8 hours before it opened counts as agent in the loop", () => {
+test("an agent prompt in the PR's repo within 2 hours before it opened counts as agent in the loop, and one a minute earlier does not", () => {
   const prs = [
     pr({ title: "fix: a", body: "", headRefName: "fix/a", createdAt: "2026-04-01T10:00:00Z", repository: repo("Me/App") }),
     pr({ title: "fix: b", body: "", headRefName: "fix/b", createdAt: "2026-04-03T10:00:00Z", repository: repo("me/app") }),
     pr({ title: "fix: c", body: "", headRefName: "fix/c", createdAt: "2026-04-01T10:00:00Z", repository: repo("me/other") }),
   ];
-  const presence = { byRepo: { "me/app": [Date.parse("2026-04-01T03:00:00Z"), Date.parse("2026-04-02T20:00:00Z")] }, since: Date.parse("2026-01-01T00:00:00Z") };
+  const presence = { byRepo: { "me/app": [Date.parse("2026-04-01T08:00:00Z"), Date.parse("2026-04-03T07:59:00Z")] }, since: Date.parse("2026-01-01T00:00:00Z") };
   const s = buildStory({ viewer: { login: "me" }, prs, presence, year: 2026, now: new Date("2026-04-05T00:00:00Z") });
   assert.deepEqual(
-    { prs: s.agents.prs, pct: s.agents.pct, signed: s.agents.signed, inLoopOnly: s.agents.inLoopOnly, logsFrom: s.agents.logsFrom },
-    { prs: 1, pct: 33, signed: 0, inLoopOnly: 1, logsFrom: null },
+    { prs: s.agents.prs, pct: s.agents.pct, signed: s.agents.signed, inLoopOnly: s.agents.inLoopOnly, windowHours: s.agents.windowHours, logsFrom: s.agents.logsFrom },
+    { prs: 1, pct: 33, signed: 0, inLoopOnly: 1, windowHours: 2, logsFrom: null },
   );
 });
 
@@ -150,7 +150,7 @@ test("agents.ring puts PRs opened after a prompt between the signers and the no-
     pr({ body: "", headRefName: "fix/b", createdAt: "2026-04-01T10:00:00Z", repository: repo("me/app") }),
     pr({ body: "", headRefName: "fix/c", createdAt: "2026-04-01T10:00:00Z", repository: repo("me/other") }),
   ];
-  const presence = { byRepo: { "me/app": [Date.parse("2026-04-01T03:00:00Z")] }, since: Date.parse("2026-01-01T00:00:00Z") };
+  const presence = { byRepo: { "me/app": [Date.parse("2026-04-01T09:00:00Z")] }, since: Date.parse("2026-01-01T00:00:00Z") };
   const s = buildStory({ viewer: { login: "me" }, prs, presence, year: 2026, now: new Date("2026-04-05T00:00:00Z") });
   assert.deepEqual(s.agents.ring, [
     { kind: "signed", agent: "Codex", n: 1 },

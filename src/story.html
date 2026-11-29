@@ -568,7 +568,7 @@ if (A.prs || L) add({ id: "agents", bg: bgImg("agents-bg", "var(--ink)"), fg: "v
       ${pills}
     </div></div>
     <div class="copy b" style="background:var(--ink);border-radius:14px;padding:1.4cqh 2.4cqw;margin:0 -2.4cqw">
-      <p class="p in" style="--d:4;max-width:none">${!A.signed ? "<b>None</b>" : A.signed === t.opened ? "<b>All</b>" : `<b>${esc(prShare(A.signed))}</b>`} were signed by the agent.${A.inLoopOnly ? ` ${A.signed ? "Another " : ""}<b>${esc(prShare(A.inLoopOnly))}</b> were opened within 8 hours of you prompting one in the same repo.` : ""}${A.logsFrom ? ` Logs start ${esc(A.logsFrom)}, so earlier PRs only count if signed.` : ""}</p>
+      <p class="p in" style="--d:4;max-width:none">${!A.signed ? "<b>None</b>" : A.signed === t.opened ? "<b>All</b>" : `<b>${esc(prShare(A.signed))}</b>`} were signed by the agent.${A.inLoopOnly ? ` ${A.signed ? "Another " : ""}<b>${esc(prShare(A.inLoopOnly))}</b> were opened within ${nOf(A.windowHours, "hour", "hours")} of you prompting one in the same repo.` : ""}${A.logsFrom ? ` Logs start ${esc(A.logsFrom)}, so earlier PRs only count if signed.` : ""}</p>
       ${SUB ? `<p class="p in" style="--d:5;max-width:none">${Agents(SUB.by)} spawned <b>${fmt(SUB.n)}</b> ${SUB.n === 1 ? "subagent" : "subagents"}${esc(subSince)}. Each dot is ${subagentDots(SUB.n).unit === 1 ? "one" : fmt(subagentDots(SUB.n).unit)}.</p>` : ""}
       ${pct < 100 ? `<span class="punch in" style="--d:6">The other ${100 - pct}% were artisanal.</span>` : ""}
     </div>

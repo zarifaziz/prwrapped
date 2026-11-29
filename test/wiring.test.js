@@ -196,7 +196,7 @@ test("presence comes from every harness: a Pi session in a repo folder puts an a
   const { events } = await readAgents({ home: h, env: {}, year: 2026, timeZone: "UTC", login: "me" });
   const presence = presenceFrom(events, 2026, h);
   assert.deepEqual(presence, { byRepo: { "me/app": [T("2026-06-01T08:00:00Z"), T("2026-06-01T08:00:05Z")] }, since: T("2026-06-01T08:00:00Z") });
-  const s = buildStory({ viewer: { login: "me" }, prs: [pr({ createdAt: "2026-06-01T12:00:00Z", mergedAt: "2026-06-01T13:00:00Z" })], presence, year: 2026, timeZone: "UTC", now: new Date("2026-11-27T00:00:00Z") });
+  const s = buildStory({ viewer: { login: "me" }, prs: [pr({ createdAt: "2026-06-01T09:00:00Z", mergedAt: "2026-06-01T13:00:00Z" })], presence, year: 2026, timeZone: "UTC", now: new Date("2026-11-27T00:00:00Z") });
   assert.deepEqual([s.agents.inLoopOnly, s.agents.logsFrom], [1, "1 Jun"]);
 });
 
@@ -212,7 +212,7 @@ test("a repo inside a parent repo is in the loop when a session started in the p
     { type: "assistant", timestamp: ISO("2026-06-01T08:00:05Z"), cwd: meta, sessionId: "s1", uuid: "u1", message: { content: [{ type: "tool_use", id: "t1", name: "Edit", input: { file_path: join(inner, "src", "a.js") } }] } },
   ]);
   const { story } = await makePage({
-    raw: { viewer: { login: "me", name: "Me", avatarUrl: "x" }, prs: [pr({ createdAt: "2026-06-01T12:00:00Z", mergedAt: "2026-06-01T13:00:00Z", repository: { nameWithOwner: "me/inner", isPrivate: false } })], reviewedCount: 0, templates: {} },
+    raw: { viewer: { login: "me", name: "Me", avatarUrl: "x" }, prs: [pr({ createdAt: "2026-06-01T09:00:00Z", mergedAt: "2026-06-01T13:00:00Z", repository: { nameWithOwner: "me/inner", isPrivate: false } })], reviewedCount: 0, templates: {} },
     year: 2026, timeZone: "UTC", home: h, env: {}, isPublic: async () => false, avatar: async () => null, now: new Date("2026-11-27T00:00:00Z"),
   });
   assert.deepEqual([story.agents.inLoopOnly, story.agents.signed], [1, 0]);

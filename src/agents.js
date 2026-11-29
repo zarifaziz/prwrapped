@@ -6,6 +6,7 @@ import { TOKEN_FIELDS } from "./harness/common.js";
 import { analogy } from "./tokens.js";
 import { publisherOf, onDisk, shownName, PACKS } from "./publishers.js";
 import { localDate, sincePhrase, yearStart } from "./stats.js";
+import { PRESENCE_WINDOW_MS } from "./presence.js";
 
 // Counted in the user's own prompts. Display text is what the story shows.
 export const PROMPT_WORDS = [
@@ -20,11 +21,9 @@ export const PROMPT_WORDS = [
 // The agent tic shown on the prompts slide, as it is printed. "You're absolutely right" wins whenever it was said.
 export const PHRASE_TEXT = { absolutelyRight: "You're absolutely right!", youreRight: "You're right.", greatQuestion: "Great question!", goodCatch: "Good catch!" };
 
-// The presence rule looks 8 hours back from a PR, so the logs are read from 8 hours before 1 Jan.
-const LEAD_MS = 8 * 3600 * 1000;
-
 export function readWindow(year, timeZone) {
-  return { since: yearStart(year, timeZone) - LEAD_MS, until: yearStart(year + 1, timeZone) - 1, tokensSince: yearStart(year, timeZone) };
+  // The presence rule looks back from each PR, so the logs are read from that long before 1 Jan.
+  return { since: yearStart(year, timeZone) - PRESENCE_WINDOW_MS, until: yearStart(year + 1, timeZone) - 1, tokensSince: yearStart(year, timeZone) };
 }
 
 const count = (text, re) => { re.lastIndex = 0; return (text.match(re) || []).length; };

@@ -167,7 +167,7 @@ Known limits:
 A PR counts as **agent in the loop** when either of these is true:
 
 1. **Signed by the agent.** The description or a commit carries a marker such as `Generated with Claude Code`, `Co-Authored-By: Claude` or Amp's `Amp-Thread-ID:` trailer, a commit comes from `opencode-agent[bot]`, or the branch starts with `claude/`, `codex/`, `opencode/`, `copilot/`, `cursor/` or `devin/`.
-2. **You were prompting an agent there.** Any agent's logs show a prompt or a session start in that repo, or in a folder that contains it, within 8 hours before the PR was opened.
+2. **You were prompting an agent there.** Any agent's logs show a prompt or a session start in that repo, or in a folder that contains it, within 2 hours before the PR was opened.
 
 The second rule catches the PRs agents wrote after you turned their signatures off. Agent logs only go back so far, so PRs from before your logs begin can only count through rule 1.
 

@@ -198,11 +198,11 @@ test("long adversarial prompts cost linear time in the message and word counts",
 
 // ---------- one clock ----------
 
-test("the log window starts 8 hours before 1 Jan in the user's own zone, east and west of UTC", () => {
+test("the log window starts 2 hours before 1 Jan in the user's own zone, east and west of UTC", () => {
   const iso = (w) => Object.fromEntries(Object.entries(w).map(([k, v]) => [k, new Date(v).toISOString()]));
   assert.deepEqual([iso(readWindow(2026, "Australia/Sydney")), iso(readWindow(2026, "America/New_York"))], [
-    { since: "2025-12-31T05:00:00.000Z", until: "2026-12-31T12:59:59.999Z", tokensSince: "2025-12-31T13:00:00.000Z" },
-    { since: "2025-12-31T21:00:00.000Z", until: "2027-01-01T04:59:59.999Z", tokensSince: "2026-01-01T05:00:00.000Z" },
+    { since: "2025-12-31T11:00:00.000Z", until: "2026-12-31T12:59:59.999Z", tokensSince: "2025-12-31T13:00:00.000Z" },
+    { since: "2026-01-01T03:00:00.000Z", until: "2027-01-01T04:59:59.999Z", tokensSince: "2026-01-01T05:00:00.000Z" },
   ]);
 });
 

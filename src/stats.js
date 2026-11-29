@@ -1,6 +1,6 @@
 // Turns raw GitHub PRs and local agent stats into the data each story slide needs.
 // Pure: no I/O, so tests can pin the exact output.
-import { agentInLoop } from "./presence.js";
+import { agentInLoop, PRESENCE_WINDOW_MS } from "./presence.js";
 import { SIGNATURES } from "./harness/index.js";
 
 // Public bots and apps worth naming. Any other [bot] login still counts, but shows as "a custom bot",
@@ -462,7 +462,7 @@ export function buildStory({ viewer, prs: fetched, reviewedCount = 0, local = nu
     otherRepoPrs: repos.slice(8).reduce((n, r) => n + r.n, 0),
     agents: {
       prs: agentPrs, pct: prs.length ? Math.round((agentPrs / prs.length) * 100) : 0,
-      signed: signedPrs, signedPct: prs.length ? Math.round((signedPrs / prs.length) * 100) : 0, inLoopOnly,
+      signed: signedPrs, signedPct: prs.length ? Math.round((signedPrs / prs.length) * 100) : 0, inLoopOnly, windowHours: PRESENCE_WINDOW_MS / 3600000,
       // Before the first log line only signed PRs can count as agent PRs, so the slide says when logs start.
       logsFrom: logsSince && logsSince > `${year}-01-01` && logsSince <= `${year}-12-31` ? sinceDay(logsSince) : null,
       by: signers,

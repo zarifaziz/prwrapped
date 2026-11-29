@@ -9,7 +9,7 @@ import { join, dirname, resolve, relative, isAbsolute } from "node:path";
 import { safeFolder } from "./publishers.js";
 import { program } from "./program.js";
 
-export const PRESENCE_WINDOW_MS = 8 * 3600 * 1000;
+export const PRESENCE_WINDOW_MS = 2 * 3600 * 1000;
 
 function remoteOf(path) {
   try {
