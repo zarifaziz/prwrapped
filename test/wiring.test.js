@@ -229,9 +229,9 @@ test("intro and summary say opened when nothing merged, say 1 PR, leave agents o
   };
   const one = { main: "Codex", used: ["Codex"], sessions: 1, prompts: null, phrase: null, subagents: null, skills: null };
   assert.deepEqual([page([closed], null), page([pr()], one), page([pr({ createdAt: "2025-03-02T10:00:00Z", mergedAt: "2025-03-02T12:00:00Z" })], null, 2025)], [
-    { intro: ["I opened 1 PR in 2026.", "You opened 1 PR this year.", "Here's how it went."], summary: ["My 2026: 1 PR opened", "1 PR opened", false] },
-    { intro: ["I shipped 1 PR in 2026. My agents kept the receipts.", "You shipped 1 PR this year.", "Here's what you and your agents got up to."], summary: ["My 2026: 1 PR shipped", "1 PR shipped", true] },
-    { intro: ["I shipped 1 PR in 2025.", "You shipped 1 PR in 2025.", "Here's how it went."], summary: ["My 2025: 1 PR shipped", "1 PR shipped", true] },
+    { intro: ["I opened 1 PR in 2026.", "You opened 1 PR this year.", "This will not take long."], summary: ["My 2026: 1 PR opened", "1 PR opened", false] },
+    { intro: ["I shipped 1 PR in 2026. My agents kept the receipts.", "You shipped 1 PR this year.", "This will not take long."], summary: ["My 2026: 1 PR shipped", "1 PR shipped", true] },
+    { intro: ["I shipped 1 PR in 2025.", "You shipped 1 PR in 2025.", "This will not take long."], summary: ["My 2025: 1 PR shipped", "1 PR shipped", true] },
   ]);
 });
 
@@ -240,7 +240,7 @@ test("a one-PR year says PR, never 1 PRs, and leaves out a rate that rounds to 0
   const os = text(sl.opened.html().match(/id="os">([\s\S]*?)<\/p>/)[1]), clock = text(sl.clock.html().match(/<p class="h xl in"[^>]*>([\s\S]*?)<\/p>/)[1]);
   const panel = text(sl.clock.html().match(/<p class="k" style="margin-top:\.6cqh;line-height:1\.35">([\s\S]*?)<\/p>/)[1]);
   assert.deepEqual([sl.opened.x(), os, sl.clock.x(), clock, panel], [
-    "I opened 1 PR in 2026. 1 made it to main.", "PR opened. 1 merged.", "I opened my only PR at 3pm in 2026. Post-lunch lock-in.", "You opened your only PR at 3pm.", "PR opened between 3pm and 4pm",
+    "I opened 1 PR in 2026. 1 made it to main.", "PR opened. The chart below has one bar. 1 merged.", "I opened my only PR at 3pm in 2026. Post-lunch lock-in.", "You opened your only PR at 3pm.", "PR opened between 3pm and 4pm",
   ]);
 });
 

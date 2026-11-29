@@ -323,7 +323,7 @@ test("the speed slide talks about one merged PR without a median or a slowest", 
   const copy = (prs) => { const p = page(story(prs)).slide("speed"), html = p.html(); return [p.x(), text(html.match(/<div class="copy t">(.*?)<\/div>/s)[1]), punch(html)]; };
   const merged = (mergedAt) => pr({ createdAt: "2026-03-02T10:00:00Z", mergedAt });
   assert.deepEqual([copy([merged("2026-03-02T12:00:00Z")]), copy([merged("2026-03-02T12:00:00Z"), merged("2026-03-02T16:00:00Z"), merged("2026-03-02T10:30:00Z")])], [
-    ["My only merged PR this year went from opened to merged in 2 h.", "Open to merged Your only merged PR took 2 h.", "Reviewed by nobody."],
+    ["My only merged PR this year went from opened to merged in 2 h.", "Open to merged Your only merged PR took 2 h. Median, fastest and slowest: 2 h. A clean sweep.", "Reviewed by nobody."],
     ["My typical PR went from opened to merged in 2 h this year. Fastest: 30 min. Slowest: 6 h. We don't talk about that one.", "Open to merged Your PRs merge in 2 h. That's the median. 1 merged in under an hour. The slowest took 6 h .", "Fastest merge: 30 min. Reviewed by nobody."],
   ]);
 });
@@ -431,8 +431,8 @@ test("every treemap tile shows its count, with tiny repos folded into the more-r
 
 test("repos copy counts repos you opened PRs in and handles one or two repos", () => {
   const copy = (names) => { const p = page(story(names.map((n) => pr({ repository: repo(`me/${n}`) })))).slide("repos"); return [p.x(), text(p.html())]; };
-  assert.deepEqual(copy(["app"]), ["I opened PRs in 1 repo in 2026. 1 PR went to app.", `Where you opened PRs 1 PR went to app. ${sig}`]);
-  assert.deepEqual(copy(["app", "app"]), ["I opened PRs in 1 repo in 2026. 2 PRs went to app.", `Where you opened PRs 2 PRs went to app. ${sig}`]);
+  assert.deepEqual(copy(["app"]), ["I opened PRs in 1 repo in 2026. 1 PR went to app.", `Where you opened PRs 1 PR went to app. 1 repo. The treemap is a rectangle. We are sorry. ${sig}`]);
+  assert.deepEqual(copy(["app", "app"]), ["I opened PRs in 1 repo in 2026. 2 PRs went to app.", `Where you opened PRs 2 PRs went to app. 1 repo. The treemap is a rectangle. We are sorry. ${sig}`]);
   assert.deepEqual(copy(["app", "app", "web"]), ["I opened PRs in 2 repos in 2026. 2 PRs went to app alone.", `Where you opened PRs 2 PRs went to app. The rest went to 1 other repo. ${sig}`]);
   assert.deepEqual(copy(["app", "app", "web", "cli"]), ["I opened PRs in 3 repos in 2026. 2 PRs went to app alone.", `Where you opened PRs 2 PRs went to app. The rest went to 2 other repos. ${sig}`]);
 });

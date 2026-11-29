@@ -66,6 +66,7 @@ function player({ reducedMotion = false } = {}) {
     brush: () => { ev("pinned = true; setPaused(true)"); frame(); },
     // The fake DOM hands back one node per tag, so the re-rendered slide is the one already in place.
     priv: () => { ev(`slidesEl.firstElementChild = document.createElement("section")`); el("priv").onclick(); frame(); },
+    roast: () => { ev(`slidesEl.firstElementChild = document.createElement("section")`); el("roast").onclick(); frame(); },
     sheetOpen: () => ev("clock.state.sheet"),
   };
   const state = () => {
@@ -129,6 +130,18 @@ test("the Private toggle keeps a brush pin, so a picked range stays on screen", 
   assert.deepEqual(timeline([["wait", 1500], ["brush"], ["release"], ["priv"], ["wait", 9000], ["next"], ["wait", 1500]]), [
     playing(0, 0), playing(0, 25), playing(0, 25), playing(0, 25), playing(0, 25), playing(0, 25), playing(1, 0), playing(1, 25),
   ]);
+});
+
+test("the Roast toggle keeps a brush pin, so a picked range stays on screen", () => {
+  assert.deepEqual(timeline([["wait", 1500], ["brush"], ["release"], ["roast"], ["wait", 9000], ["next"], ["wait", 1500]]), [
+    playing(0, 0), playing(0, 25), playing(0, 25), playing(0, 25), playing(0, 25), playing(0, 25), playing(1, 0), playing(1, 25),
+  ]);
+});
+
+test("the Roast toggle closes the share sheet and the slide plays on", () => {
+  const p = player(), sheet = [];
+  for (const step of [["wait", 1500], ["openShare"], ["roast"], ["wait", 1500]]) { p.act[step[0]](...step.slice(1)); sheet.push([p.act.sheetOpen(), p.state()]); }
+  assert.deepEqual(sheet, [[false, playing(0, 25)], [true, playing(0, 25)], [false, playing(0, 25)], [false, playing(0, 50)]]);
 });
 
 test("changing slide closes the share sheet, and the new slide plays", () => {

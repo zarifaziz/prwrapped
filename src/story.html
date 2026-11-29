@@ -36,6 +36,7 @@ body{background:radial-gradient(1200px 800px at 50% 30%,#151a3a,var(--dock));col
 .ctrl #pause{position:relative;width:28px;padding:0;display:grid;place-items:center}
 .ctrl #pause::before{content:"";position:absolute;inset:-4px}
 .ctrl #pause svg{width:10px;height:10px;fill:currentColor}
+@media (max-width:560px),(max-height:560px){.ctrl{gap:4px}.ctrl button{padding:6px 7px;letter-spacing:.04em}}
 .tap{position:absolute;inset:0;z-index:10;display:grid;grid-template-columns:30% 70%}
 .tap button{all:unset;cursor:pointer}
 .tap button:focus-visible{outline:2px solid #fff;outline-offset:-6px}
@@ -319,7 +320,7 @@ body{background:radial-gradient(1200px 800px at 50% 30%,#151a3a,var(--dock));col
   <div class="stage" id="slides"></div>
   <div class="bars" id="bars"></div>
   <div class="tap"><button id="prev" aria-label="Previous slide"></button><button id="next" aria-label="Next slide"></button></div>
-  <div class="ctrl"><button id="again" type="button" hidden>Replay</button><button id="pause" type="button"></button><button id="priv" type="button"></button><button id="share" class="hot" type="button">Share slide ↗</button></div>
+  <div class="ctrl"><button id="again" type="button" hidden>Replay</button><button id="pause" type="button"></button><button id="priv" type="button"></button><button id="roast" type="button"></button><button id="share" class="hot" type="button">Share slide ↗</button></div>
   
   <div class="toast" id="toast"></div>
   <div class="sheet" id="sheet" role="dialog" aria-label="Share this slide">
@@ -352,6 +353,7 @@ const dur = (h) => h * 60 < 1 ? "<1 min" : h < 1 ? `${Math.round(h * 60)} min` :
 const count = (n) => `<span data-count="${Number(n) || 0}">${fmt(Number(n) || 0)}</span>`;
 const rnd = (i) => { const x = Math.sin(i * 9301.7 + 49297.3) * 233280; return x - Math.floor(x); };
 let hidePrivate = true;
+let roast = false;
 // A redacted story has no private details to reveal, so it always shows private repos as hidden.
 const isHidden = (repo) => repo && repo.private && (hidePrivate || D.redacted);
 const LOCK = `<svg viewBox="0 0 16 16" width="11" height="11" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.5" fill="currentColor"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>`;
@@ -450,7 +452,7 @@ add({ id: "intro", bg: "var(--orange)", fg: "var(--ink)",
     </div></div>
     <div class="copy b">
       <p class="h lg in" style="--d:3">You ${t.merged ? `shipped ${nOf(t.merged, "PR", "PRs")}` : `opened ${nOf(t.opened, "PR", "PRs")}`} ${THIS_YEAR}.</p>
-      <p class="h md in" style="--d:4;opacity:.75">${A.prs || L ? "Here's what you and your agents got up to." : "Here's how it went."}</p>
+      <p class="h md in" style="--d:4;opacity:.75">${esc(line("intro.sub")) || (A.prs || L ? "Here's what you and your agents got up to." : "Here's how it went.")}</p>
     </div>
   </div>${sig()}`,
   enter(el) {
@@ -570,7 +572,7 @@ if (A.prs || L) add({ id: "agents", bg: bgImg("agents-bg", "var(--ink)"), fg: "v
     <div class="copy b" style="background:var(--ink);border-radius:14px;padding:1.4cqh 2.4cqw;margin:0 -2.4cqw">
       <p class="p in" style="--d:4;max-width:none">${!A.signed ? "<b>None</b>" : A.signed === t.opened ? "<b>All</b>" : `<b>${esc(prShare(A.signed))}</b>`} were signed by the agent.${A.inLoopOnly ? ` ${A.signed ? "Another " : ""}<b>${esc(prShare(A.inLoopOnly))}</b> were opened within ${nOf(A.windowHours, "hour", "hours")} of you prompting one in the same repo.` : ""}${A.logsFrom ? ` Logs start ${esc(A.logsFrom)}, so earlier PRs only count if signed.` : ""}</p>
       ${SUB ? `<p class="p in" style="--d:5;max-width:none">${Agents(SUB.by)} spawned <b>${fmt(SUB.n)}</b> ${SUB.n === 1 ? "subagent" : "subagents"}${esc(subSince)}. Each dot is ${subagentDots(SUB.n).unit === 1 ? "one" : fmt(subagentDots(SUB.n).unit)}.</p>` : ""}
-      ${pct < 100 ? `<span class="punch in" style="--d:6">The other ${100 - pct}% were artisanal.</span>` : ""}
+      ${punch("agents.pill", pct < 100 ? `The other ${100 - pct}% were artisanal.` : "", 6)}
     </div>
   </div>${sig()}`;
 }, enter(el) {
@@ -611,12 +613,13 @@ if (P && P.total && promptBubbles().length) add({ id: "prompts", bg: "var(--lila
   },
   html: () => {
   const b = promptBubbles(), agentOnly = !b.some(([who]) => who === "me");
+  const r = line("prompts.head");
   return `
   <div class="flow">
     <div class="copy t">${agentOnly ? `<p class="k in">${esc(PH.by)} vs you</p><p class="h lg in" style="--d:1">${esc(PH.by)}'s favourite thing to say to you.</p>` : `<p class="k in">You vs ${TO}</p><p class="h lg in" style="--d:1">Your favourite things to say to ${TO}.</p>`}
       <p class="p in" style="--d:2"><b>${fmt(P.total)}</b> ${P.total === 1 ? "prompt" : "prompts"}${P.images ? ` and <b>${fmt(P.images)}</b> ${P.images === 1 ? "screenshot" : "screenshots"}` : ""} ${esc(P.since)}.</p></div>
     <div class="chatwin pop mid" style="--d:1">
-      <div class="chathead"><span class="cav">${P.by.length === 1 && P.by[0] === "Claude Code" ? "✳" : "&gt;_"}</span><span><b>${Agents(P.by)}</b><small>A limited vocabulary.</small></span></div>
+      <div class="chathead"><span class="cav">${P.by.length === 1 && P.by[0] === "Claude Code" ? "✳" : "&gt;_"}</span><span><b>${Agents(P.by)}</b><small${r ? ` style="font-size:clamp(9px,2cqw,15px);white-space:normal;opacity:1"` : ""}>${r ? esc(r) : "A limited vocabulary."}</small></span></div>
       <div class="chat">${b.map(([who, text, n, note], i) => `<div class="bub ${who}" style="--d:${i + 2}"><span class="x">×${fmt(n)}</span>${esc(text)}${note ? `<small>${esc(note)}</small>` : ""}</div>`).join("")}</div>
       <div class="chatin"><span>Reply to ${TO}...</span><i>↑</i></div>
     </div>
@@ -660,7 +663,7 @@ if (TK) add({ id: "tokens", bg: "var(--red)", fg: "var(--ink)",
       ${tokenParts().map(([label, n, col]) => `<div class="trw"><i style="background:${col}"></i><span>${label}</span><b>${fmt(n)}</b></div>`).join("")}
       ${tokenStarts().length ? `<p class="tnote">${tokenStarts().map(esc).join(" · ")}</p>` : ""}
     </div>
-    <div class="copy b" style="margin-top:auto"><p class="p in" style="--d:5;max-width:none;text-wrap:balance">${esc(TK.line)}</p><span class="punch in" style="--d:6">${esc(TK.tail)}</span></div>
+    <div class="copy b" style="margin-top:auto"><p class="p in" style="--d:5;max-width:none;text-wrap:balance">${esc(TK.line)}</p>${punch("tokens.pill", esc(TK.tail), 6)}</div>
   </div>${sig()}`,
   // The display face draws wider letters at smaller sizes, so one shrink can leave a long count a little too wide.
   enter(el) { const fit = () => { const n = el.querySelector(".mega"); fitText(n); fitText(n); }; fit(); return fit; },
@@ -692,7 +695,7 @@ if (SB && SB.top.length) add({ id: "skills", bg: bgImg("skills-bg", "var(--mint)
     </div>
     <div class="copy b" style="margin-top:auto">
       <p class="k in" style="--d:9">Built by</p>
-      <div class="pubs">${SB.publishers.map((p, i) => `<span class="pub pop" data-pub="${i}" style="--d:${i + 10}">${avatarOf(p) ? `<img src="${avatarOf(p)}" alt="">` : ""}${rows.some((s) => s.publisher.id === p.id) ? `<i class="sw" style="background:${colorOf[p.id]}"></i>` : ""}${label(p)}<small>${fmt(p.skills)} ${p.skills === 1 ? "skill" : "skills"} · ${fmt(p.uses)} ${p.uses === 1 ? "use" : "uses"}</small></span>`).join("")}</div>
+      <div class="pubs">${SB.publishers.map((p, i) => `<span class="pub pop" data-pub="${i}" style="--d:${i + 10}">${avatarOf(p) ? `<img src="${avatarOf(p)}" alt="">` : ""}${rows.some((s) => s.publisher.id === p.id) ? `<i class="sw" style="background:${colorOf[p.id]}"></i>` : ""}${label(p)}<small>${fmt(p.skills)} ${p.skills === 1 ? "skill" : "skills"} · ${fmt(p.uses)} ${p.uses === 1 ? "use" : "uses"}</small></span>`).join("")}</div>${punch("skills.pill", "", 14)}
     </div>
   </div>${sig()}`;
 }, enter(el) {
@@ -729,15 +732,17 @@ if (TELLS.length) add({ id: "slop", bg: "var(--cream)", fg: "var(--ink)",
   html: () => {
   const { per1k, verdict, fill, zones } = D.slop.meter;
   const cols = ["#FF5B1F", "#FFD84D", "#7CE0A3", "#FF9BC2", "#2747FF", "#E9E3FF"], tableRows = Math.ceil(TELLS.length / 3);
+  // A roast line that drops the rate leaves it in the kicker, so the verdict's number is still on the slide.
+  const r = roastAt("slop.pill");
   return `
   <div class="flow">
-    <div class="copy t"><p class="k in">The slop-o-meter</p><p class="h lg in" style="--d:1">The periodic table of slop.</p>
+    <div class="copy t"><p class="k in">The slop-o-meter${r && verdict && !r.x.keeps ? ` · ${rate1k(per1k)} per 1,000 words` : ""}</p><p class="h lg in" style="--d:1">The periodic table of slop.</p>
       <p class="p in" style="--d:2">The tells a model leaves behind, counted across your PR descriptions.</p></div>
     <div class="mid ptable" style="flex:0 1 calc(${tableRows * 29.7 + (tableRows - 1) * 1.6}cqw + 5px)">${TELLS.map((x, i) => `<div class="el pop" style="--d:${i + 3};background:${cols[i]};${cols[i] === "#2747FF" ? "color:#F2ECDD" : ""}">
         <span class="z">${fmt(x.n)}</span><span class="g">${FLAT_GLYPH[x.glyph] || esc(x.glyph)}</span><b>${esc(x.sym)}</b><span class="nm">${esc(x.n === 1 ? x.name : plural(x.name))}</span></div>`).join("")}</div>
     <div class="copy b" style="margin-top:auto">
       ${verdict ? `<div class="in" style="--d:10;--w:${fill}%;position:relative;display:grid;gap:4px;padding-top:10px"><u class="mp"></u><div class="meter"><i style="--w:${fill}%"></i>${zones.slice(1).map((z) => `<b style="left:${z.from}%"></b>`).join("")}</div><div class="legend mzones">${zones.map((z) => `<span style="left:${(z.from + z.to) / 2}%">${esc(z.label)}</span>`).join("")}</div></div>
-      <span class="punch in" style="--d:11">Verdict: ${esc(verdict)}. ${rate1k(per1k)} ${rate1k(per1k) === "1" ? "tell" : "tells"} per 1,000 words.</span>` : `<span class="punch in" style="--d:10">Too few words for a verdict. Suspiciously concise.</span>`}
+      ${punch("slop.pill", `Verdict: ${esc(verdict)}. ${rate1k(per1k)} ${rate1k(per1k) === "1" ? "tell" : "tells"} per 1,000 words.`, 11)}` : punch("slop.pill", "Too few words for a verdict. Suspiciously concise.", 10)}
     </div>
   </div>${sig()}`;
 }, enter(el) {
@@ -764,7 +769,7 @@ if (D.bots.comments) add({ id: "bots", bg: bgImg("bots-bg", "var(--cobalt)", "ce
   <div class="flow">
     <div class="copy t"><p class="k in">Your PR reviewers</p><p class="h mega in" style="--d:1">${esc(label)}</p><p class="h md in" style="--d:2">of the comments and reviews on your PRs came from bots.</p><p class="p in" style="--d:3"><b>${fmt(D.bots.comments)}</b> from bots. <b>${fmt(D.bots.humanComments)}</b> from people with a pulse.</p></div>
     <div class="mid c"><div class="panel wafflebox"><div class="waffle" style="grid-template-columns:repeat(10,1fr)">${Array.from({ length: 100 }, (_, i) => (i < cells ? robot : human).replace("<svg", `<svg style="--d:${i}"`)).join("")}</div></div></div>
-    <div class="copy b">${D.bots.top[0] ? `<span class="punch in" style="--d:5">Noisiest bot: ${esc(D.bots.top[0].login)} ×${fmt(D.bots.top[0].n)}</span>` : ""}</div>
+    <div class="copy b">${punch("bots.pill", D.bots.top[0] ? `Noisiest bot: ${esc(D.bots.top[0].login)} ×${fmt(D.bots.top[0].n)}` : "", 5, { fact: true })}</div>
   </div>${sig()}`;
 } });
 
@@ -786,7 +791,9 @@ function rangeStats(r) {
   return { opened, closed, per: work ? Math.round((opened / work) * 10) / 10 : 0, from: day(iso(a)), to: day(iso(b)), weeks: Math.round((b - a + 1) / 7) };
 }
 // Under 0.05 a working day rounds to 0, which would read as none, so the rate is left out.
-const openedLine = () => `${t.opened === 1 ? "PR" : "PRs"} opened${t.perWorkday ? `, about ${t.perWorkday} per working day` : ""}. ${fmt(t.merged)} merged.`;
+// It feeds both innerHTML and textContent, so it is not escaped: the two lines it can carry hold no character esc changes.
+const openedLine = () => line("opened.os") ? `${line("opened.os")} ${fmt(t.merged)} merged.`
+  : `${t.opened === 1 ? "PR" : "PRs"} opened${line("opened.rate") ? `. ${line("opened.rate")}` : `${t.perWorkday ? `, about ${t.perWorkday} per working day` : ""}.`} ${fmt(t.merged)} merged.`;
 add({ id: "opened", bg: "var(--ink)", fg: "var(--cream)",
   x: () => { const r = rangeStats(oRange); return oRange ? `${nOf(r.opened, "PR", "PRs")} from ${r.from} to ${r.to}.${r.per ? ` That's ${r.per} every working day.` : ""}` : `I opened ${nOf(t.opened, "PR", "PRs")} in ${D.year}${t.perWorkday ? `, about ${t.perWorkday} per working day` : ""}. ${fmt(t.merged)} made it to main.`; },
   html: () => `
@@ -798,7 +805,7 @@ add({ id: "opened", bg: "var(--ink)", fg: "var(--cream)",
     </div>
     <div class="mid"><canvas id="c" style="position:absolute;inset:0;width:100%;height:100%;cursor:crosshair"></canvas></div>
     <div class="copy b">
-      <div class="legend in" style="--d:4"><span><i style="background:var(--orange)"></i>merged or open</span><span><i style="background:var(--pink)"></i>closed unmerged</span></div>
+      <div class="legend in" style="--d:4"><span><i style="background:var(--orange)"></i>merged or open</span><span><i style="background:var(--pink)"></i>closed unmerged</span></div>${punch("opened.pill", "", 5)}
       <p class="hint noexport in" style="--d:5">Drag to zoom · double-click to reset</p>
     </div>
   </div>${sig()}`,
@@ -839,6 +846,9 @@ add({ id: "opened", bg: "var(--ink)", fg: "var(--cream)",
       el.querySelector("#on").textContent = fmt(oRange ? r.opened : t.opened);
       el.querySelector("#os").textContent = oRange ? `${r.opened === 1 ? "PR" : "PRs"} opened.${r.per ? ` That's ${r.per} every working day.` : ""}` : openedLine();
       draw();
+      // Invisible, not hidden: removing the pill would grow the chart box, and the canvas bitmap is sized once in
+      // enter(), so the bars would stretch.
+      const op = el.querySelector(".punch"); if (op) op.style.visibility = oRange ? "hidden" : "";
     };
     const weekAt = (e) => { const r = c.getBoundingClientRect(); return Math.max(0, Math.min(WEEKS - 1, Math.floor(((e.clientX - r.left) / r.width) * WEEKS))); };
     const inside = (e) => { const r = c.getBoundingClientRect(); return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom; };
@@ -869,10 +879,10 @@ if (D.types.length) add({ id: "persona", bg: "var(--pink)", fg: "var(--ink)",
   x: () => (RARITY ? `${D.persona.name}, ${RARITY.name}: ${RARITY.traits.map((x) => x.name).join(", ")}.` : `${D.persona.name}.`),
   html: () => {
   const tier = RARITY ? Math.min(5, Math.max(1, Number(RARITY.tier) || 1)) : 1;
-  const rules = RARITY ? safeRepoLink(D.links?.rarity) : "";
+  const rules = RARITY ? safeRepoLink(D.links?.rarity) : "", r = line("persona.rline");
   return `
   <div class="flow">
-  <div class="copy t"><p class="k in">Your PR personality · ${Number(D.persona.floorPct) || 0}% ${esc(D.persona.kinds)}</p><p class="h xl in" style="--d:1">You are ${esc(D.persona.name)}.</p>${RARITY ? `<p class="h md in rline" style="--d:2">${mark(tier)}${esc(RARITY.name)}. <span>${esc(RARITY.traits[0].name)}.</span></p>` : ""}</div>
+  <div class="copy t"><p class="k in">Your PR personality · ${Number(D.persona.floorPct) || 0}% ${esc(D.persona.kinds)}</p><p class="h xl in" style="--d:1">You are ${esc(D.persona.name)}.</p>${RARITY ? (r ? `<p class="h md in rline fit" style="--d:2">${mark(tier)}${esc(r)}</p>` : `<p class="h md in rline" style="--d:2">${mark(tier)}${esc(RARITY.name)}. <span>${esc(RARITY.traits[0].name)}.</span></p>`) : ""}</div>
   <div class="mid c"><div class="cardwrap r${tier}"><div class="tcard" id="card">
     <div class="face back"><span>PR WRAPPED</span></div>
     <div class="face front"><div class="glare"></div>
@@ -886,6 +896,15 @@ if (D.types.length) add({ id: "persona", bg: "var(--pink)", fg: "var(--ink)",
   </div>${sig()}`;
   },
   enter(el) {
+    // The display face is wider at small sizes, so the roast line is fitted twice, as the tokens count is. Under 11px
+    // it would be unreadable on a phone, so it wraps to two lines at 11px instead.
+    const rl = el.querySelector(".rline.fit");
+    const fitLine = () => {
+      if (!rl) return;
+      rl.style.whiteSpace = ""; fitText(rl); fitText(rl);
+      if (parseFloat(rl.style.fontSize) < 11) { rl.style.fontSize = "11px"; rl.style.whiteSpace = "normal"; }
+    };
+    fitLine();
     const card = el.querySelector("#card"), wrap = el.querySelector(".cardwrap"), front = el.querySelector(".front"), my = token;
     let lastMove = -1e9;
     // The tap zones sit above the slide, so listen on the whole player and map the pointer onto the card.
@@ -908,6 +927,7 @@ if (D.types.length) add({ id: "persona", bg: "var(--pink)", fg: "var(--ink)",
       card.style.setProperty("--ry", ry + "deg"); card.style.setProperty("--rx", rx + "deg");
       front.style.setProperty("--mx", 50 + ry * 4 + "%"); front.style.setProperty("--my", 35 - rx * 4 + "%");
     });
+    return fitLine;
   } });
 
 // BIGGEST PR
@@ -919,7 +939,7 @@ if (D.biggest) add({ id: "biggest", bg: "#0A1410", fg: "var(--cream)",
   <canvas class="fill" id="c"></canvas>
   <div class="fill" style="background:linear-gradient(180deg,#0A1410 6%,rgba(10,20,16,.3) 42%,rgba(10,20,16,.3) 60%,#0A1410 90%)"></div>
   <div class="flow">
-    <div class="copy t"><p class="k in">Your biggest PR</p>
+    <div class="copy t"><p class="k in">${esc(line("biggest.kicker")) || "Your biggest PR"}</p>
       <p class="h mega in" style="--d:1;color:var(--mint)">+${count(D.biggest.additions)}</p>
       <p class="h md in" style="--d:2">${D.biggest.additions === 1 ? "line" : "lines"} in one PR, <span style="color:var(--red)">−${fmt(D.biggest.deletions)}</span> removed.</p></div>
     <div class="mid"></div>
@@ -927,7 +947,7 @@ if (D.biggest) add({ id: "biggest", bg: "#0A1410", fg: "var(--cream)",
       ${isHidden(D.biggest.repo) ? "" : `<p class="h md in clamp2" style="--d:3">${esc(D.biggest.title)}</p>`}
       <div class="files">${Array.from({ length: Math.min(D.biggest.files, 120) }, (_, i) => `<svg viewBox="0 0 12 15" style="--d:${i}"><path d="M1 1h6.5L11 4.5V14H1Z" fill="rgba(124,224,163,.18)" stroke="#7CE0A3" stroke-width="1.2"/><path d="M7.5 1v3.5H11" fill="none" stroke="#7CE0A3" stroke-width="1.2"/></svg>`).join("")}</div>
       <p class="p in" style="--d:4;overflow-wrap:anywhere"><b>${nOf(D.biggest.files, "file", "files")}</b> changed${D.biggest.files > 120 ? ` (${fmt(D.biggest.files - 120)} not shown)` : ""} in ${isHidden(D.biggest.repo) ? "a private repo" : `<b>${esc(D.biggest.repo.name)}</b>`}.${leftOut()}</p>
-      <span class="punch in" style="--d:5">${{ person: "Someone had to review that.", bot: "Only a bot read that far." }[D.biggest.reviewedBy] || "Merged with zero reviews."}</span></div>
+      ${punch("biggest.pill", { person: "Someone had to review that.", bot: "Only a bot read that far." }[D.biggest.reviewedBy] || "Merged with zero reviews.", 5, { fact: true })}</div>
   </div>${sig()}`,
   enter(el) {
     // The diff scrolls only in the gap between the headline and the body copy, so no line runs behind text.
@@ -967,7 +987,7 @@ if (D.speed.medianHours != null) add({ id: "speed", bg: bgImg("speed-bg", "var(-
   const review = { person: "LGTM speedrun.", bot: "Only a bot looked." }[D.speed.fastest.reviewedBy] || "Reviewed by nobody.";
   // With one PR the punch line stands alone, so a speedrun joke needs the PR to have been fast.
   const onlyPunch = D.speed.fastest.reviewedBy === "person" && !D.speed.under1h ? "" : review;
-  const needleA = gaugeAngle(D.speed.medianHours);
+  const needleA = gaugeAngle(D.speed.medianHours), r = line("speed.sub");
   const ticks = GAUGE_TICKS.map(([h, l]) => {
     const a = (gaugeAngle(h) - 90) * Math.PI / 180, la = (gaugeLabelAngle(gaugeAngle(h), needleA) - 90) * Math.PI / 180;
     // A label the needle pushed along the ring gets a thin arc back to its own tick.
@@ -976,7 +996,7 @@ if (D.speed.medianHours != null) add({ id: "speed", bg: bgImg("speed-bg", "var(-
   }).join("");
   return `
   <div class="flow">
-  <div class="copy t"><p class="k in">Open to merged</p>${t.merged === 1 ? `<p class="h xl in" style="--d:1">Your only merged PR took ${dur(D.speed.medianHours)}.</p>` : `<p class="h xl in" style="--d:1">Your PRs merge in ${dur(D.speed.medianHours)}.</p><p class="p in" style="--d:2">That's the median.${D.speed.under1h ? ` <b>${fmt(D.speed.under1h)}</b> merged in under an hour.` : ""} The slowest took <b>${dur(D.speed.slowest.hours)}</b>.</p>`}</div>
+  <div class="copy t"><p class="k in">Open to merged</p>${t.merged === 1 ? `<p class="h xl in" style="--d:1">Your only merged PR took ${dur(D.speed.medianHours)}.</p>${r ? `<p class="p in" style="--d:2">${esc(r)}</p>` : ""}` : `<p class="h xl in" style="--d:1">Your PRs merge in ${dur(D.speed.medianHours)}.</p><p class="p in" style="--d:2">That's the median.${D.speed.under1h ? ` <b>${fmt(D.speed.under1h)}</b> merged in under an hour.` : ""} The slowest took <b>${dur(D.speed.slowest.hours)}</b>.</p>`}</div>
   <div class="mid c" style="align-items:start"><svg viewBox="0 0 400 218" style="height:100%;max-height:44cqw;max-width:100%" role="img" aria-label="Speedometer of time to merge">
     <path d="M 20 200 A 180 180 0 0 1 380 200" fill="none" stroke="rgba(17,20,42,.12)" stroke-width="26"/>
     <path d="M 20 200 A 180 180 0 0 1 380 200" fill="none" stroke="#11142A" stroke-width="26" pathLength="1" stroke-dasharray="1" stroke-dashoffset="${1 - (needleA + 90) / 180}"/>
@@ -984,7 +1004,7 @@ if (D.speed.medianHours != null) add({ id: "speed", bg: bgImg("speed-bg", "var(-
     <g class="needle" id="needle"><line x1="200" y1="200" x2="200" y2="34" stroke="#FF5B1F" stroke-width="6" stroke-linecap="round"/></g>
     <circle cx="200" cy="200" r="14" fill="#11142A"/>
   </svg></div>
-  <div class="copy b">${t.merged === 1 && !onlyPunch ? "" : `<span class="punch in" style="--d:4;background:var(--cream)">${t.merged === 1 ? onlyPunch : `Fastest merge: ${dur(D.speed.fastest.hours)}. ${review}`}</span>`}</div>
+  <div class="copy b">${punch("speed.pill", t.merged === 1 ? onlyPunch : `Fastest merge: ${dur(D.speed.fastest.hours)}. ${review}`, 4, { fact: true, style: ";background:var(--cream)" })}</div>
   </div>${sig()}`;
 }, enter(el) {
   const a = gaugeAngle(D.speed.medianHours);
@@ -1033,7 +1053,7 @@ if (t.opened) add({ id: "clock", bg: bgImg("clock-bg", "var(--ink)"), fg: "var(-
     <div class="legend in" style="--d:4;flex-direction:column;gap:8px"><span><i style="background:var(--butter)"></i>PM: outer rays</span><span><i style="background:var(--pink)"></i>AM: inner rays</span><span style="opacity:.7">Longer ray, more PRs</span></div>
   </div>
   </div>
-  <div class="copy b"><span class="punch in" style="--d:6">${clockLine(peak)}</span></div>
+  <div class="copy b">${punch("clock.pill", clockLine(peak), 6)}</div>
   </div>${sig()}`;
 } });
 
@@ -1045,7 +1065,7 @@ if (D.repos.length) add({ id: "repos", bg: "var(--cream)", fg: "var(--ink)",
   html: () => `
   <div class="flow">
   <div class="copy t"><p class="k in">Where you opened PRs</p><p class="h lg in" style="--d:1">${nOf(D.repos[0].n, "PR", "PRs")} went to ${isHidden(D.repos[0]) ? "one private repo" : esc(D.repos[0].name.split("/")[1])}.</p>
-    ${t.repos > 1 || D.repos.some(isHidden) ? `<p class="p in" style="--d:2">${t.repos > 1 ? `The rest went to ${nOf(t.repos - 1, "other repo", "other repos")}.` : ""}${D.repos.some(isHidden) ? ` <span style="white-space:nowrap;opacity:.7">${LOCK} Private names are hidden.</span>` : ""}</p>` : ""}</div>
+    ${t.repos > 1 || D.repos.some(isHidden) || line("repos.sub") ? `<p class="p in" style="--d:2">${esc(line("repos.sub")) || (t.repos > 1 ? `The rest went to ${nOf(t.repos - 1, "other repo", "other repos")}.` : "")}${D.repos.some(isHidden) ? ` <span style="white-space:nowrap;opacity:.7">${LOCK} Private names are hidden.</span>` : ""}</p>` : ""}</div>
   <div class="mid" id="tm"></div>
   </div>${sig()}`,
   enter(el) {
@@ -1107,7 +1127,7 @@ if (D.graveyard.closed) add({ id: "graveyard", bg: bgImg("grave-bg", "#161827"),
   <div class="flow">
   <div class="copy t" style="padding-right:24cqw"><p class="k in">The graveyard</p><p class="h mega in" style="--d:1;color:var(--pink)">${count(D.graveyard.closed)}</p><p class="h md in" style="--d:2">${D.graveyard.closed === 1 ? "PR" : "PRs"} never made it.</p><p class="p in" style="--d:3">Closed without merging.${D.graveyard.reverts ? ` You also opened ${nOf(D.graveyard.reverts, "revert", "reverts")}.` : " Not one revert."}</p>${D.graveyard.reverts ? `<svg class="ghost" viewBox="0 0 60 70"><path d="M8 66 V28 a22 22 0 0 1 44 0 V66 l-7 -6 -7 6 -8 -6 -7 6 -8 -6 Z" fill="#F2ECDD" opacity=".92"/><circle cx="23" cy="28" r="3.5" fill="#161827"/><circle cx="37" cy="28" r="3.5" fill="#161827"/><ellipse cx="30" cy="40" rx="4" ry="5" fill="#161827"/></svg>` : ""}</div>
   <div class="mid yard">${Array.from({ length: shown }, (_, i) => stone(i)).join("")}${more ? stone(shown, `+${fmt(more)}`, "more") : ""}</div>
-  <div class="copy b"><span class="punch in" style="--d:5;background:var(--pink)">Gone, but not force-pushed.</span></div>
+  <div class="copy b">${punch("graveyard.pill", "Gone, but not force-pushed.", 5, { style: ";background:var(--pink)" })}</div>
   </div>${sig()}`;
 }, enter(el) {
   // Stones are as large as the yard allows for however many there are: the fewest columns whose rows still fit.
@@ -1151,7 +1171,7 @@ add({ id: "summary", bg: "var(--ink)", fg: "var(--cream)", hold: true,
   </div>
   ${t.merged ? `<div class="mid" style="margin:0 6cqw;max-height:17cqh;display:flex;flex-direction:column;gap:.9cqh">
     <div style="position:relative;flex:1;min-height:0"><canvas id="sky" class="in" style="--d:4;position:absolute;inset:0;width:100%;height:100%"></canvas></div>
-    <p class="k in" style="--d:4">PRs merged per day, 1 Jan to ${day(new Date(Y0 + todayIdx * DAY).toISOString().slice(0, 10))}</p>
+    <p class="k in" style="--d:4">PRs merged per day, 1 Jan to ${day(new Date(Y0 + todayIdx * DAY).toISOString().slice(0, 10))}${line("summary.sky") ? `. ${esc(line("summary.sky"))}` : ""}</p>
   </div>` : ""}
   <div class="tiles" style="margin:auto 6cqw 0">
     ${D.types.length ? `<div class="tl pop" style="--d:5;background:var(--pink)"><b>${esc(D.persona.name.replace("The ", ""))}</b><span>PR personality</span></div>` : ""}
@@ -1174,13 +1194,149 @@ add({ id: "summary", bg: "var(--ink)", fg: "var(--cream)", hold: true,
     });
   } });
 
-const ORDER = ["intro", "agents", "prompts", "tokens", "skills", "slop", "bots", "opened", "persona", "biggest", "speed", "clock", "repos", "graveyard", "summary"];
-S.sort((a, b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id));
+// ROAST: one line per slot or closing-slide row, read from the user's own numbers. Lines marked c are small-year
+// lines and show without the toggle in a year under 20 PRs. Every when() checks the block it reads, because pick()
+// runs every line of a slot and one that throws would stop the player.
+const SMALL = t.opened < 20;
+const WORDS = P?.words, REPEAT = P?.topRepeat, SKILLS = SB?.top || [];
+const SP = D.speed, BIG = D.biggest, BOTS = D.bots, VERDICT = D.slop.meter.verdict;
+const HOURS = D.clock.hours, PEAK = HOURS.indexOf(Math.max(...HOURS));
+const hourLabel = (h) => `${h % 12 || 12}${h < 12 ? "am" : "pm"}`;
+const hoursBefore = (h) => HOURS.slice(0, h).reduce((a, b) => a + b, 0);
+// Lines that drop the agents slide's "Logs start ..." caveat stay off the closing slide when it applies.
+const ROW2 = A.logsFrom ? 0 : 2;
+// at: slot on a slide (none = closing slide only). row: closing-slide row 1..4 (none = never there).
+// c: a small-year line, on without the toggle when t.opened < 20. keeps: restates the fact its pill carried.
+// when: () => false, or the values text() prints. text: pure, so tests can feed it extremes.
+// Within a bucket a line whose condition implies an earlier line's goes first, or it could never show.
+const ROAST = [
+  { id: "intro.short", at: "intro.sub", bucket: "intro", c: 1, when: () => SMALL && {}, text: () => `This will not take long.` },
+  { id: "volume.rate", at: "opened.rate", bucket: "volume", row: 1, c: 1, when: () => SMALL && t.opened >= 2 && Math.floor(D.calendar.weeksSoFar / t.opened) >= 2 && { k: Math.floor(D.calendar.weeksSoFar / t.opened) }, text: (v) => `About one PR every ${v.k} weeks. No rush.` },
+  { id: "volume.bar", at: "opened.os", bucket: "volume", c: 1, when: () => t.opened === 1 && {}, text: () => `PR opened. The chart below has one bar.` },
+  { id: "volume.one", at: "opened.pill", bucket: "volume", row: 1, when: () => t.opened === 1 && {}, text: () => `1 PR. The rest of the year is off the record.` },
+  { id: "volume.leak", at: "opened.pill", bucket: "volume", row: 1, when: () => t.workdays > 0 && t.opened >= 3 * t.workdays && { n: t.perWorkday }, text: (v) => `${v.n} PRs a working day. Not a pace, a leak.` },
+  { id: "volume.unmerged", at: "opened.pill", bucket: "volume", row: 1, when: () => t.merged === 0 && t.opened >= 2 && { n: t.opened }, text: (v) => `Opened ${fmt(v.n)}, merged 0. Main was never in danger.` },
+  { id: "share.sample", at: "agents.pill", bucket: "share", c: 1, when: () => A.prs >= 1 && t.opened <= 5 && { pct: A.pct, n: t.opened }, text: (v) => `${v.pct}% of ${v.n}. A small sample, loudly reported.` },
+  { id: "share.all", at: "agents.pill", bucket: "share", row: 2, when: () => A.prs === t.opened && t.opened >= 2 && {}, text: () => `100%. Not one PR left the house unaccompanied.` },
+  { id: "share.loop", at: "agents.pill", bucket: "share", row: ROW2, when: () => A.pct >= 50 && A.pct < 100 && A.prs < t.opened && { pct: A.pct }, text: (v) => `${v.pct}% agent in the loop. You were the loop.` },
+  { id: "share.none", at: "agents.pill", bucket: "share", when: () => A.prs === 0 && t.opened >= 1 && !(SUB && SUB.n) && !A.logsFrom && {}, text: () => `No agent detected. Either by hand or very tidy.` },
+  { id: "share.rumour", at: "agents.pill", bucket: "share", row: ROW2, when: () => A.pct >= 1 && A.pct < 25 && { pct: A.pct }, text: (v) => `${v.pct}% agent in the loop. Mostly a rumour.` },
+  { id: "signed.more", at: "agents.pill", bucket: "signed", row: 2, when: () => A.signed >= 2 && A.inLoopOnly >= 1 && { s: A.signed, l: A.inLoopOnly }, text: (v) => `${fmt(v.s)} PRs signed. An agent sat in on ${fmt(v.l)} more.` },
+  { id: "signed.none", at: "agents.pill", bucket: "signed", row: ROW2, when: () => A.signed === 0 && A.inLoopOnly >= 2 && { l: A.inLoopOnly, w: A.windowHours }, text: (v) => `${fmt(v.l)} PRs within ${nOf(v.w, "hour", "hours")} of a prompt, none signed. Hm.` },
+  { id: "signed.all", at: "agents.pill", bucket: "signed", row: 2, when: () => A.signed === t.opened && t.opened >= 2 && { n: t.opened }, text: (v) => `Signed by an agent, all ${fmt(v.n)}. You are the co-author now.` },
+  { id: "manners.please", at: "prompts.head", bucket: "manners", row: 2, when: () => WORDS && WORDS.please >= 10 && WORDS.thanks === 0 && { n: WORDS.please }, text: (v) => `${fmt(v.n)} pleases, 0 thank yous. Transactional.` },
+  { id: "manners.swears", at: "prompts.head", bucket: "manners", row: 2, when: () => WORDS && WORDS.swears > WORDS.please && { s: WORDS.swears, p: WORDS.please }, text: (v) => `More swears than pleases, ${fmt(v.s)} to ${fmt(v.p)}. Noted.` },
+  { id: "manners.bro", at: "prompts.head", bucket: "manners", row: 2, when: () => WORDS && WORDS.bro >= 2 && { n: WORDS.bro }, text: (v) => `${fmt(v.n)} bros. To software.` },
+  { id: "manners.go", at: "prompts.head", bucket: "manners", row: 2, when: () => WORDS && WORDS.continue >= 2 && { n: WORDS.continue }, text: (v) => `${fmt(v.n)} prompts only said keep going. Management, basically.` },
+  { id: "repeat.reflex", at: "prompts.head", bucket: "repeat", row: 2, when: () => REPEAT && REPEAT.text.length <= 12 && { text: REPEAT.text, n: REPEAT.count }, text: (v) => `"${v.text}" x${fmt(v.n)}. Less a prompt, more a reflex.` },
+  { id: "repeat.hotkey", at: "prompts.head", bucket: "repeat", row: 2, when: () => REPEAT && REPEAT.count >= 20 && { n: REPEAT.count }, text: (v) => `Same message, ${fmt(v.n)} times. A hotkey was an option.` },
+  { id: "phrase.right", at: "prompts.head", bucket: "phrase", row: 2, when: () => PH && PH.text.startsWith("You're") && PH.n >= 2 && { n: PH.n, by: PH.by }, text: (v) => `Right ${fmt(v.n)} times, says ${v.by}. Not a neutral source.` },
+  { id: "phrase.great", at: "prompts.head", bucket: "phrase", row: 2, when: () => PH && PH.text.startsWith("Great") && PH.n >= 2 && { n: PH.n }, text: (v) => `${fmt(v.n)} great questions, according to the thing you asked.` },
+  { id: "phrase.catch", at: "prompts.head", bucket: "phrase", row: 2, when: () => PH && PH.text.startsWith("Good") && PH.n >= 2 && { n: PH.n }, text: (v) => `Good catch x${fmt(v.n)}. Someone had dropped something.` },
+  { id: "subagents.chart", at: "agents.pill", bucket: "subagents", row: 2, when: () => SUB && SUB.n >= 50 && { n: SUB.n }, text: (v) => `${fmt(v.n)} subagents spawned. No org chart was found.` },
+  { id: "subagents.many", at: "agents.pill", bucket: "subagents", row: 2, when: () => SUB && SUB.n >= 10 && { n: SUB.n }, text: (v) => `${fmt(v.n)} subagents spawned. Delegation, delegated.` },
+  { id: "subagents.one", at: "agents.pill", bucket: "subagents", row: 2, when: () => SUB && SUB.n === 1 && {}, text: () => `1 subagent. A brief experiment in management.` },
+  { id: "tokens.reread", at: "tokens.pill", bucket: "tokens", when: () => TK && TK.unsplit === 0 && Math.floor((100 * TK.cacheRead) / TK.total) >= 80 && { pct: Math.floor((100 * TK.cacheRead) / TK.total) }, text: (v) => `${v.pct}% was the model re-reading the conversation. Again.` },
+  { id: "tokens.listener", at: "tokens.pill", bucket: "tokens", when: () => TK && TK.unsplit === 0 && TK.output > 0 && TK.output * 100 < TK.total && {}, text: () => `Under 1% of it was written by the model. A listener.` },
+  { id: "tokens.tiny", at: "tokens.pill", bucket: "tokens", row: 2, when: () => TK && TK.total >= 2 && TK.total < 42195 && { n: TK.total }, text: (v) => `${fmt(v.n)} tokens. A rounding error with its own slide.` },
+  { id: "skills.one-of", at: "skills.pill", bucket: "skills", row: 2, when: () => { const pct = SKILLS.length >= 2 && SKILLS.length <= 6 && Math.floor((100 * SKILLS[0].uses) / SKILLS.reduce((n, s) => n + s.uses, 0)); return pct >= 50 && { pct }; }, text: (v) => `${v.pct}% of skill uses went to one skill. The rest are decor.` },
+  { id: "skills.piano", at: "skills.pill", bucket: "skills", row: 2, when: () => SKILLS.length === 1 && SKILLS[0].uses >= 2 && { n: SKILLS[0].uses }, text: (v) => `One skill, used ${fmt(v.n)} times. A one-key piano.` },
+  { id: "slop.clanker", at: "slop.pill", bucket: "slop", when: () => VERDICT === "Clanker" && {}, text: () => `Verdict: Clanker. Blink twice if you wrote these.` },
+  { id: "slop.suspicious", at: "slop.pill", bucket: "slop", when: () => VERDICT === "Suspicious" && {}, text: () => `Verdict: Suspicious. The jury asked for a writing sample.` },
+  { id: "slop.human", at: "slop.pill", bucket: "slop", keeps: 1, when: () => VERDICT === "Human" && !["0", "1"].includes(rate1k(D.slop.meter.per1k)) && { rate: rate1k(D.slop.meter.per1k) }, text: (v) => `${v.rate} tells per 1,000 words. Disappointingly human.` },
+  { id: "slop.brief", at: "slop.pill", bucket: "slop", row: 4, when: () => { const k = VERDICT === null && t.opened >= 1 && Math.floor(D.slop.descWords / t.opened); return k >= 2 && k < 20 && { k }; }, text: (v) => `About ${v.k} words per PR. Brevity, weaponised.` },
+  { id: "bots.only", at: "bots.pill", bucket: "bots", row: 4, when: () => BOTS.humanComments === 0 && BOTS.comments >= 2 && { b: BOTS.comments }, text: (v) => `${fmt(v.b)} comments and reviews, all from bots. A quiet office.` },
+  { id: "bots.more", at: "bots.pill", bucket: "bots", when: () => BOTS.comments > BOTS.humanComments && { b: BOTS.comments, h: BOTS.humanComments }, text: (v) => `Comments: bots ${fmt(v.b)}, people ${fmt(v.h)}. They are organised.` },
+  { id: "bots.one", at: "bots.pill", bucket: "bots", when: () => BOTS.top[0] && BOTS.top[0].n >= 20 && BOTS.top[0].login !== "a custom bot" && { n: BOTS.top[0].n }, text: (v) => `One bot left ${fmt(v.n)} comments. It has more to say.` },
+  { id: "speed.sweep", at: "speed.sub", bucket: "speed", row: 3, c: 1, when: () => t.merged === 1 && SP.medianHours != null && { d: dur(SP.medianHours) }, text: (v) => `Median, fastest and slowest: ${v.d}. A clean sweep.` },
+  { id: "speed.range", at: "speed.pill", bucket: "speed", row: 3, when: () => t.merged >= 2 && SP.fastest && SP.slowest && SP.slowest.hours >= 24 && SP.slowest.hours >= 100 * SP.fastest.hours && { f: dur(SP.fastest.hours), s: dur(SP.slowest.hours) }, text: (v) => `Fastest ${v.f}. Slowest ${v.s}. Same account, apparently.` },
+  { id: "speed.slow", at: "speed.pill", bucket: "speed", row: 3, when: () => t.merged >= 2 && SP.slowest && SP.slowest.hours >= 720 && { d: dur(SP.slowest.hours) }, text: (v) => `Slowest merge: ${v.d}. Carbon dating was considered.` },
+  { id: "speed.reflex", at: "speed.pill", bucket: "speed", row: 3, keeps: 1, when: () => t.merged >= 2 && SP.fastest && SP.fastestSeconds < 60 && SP.fastest.reviewedBy === null && { s: Math.round(SP.fastestSeconds) }, text: (v) => `Fastest merge: ${v.s}s. That is a reflex, not a review.` },
+  { id: "reviews.all", at: "biggest.pill", bucket: "reviews", row: 4, keeps: 1, when: () => t.unreviewedMerged === 0 && t.merged >= 2 && { n: t.merged }, text: (v) => `A human reviewed all ${fmt(v.n)} merges. They know what you did.` },
+  { id: "reviews.none", at: "speed.pill", bucket: "reviews", row: 4, when: () => t.unreviewedMerged === t.merged && t.merged >= 2 && { n: t.merged }, text: (v) => `${fmt(v.n)} merges without a human review. Self-certified.` },
+  { id: "reviews.some", at: "speed.pill", bucket: "reviews", row: 4, when: () => t.unreviewedMerged >= 2 && t.unreviewedMerged < t.merged && { u: t.unreviewedMerged }, text: (v) => `${fmt(v.u)} merges had no human review. The honour system.` },
+  { id: "reviews.bot", at: "speed.pill", bucket: "reviews", when: () => t.merged >= 2 && SP.slowest && SP.slowest.reviewedBy === "bot" && SP.slowest.hours >= 48 && { d: dur(SP.slowest.hours) }, text: (v) => `Slowest PR: ${v.d}, and only a bot reviewed it.` },
+  { id: "biggest.only", at: "biggest.kicker", bucket: "biggest", row: 3, c: 1, when: () => BIG && t.opened === 1 && t.merged === 1 && {}, text: () => `Your biggest PR is also your smallest.` },
+  { id: "biggest.scroll", bucket: "biggest", row: 3, when: () => BIG && BIG.additions >= 10000 && { n: BIG.additions }, text: (v) => `+${fmt(v.n)} lines in one PR. Scroll at your own risk.` },
+  { id: "biggest.bold", at: "biggest.pill", bucket: "biggest", row: 3, keeps: 1, when: () => BIG && BIG.reviewedBy === null && BIG.additions >= 1000 && { n: BIG.additions }, text: (v) => `+${fmt(v.n)} lines, no review. Bold is one word for it.` },
+  { id: "biggest.small", at: "biggest.kicker", bucket: "biggest", when: () => BIG && BIG.additions >= 2 && BIG.additions < 50 && BIG.deletions < 50 && { n: BIG.additions }, text: (v) => `Biggest PR: +${v.n} lines. "Biggest" is doing some work.` },
+  { id: "clock.ray", at: "clock.pill", bucket: "clock", row: 3, c: 1, when: () => t.opened === 1 && {}, text: () => `One PR, one ray. The clock is mostly decorative.` },
+  { id: "clock.night", at: "clock.pill", bucket: "clock", row: 3, when: () => t.opened >= 2 && PEAK < 5 && hoursBefore(5) >= 2 && { n: hoursBefore(5) }, text: (v) => `${fmt(v.n)} PRs opened between midnight and 5am. We did not ask.` },
+  { id: "clock.late", at: "clock.pill", bucket: "clock", row: 3, when: () => t.opened >= 2 && PEAK >= 22 && { label: hourLabel(PEAK) }, text: (v) => `Busiest at ${v.label}. Tomorrow's problem, opened today.` },
+  { id: "clock.day", at: "clock.pill", bucket: "clock", row: 3, when: () => t.opened >= 2 && PEAK >= 9 && PEAK <= 16 && { label: hourLabel(PEAK) }, text: (v) => `Peak hour: ${v.label}. Suspiciously well adjusted.` },
+  { id: "clock.evening", at: "clock.pill", bucket: "clock", row: 3, when: () => t.opened >= 2 && PEAK >= 17 && PEAK <= 21 && { label: hourLabel(PEAK) }, text: (v) => `Busiest at ${v.label}. The working day ended. You did not.` },
+  { id: "clock.early", at: "clock.pill", bucket: "clock", row: 3, when: () => t.opened >= 2 && PEAK >= 5 && PEAK <= 8 && { n: hoursBefore(9) }, text: (v) => `PRs before 9am: ${fmt(v.n)}. Morning people are a known issue.` },
+  { id: "week.none", at: "clock.pill", bucket: "week", row: 3, when: () => D.clock.weekend === 0 && t.opened >= 20 && {}, text: () => `0 weekend PRs. Boundaries, or no wifi.` },
+  { id: "week.some", at: "clock.pill", bucket: "week", row: 3, when: () => D.clock.weekend >= 5 && D.clock.weekend < t.opened && { n: D.clock.weekend }, text: (v) => `${fmt(v.n)} PRs opened on weekends. Rest was scheduled for later.` },
+  { id: "repos.tour", at: "repos.sub", bucket: "repos", row: 4, when: () => t.repos * 2 >= t.opened && t.opened >= 4 && { r: t.repos, n: t.opened }, text: (v) => `${fmt(v.r)} repos, ${fmt(v.n)} PRs. You did not unpack.` },
+  { id: "repos.one", at: "repos.sub", bucket: "repos", row: 4, c: 1, when: () => t.repos === 1 && {}, text: () => `1 repo. The treemap is a rectangle. We are sorry.` },
+  { id: "repos.many", at: "repos.sub", bucket: "repos", row: 4, when: () => t.repos >= 10 && { r: t.repos }, text: (v) => `${fmt(v.r)} repos. Commitment is a spectrum.` },
+  { id: "grave.suspense", at: "graveyard.pill", bucket: "grave", row: 3, c: 1, when: () => SMALL && t.merged === 0 && t.closedUnmerged >= 1 && t.open >= 1 && { c: t.closedUnmerged, o: t.open }, text: (v) => `${v.c} closed, ${v.o} open. The suspense continues.` },
+  { id: "grave.open", at: "graveyard.pill", bucket: "grave", row: 3, when: () => t.open >= 2 && { n: t.open }, text: (v) => `${fmt(v.n)} PRs are still open. They can hear you.` },
+  { id: "grave.hiring", bucket: "grave", row: 3, when: () => D.graveyard.closed === 0 && t.opened >= 10 && {}, text: () => `0 PRs closed unmerged. The graveyard is hiring.` },
+  { id: "grave.reverts", at: "graveyard.pill", bucket: "grave", row: 3, when: () => D.graveyard.reverts >= 2 && { n: D.graveyard.reverts }, text: (v) => `You opened ${fmt(v.n)} reverts. Regret, version controlled.` },
+  { id: "grave.closed", at: "graveyard.pill", bucket: "grave", row: 3, when: () => D.graveyard.closed >= 2 && { n: D.graveyard.closed }, text: (v) => `${fmt(v.n)} PRs closed unmerged. No flowers were sent.` },
+  { id: "summary.bar", at: "summary.sky", bucket: "summary", c: 1, when: () => SMALL && D.calendar.activeDays === 1 && {}, text: () => `One bar. It is a very good bar.` },
+  { id: "persona.fix", at: "persona.rline", bucket: "persona", when: () => D.persona.type === "fix" && D.persona.floorPct >= 1 && { p: D.persona.floorPct }, text: (v) => `${v.p}% fixes. The bugs keep finding you.` },
+  { id: "persona.feat", at: "persona.rline", bucket: "persona", when: () => D.persona.type === "feat" && D.persona.floorPct >= 1 && !D.types.some((x) => x.type === "docs") && { p: D.persona.floorPct }, text: (v) => `${v.p}% features, 0% docs. Good luck, everyone.` },
+  { id: "persona.refactor", at: "persona.rline", bucket: "persona", when: () => D.persona.type === "refactor" && D.persona.floorPct >= 1 && { p: D.persona.floorPct }, text: (v) => `${v.p}% refactors. Same behaviour, new furniture.` },
+  { id: "persona.test", at: "persona.rline", bucket: "persona", when: () => D.persona.type === "test" && D.persona.floorPct >= 1 && { p: D.persona.floorPct }, text: (v) => `${v.p}% tests. You trust nothing. Fair.` },
+  { id: "persona.docs", at: "persona.rline", bucket: "persona", when: () => D.persona.type === "docs" && D.persona.floorPct >= 1 && { p: D.persona.floorPct }, text: (v) => `${v.p}% docs. Somebody read them. Probably.` },
+  { id: "persona.chore", at: "persona.rline", bucket: "persona", when: () => D.persona.type === "chore" && D.persona.floorPct >= 1 && { p: D.persona.floorPct }, text: (v) => `${v.p}% chores. Somebody has to, and it was you.` },
+  { id: "persona.revert", at: "persona.rline", bucket: "persona", when: () => D.persona.type === "revert" && D.persona.floorPct >= 1 && { p: D.persona.floorPct }, text: (v) => `${v.p}% reverts. Undo is a workflow now.` },
+  { id: "persona.other", at: "persona.rline", bucket: "persona", when: () => D.types.length > 0 && D.persona.type === "other" && {}, text: () => `None of your titles fit a category. The regex resigned.` },
+  { id: "rarity.5", at: "persona.rline", bucket: "rarity", when: () => RARITY && Number(RARITY.tier) === 5 && {}, text: () => `Secret Rare. Earned by habits nobody should copy.` },
+  { id: "rarity.1", at: "persona.rline", bucket: "rarity", when: () => RARITY && Number(RARITY.tier) === 1 && {}, text: () => `Standard Issue. The card stock is nice, though.` },
+  { id: "rarity.3", at: "persona.rline", bucket: "rarity", when: () => RARITY && Number(RARITY.tier) === 3 && {}, text: () => `Rare. A one-star card, in the good sense.` },
+  { id: "rarity.4", at: "persona.rline", bucket: "rarity", when: () => RARITY && Number(RARITY.tier) === 4 && {}, text: () => `Holo. Do not leave it in direct sunlight.` },
+  { id: "rarity.2", at: "persona.rline", bucket: "rarity", when: () => RARITY && Number(RARITY.tier) === 2 && {}, text: () => `Uncommon. Which is the polite word for it.` },
+];
+const hash = (s) => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
+const byHash = (list, salt) => list[hash(`${D.viewer.login}${D.year}${salt}`) % list.length];
+// Per bucket the first line that holds and fits in 60 characters, then the hash of login, year and slot chooses
+// among the buckets, so the same year always gives the same page. A small-year line wins outright in a small year.
+function pick(lines, salt) {
+  const first = new Map();
+  for (const x of lines) {
+    if (first.has(x.bucket) || !(roast || (x.c && SMALL))) continue;
+    const v = x.when(), text = v && x.text(v);
+    if (v && text.length <= 60) first.set(x.bucket, { x, text });
+  }
+  const got = [...first.values()];
+  return got.find((g) => g.x.c && SMALL) || (got.length ? byHash(got, salt) : null);
+}
+const roastAt = (at) => pick(ROAST.filter((x) => x.at === at), at);
+const line = (at) => roastAt(at)?.text || "";
+// today: the pill's HTML without a roast line ("" for none), already escaped. fact: today's text is a fact, so it
+// stays as a small line above unless the roast line restates it (keeps). style: appended inside style="", so it
+// starts with ";". With no line this is exactly today's pill.
+const punch = (at, today, d, { fact = false, style = "" } = {}) => {
+  const r = roastAt(at);
+  return `${r && fact && today && !r.x.keeps ? `<p class="k in" style="--d:${d}">${today}</p>` : ""}${r || today ? `<span class="punch in" style="--d:${d}${style}">${r ? esc(r.text) : today}</span>` : ""}`;
+};
+
+// The closing roast slide: one line per row (scale, habit, the low point, the witnesses). Row 2 needs agent logs.
+const HEADLINES = ["Your year, read back to you.", "The data would like a word.", "For the record."];
+const CLOSERS = ["No further questions.", "That is the whole file.", "Same time next year."];
+const roastRows = () => [1, 2, 3, 4].map((r) => (r === 2 && !L ? null : pick(ROAST.filter((x) => x.row === r), `row${r}`))).filter(Boolean).map((g) => g.text);
+const ROAST_SLIDE = { id: "roast", bg: "var(--red)", fg: "var(--ink)",
+  x: () => `My ${D.year}, read back to me.`,
+  html: () => `
+  <div class="flow">
+    <div class="copy t"><p class="k in">The roast</p><p class="h lg in" style="--d:1">${byHash(HEADLINES, "headline")}</p></div>
+    <div class="mid panel skills" style="flex:0 1 auto">${roastRows().map((r, i) => `<p class="h md in" style="--d:${i + 2}${i ? ";border-top:2px solid rgba(17,20,42,.15);padding-top:1.2cqh" : ""}">${esc(r)}</p>`).join("")}</div>
+    <div class="copy b" style="margin-top:auto"><span class="punch in" style="--d:7">${byHash(CLOSERS, "closer")}</span></div>
+  </div>${sig()}` };
+
+const ORDER = ["intro", "agents", "prompts", "tokens", "skills", "slop", "bots", "opened", "persona", "biggest", "speed", "clock", "repos", "graveyard", "roast", "summary"];
+const sortSlides = () => S.sort((a, b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id));
+sortSlides();
 
 // ---------- player ----------
 const slidesEl = document.getElementById("slides"), barsEl = document.getElementById("bars");
-barsEl.innerHTML = S.map(() => "<i><b></b></i>").join("");
+const paintBars = () => { barsEl.innerHTML = S.map(() => "<i><b></b></i>").join(""); [...barsEl.children].forEach((b, j) => (b.firstChild.style.width = j < cur ? "100%" : "0")); };
 let cur = -1;
+paintBars();
 const DURATION = 6000;
 // The current slide's timer. It stops while any reason applies and only counts running time, so it resumes where
 // it stopped. held is the pause button and outlives a slide change; press, pinned and sheet are momentary.
@@ -1289,6 +1445,23 @@ const privLabel = () => (priv.textContent = hidePrivate ? "Private: hidden" : "P
 priv.onclick = () => { hidePrivate = !hidePrivate; privLabel(); render(cur, "50%", "50%", false); };
 privLabel();
 if (D.redacted) priv.hidden = true;
+const roastBtn = document.getElementById("roast");
+const roastLabel = () => (roastBtn.textContent = roast ? "Roast: on" : "Roast: off");
+// The first slide waits for the fonts, and before it there is no slide to re-render.
+roastBtn.onclick = () => {
+  if (cur < 0) return;
+  const now = S[cur], i = S.indexOf(ROAST_SLIDE);
+  roast = !roast; roastLabel(); closeSheet();
+  if (roast && i < 0 && roastRows().length >= 2) { S.push(ROAST_SLIDE); sortSlides(); }
+  if (!roast && i >= 0) S.splice(i, 1);
+  // Leaving the roast slide keeps cur, which then points at the summary, always the last slide.
+  if (S.includes(now)) cur = S.indexOf(now);
+  paintBars();
+  // On the summary the new slide's bar would read as already watched, so the toggle goes to it.
+  if (roast && now.id === "summary" && S.includes(ROAST_SLIDE)) go(cur - 1, "50%", "50%");
+  else render(cur, "50%", "50%", false);
+};
+roastLabel();
 
 function toast(msg) { const el = document.getElementById("toast"); el.textContent = msg; el.classList.add("show"); setTimeout(() => el.classList.remove("show"), 2600); }
 // The image is drawn from a copy of the slide inside an SVG, which cannot load web fonts: they have to be inlined

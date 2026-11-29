@@ -6,7 +6,7 @@
 npx prwrapped
 ```
 
-One command reads your GitHub pull requests and the coding-agent logs already on your machine (Claude Code, Codex, OpenCode, Pi and Amp). It opens a story of up to 15 slides in your browser. Every slide is a 4:5 card, the shape X, LinkedIn and Instagram show uncropped, and has a **Share** button.
+One command reads your GitHub pull requests and the coding-agent logs already on your machine (Claude Code, Codex, OpenCode, Pi and Amp). It opens a story of up to 15 slides in your browser, up to 16 with Roast on. Every slide is a 4:5 card, the shape X, LinkedIn and Instagram show uncropped, and has a **Share** button. The **Roast** button above the story swaps in sharper lines read from your own numbers and adds a closing slide of the worst of them; it starts off every time the page opens.
 
 Nothing is uploaded. There is no server, no sign-up and no tracking.
 
