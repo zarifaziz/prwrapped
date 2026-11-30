@@ -20,7 +20,7 @@ const iso = (t) => new Date(t).toISOString();
 
 // ---------- PRs ----------
 
-const TITLES = {
+export const TITLES = {
   feat: ["add {x} support", "feat: {x} page", "feat({s}): new {x}", "implement {x}", "support {x} in the api"],
   fix: ["fix: {x} crash on save", "fix({s}): {x} off by one", "fix flaky {x} test", "hotfix: {x} timeout", "fix broken {x}"],
   refactor: ["refactor: split {x}", "rename {x} module", "simplify {x}", "clean up {x}", "remove dead {x} code"],
@@ -28,8 +28,10 @@ const TITLES = {
   docs: ["docs: {x} readme", "docs({s}): explain {x}", "update {x} docs"],
   chore: ["chore: bump {x}", "chore(deps): update {x}", "ci: cache {x}", "build: pin {x}"],
   revert: ['Revert "feat: {x} page"'],
+  // No template starts with {x}: nouns such as "cache" are verbs the classifier reads as a type.
+  other: ["PROJ-142 {x}", "wip {x}", "tidy {x} bits"],
 };
-const NOUNS = ["login", "billing", "search", "upload", "sidebar", "webhook", "cache", "export", "auth", "parser", "scheduler", "invoice", "settings", "onboarding", "rate limit", "dark mode", "csv import", "retry", "queue", "metrics"];
+export const NOUNS = ["login", "billing", "search", "upload", "sidebar", "webhook", "cache", "export", "auth", "parser", "scheduler", "invoice", "settings", "onboarding", "rate limit", "dark mode", "csv import", "retry", "queue", "metrics"];
 const SCOPES = ["api", "ui", "db", "cli", "core", "web"];
 
 // Body styles: what a PR description looks like before any signature is added.
@@ -59,13 +61,16 @@ const SIG = {
 const fileList = (groups) => groups.flatMap(([dir, n, add, del]) => Array.from({ length: n }, (_, i) => ({
   path: `${dir}/file${i}.ts`, additions: Math.floor(add / n) + (i === n - 1 ? add % n : 0), deletions: Math.floor(del / n) + (i === n - 1 ? del % n : 0) })));
 
-// spec.prs: { n, year, repos: [[name, weight, private?]], types: [[type, w]], hours: [[hour, w]], weekend, mergeRate,
+// spec.prs: { n, year, repos: [[name, weight, private?]], types: [[type, w]], typeCounts: [[type, count]] summing to n
+// (exact counts in that order, in place of types), hours: [[hour, w]], weekend, mergeRate,
 // closeRate, mergeHours: [lo, hi] log-uniform, style: [[style, w]], signed: [[agent, w]], reviewers, bots, months,
 // huge: [{ at, additions, deletions, files, title, repo?, fileGroups? }] }
 export function makePrs(spec, viewer) {
   const r = rng(spec.seed * 7 + 1), p = spec.prs, out = [];
   const months = p.months || [0, 11];
   const lastDay = p.year === 2026 ? Date.UTC(2026, 10, 26) : Date.UTC(p.year, 11, 31);
+  const fixedTypes = p.typeCounts && p.typeCounts.flatMap(([t, k]) => Array(k).fill(t));
+  if (fixedTypes && fixedTypes.length !== p.n) throw new Error(`${spec.id}: typeCounts sum to ${fixedTypes.length}, not n = ${p.n}`);
   for (let i = 0; i < p.n; i++) {
     const [repo, , isPrivate] = r.weighted(p.repos.map((x) => [x, x[1]]));
     // A day in the allowed months, kept to weekends or weekdays as the spec says.
@@ -78,7 +83,9 @@ export function makePrs(spec, viewer) {
     }
     const hour = r.weighted(p.hours || [[10, 3], [11, 4], [14, 5], [15, 4], [16, 3], [17, 2], [21, 1]]);
     const created = day + hour * H + r.int(0, 59) * 60e3 - (p.utcOffset || 0) * H;
-    const type = r.weighted(p.types || [["feat", 4], ["fix", 4], ["refactor", 2], ["chore", 1], ["docs", 1], ["test", 1]]);
+    // typeCounts pins each type's count exactly. The weighted draw still runs, so every later draw is unchanged.
+    const drawn = r.weighted(p.types || [["feat", 4], ["fix", 4], ["refactor", 2], ["chore", 1], ["docs", 1], ["test", 1]]);
+    const type = fixedTypes ? fixedTypes[i] : drawn;
     const title = r.pick(TITLES[type]).replace("{x}", r.pick(NOUNS)).replace("{s}", r.pick(SCOPES));
     const merged = r.chance(p.mergeRate ?? 0.9), closed = !merged && r.chance(p.closeRate ?? 0.7);
     const [lo, hi] = p.mergeHours || [0.3, 60];

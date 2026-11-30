@@ -99,6 +99,8 @@ The comparison under the count is one of seven set lines, picked by the size of 
 
 ## How rarity works
 
+The persona is your most common PR type when it covers at least 20% of your PRs, read from conventional prefixes (`fix:`), area tags (`[ui] `, `editor: `) and common verbs at the start of titles ("Don't...", "Allow..."). Below 20% you are The All-Rounder; when no title fits a type you are The Wildcard.
+
 The PR personality card carries a rarity tier, worked out from fixed rules on your own data:
 
 1. Your PRs earn traits, such as Night Shift for opening at least 25% of them from 2 to 5am.
@@ -144,8 +146,8 @@ A Rare card needs at least one trait worth 3 or more, a Holo needs a 5-point tra
 | Ghostwritten | signed | 3 | every PR carries an agent signature |
 | Collector | signed | 3 | 3 or more different agents each signed 3 or more PRs |
 | Unsigned | signed | 1 | 10 or more PRs, none with an agent signature |
-| Specialist | type | 3 | at least 90% of PRs share your persona's type (The Wildcard never counts) |
-| House Style | type | 2 | at least 60% of PRs share your persona's type (The Wildcard never counts) |
+| Specialist | type | 3 | at least 90% of PRs share your persona's type (The Wildcard and The All-Rounder never count) |
+| House Style | type | 2 | at least 60% of PRs share your persona's type (The Wildcard and The All-Rounder never count) |
 | Blank Page | words | 2 | 20 or more PRs, under 5 description words per PR |
 | Clean Prose | words | 2 | 2,000 or more description words, with no em dash |
 | Iron Streak | rhythm | 3 | a merge every day for 30 or more days in a row |

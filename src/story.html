@@ -900,7 +900,7 @@ if (D.types.length) add({ id: "persona", bg: "var(--pink)", fg: "var(--ink)",
   const rules = RARITY ? safeRepoLink(D.links?.rarity) : "", r = line("persona.rline");
   return `
   <div class="flow">
-  <div class="copy t"><p class="k in">Your PR personality · ${Number(D.persona.floorPct) || 0}% ${esc(D.persona.kinds)}</p><p class="h xl in" style="--d:1">You are ${esc(D.persona.name)}.</p>${RARITY ? (r ? `<p class="h md in rline fit" style="--d:2">${mark(tier)}${esc(r)}</p>` : `<p class="h md in rline" style="--d:2">${mark(tier)}${esc(RARITY.name)}. <span>${esc(RARITY.traits[0].name)}.</span></p>`) : ""}</div>
+  <div class="copy t"><p class="k in">Your PR personality · ${D.persona.type === "balanced" ? "no PR type reached 20%" : `${Number(D.persona.floorPct) || 0}% ${esc(D.persona.kinds)}`}</p><p class="h xl in" style="--d:1">You are ${esc(D.persona.name)}.</p>${RARITY ? (r ? `<p class="h md in rline fit" style="--d:2">${mark(tier)}${esc(r)}</p>` : `<p class="h md in rline" style="--d:2">${mark(tier)}${esc(RARITY.name)}. <span>${esc(RARITY.traits[0].name)}.</span></p>`) : ""}</div>
   <div class="mid c"><div class="cardwrap r${tier}"><div class="tcard" id="card">
     <div class="face back"><span>PR WRAPPED</span></div>
     <div class="face front"><div class="glare"></div>
@@ -1296,6 +1296,7 @@ const ROAST = [
   { id: "persona.chore", at: "persona.rline", bucket: "persona", when: () => D.persona.type === "chore" && D.persona.floorPct >= 1 && { p: D.persona.floorPct }, text: (v) => `${v.p}% chores. Somebody has to, and it was you.` },
   { id: "persona.revert", at: "persona.rline", bucket: "persona", when: () => D.persona.type === "revert" && D.persona.floorPct >= 1 && { p: D.persona.floorPct }, text: (v) => `${v.p}% reverts. Undo is a workflow now.` },
   { id: "persona.other", at: "persona.rline", bucket: "persona", when: () => D.types.length > 0 && D.persona.type === "other" && {}, text: () => `None of your titles fit a category. The regex resigned.` },
+  { id: "persona.balanced", at: "persona.rline", bucket: "persona", when: () => D.persona.type === "balanced" && D.types.filter((x) => x.type !== "other").length >= 3 && (D.types.find((x) => x.type === "other")?.n || 0) * 2 < t.opened && {}, text: () => `A little of everything. Commitment issues, in code form.` },
   { id: "rarity.5", at: "persona.rline", bucket: "rarity", when: () => RARITY && Number(RARITY.tier) === 5 && {}, text: () => `Secret Rare. Earned by habits nobody should copy.` },
   { id: "rarity.1", at: "persona.rline", bucket: "rarity", when: () => RARITY && Number(RARITY.tier) === 1 && {}, text: () => `Standard Issue. The card stock is nice, though.` },
   { id: "rarity.3", at: "persona.rline", bucket: "rarity", when: () => RARITY && Number(RARITY.tier) === 3 && {}, text: () => `Rare. A one-star card, in the good sense.` },

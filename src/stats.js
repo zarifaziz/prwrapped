@@ -102,6 +102,7 @@ export const PERSONAS = {
   chore: { name: "The Janitor", line: "Bumps, configs, CI. The quiet work." },
   revert: { name: "The Undertaker", line: "You buried more than you built." },
   other: { name: "The Wildcard", line: "Your titles defy classification." },
+  balanced: { name: "The All-Rounder", line: "No type reached 20%." },
 };
 export const PLURAL = { fix: "fixes", feat: "features", refactor: "refactors", test: "tests", docs: "docs", chore: "chores", revert: "reverts", other: "unclassifiable" };
 
@@ -145,8 +146,8 @@ export const TRAITS = [
   { id: "ghostwritten", family: "signed", name: "Ghostwritten", points: 3, rule: "every PR carries an agent signature", when: (s) => s.signed === s.n, line: () => "Every PR has an agent signature." },
   { id: "collector", family: "signed", name: "Collector", points: 3, rule: "3 or more different agents each signed 3 or more PRs", when: (s) => s.k >= 3, line: (s) => `PRs signed by ${s.k} different agents.` },
   { id: "unsigned", family: "signed", name: "Unsigned", points: 1, rule: "10 or more PRs, none with an agent signature", when: (s) => s.n >= 10 && s.signed === 0, line: () => "No agent signatures found." },
-  { id: "specialist", family: "type", name: "Specialist", points: 3, rule: "at least 90% of PRs share your persona's type (The Wildcard never counts)", when: (s) => s.top && s.top.n * 10 >= s.n * 9, line: (s) => `${pct(s.top.n, s.n)}% of your PRs were ${PLURAL[s.top.type]}.` },
-  { id: "houseStyle", family: "type", name: "House Style", points: 2, rule: "at least 60% of PRs share your persona's type (The Wildcard never counts)", when: (s) => s.top && s.top.n * 10 >= s.n * 6, line: (s) => `${pct(s.top.n, s.n)}% of your PRs were ${PLURAL[s.top.type]}.` },
+  { id: "specialist", family: "type", name: "Specialist", points: 3, rule: "at least 90% of PRs share your persona's type (The Wildcard and The All-Rounder never count)", when: (s) => s.top && s.top.n * 10 >= s.n * 9, line: (s) => `${pct(s.top.n, s.n)}% of your PRs were ${PLURAL[s.top.type]}.` },
+  { id: "houseStyle", family: "type", name: "House Style", points: 2, rule: "at least 60% of PRs share your persona's type (The Wildcard and The All-Rounder never count)", when: (s) => s.top && s.top.n * 10 >= s.n * 6, line: (s) => `${pct(s.top.n, s.n)}% of your PRs were ${PLURAL[s.top.type]}.` },
   { id: "blankPage", family: "words", name: "Blank Page", points: 2, rule: "20 or more PRs, under 5 description words per PR", when: (s) => s.n >= 20 && s.descWords < 5 * s.n, line: () => "Under 5 words of your own per PR." },
   { id: "cleanProse", family: "words", name: "Clean Prose", points: 2, rule: "2,000 or more description words, with no em dash", when: (s) => s.descWords >= 2000 && s.emDashes === 0, line: () => "No em dashes in your own writing." },
   { id: "ironStreak", family: "rhythm", name: "Iron Streak", points: 3, rule: "a merge every day for 30 or more days in a row", when: (s) => s.streak >= 30, line: (s) => `${fmt(s.streak)} days in a row with a merge.` },
@@ -177,16 +178,42 @@ export function rarity(story) {
   return { tier, name, score, traits: shown.map((x) => ({ id: x.id, name: x.name, points: x.points, line: x.line(s) })) };
 }
 
+const REAL = new Set(TYPES.map(([k]) => k));
+// A revert found only after a tag is stripped would not be in the graveyard's own /^revert/ count.
+const AFTER_STRIP = new Set([...REAL].filter((k) => k !== "revert"));
+const ALIASES = { feature: "feat", bug: "fix", hotfix: "fix", perf: "refactor", build: "chore", ci: "chore", deps: "chore", doc: "docs", tests: "test" };
+function conventional(title, allowed) {
+  const m = title.match(/^(\w+)(\([^)]*\))?!?:/);
+  if (!m) return null;
+  const k = ALIASES[m[1].toLowerCase()] || m[1].toLowerCase();
+  return allowed.has(k) ? k : null;
+}
+// "[ty] " or "editor: ": a tag naming the part of the code, in front of the real title.
+const AREA = /^(?:\[[^\]]*\]\s*|[\w./@-]+:\s+(?=\S))/;
+// A verb ends where the word ends, so "Use-after-free" and "Keep-alive" are not the verbs "use" and "keep".
+const END = "(?![\\w'’-])";
+const VERBS = [
+  ["fix", new RegExp(`^(?!(don['’]?t|do not)\\s+merge\\b)(make sure|avoid|prevent|skip|correct|restore|preserve|handle|don['’]?t|do not|ensure|guard|resolve|repair|respect|keep)${END}`, "i")],
+  ["refactor", new RegExp(`^(optimi[sz]e|cache|reuse|speed|defer|improve|reduce|consolidate|use|replace|store|make)${END}`, "i")],
+  ["feat", new RegExp(`^(allow|expose|show|infer|render|list|warn|display|accept|create)${END}`, "i")],
+  ["chore", new RegExp(`^(update|bump|rollup|sync|migrate)${END}|^release\\s+v?\\d+\\.\\d|\\bsubtree update\\b`, "i")],
+];
+
+// Conventional prefix, then keywords anywhere. Only a title those miss gets its area tags stripped (after which
+// only a conventional prefix counts: the start-only keywords would read the word after a tag) and a leading verb.
 export function classify(title) {
-  const conventional = title.match(/^(\w+)(\([^)]*\))?!?:/);
-  if (conventional) {
-    const t = conventional[1].toLowerCase();
-    const map = { feature: "feat", bug: "fix", hotfix: "fix", perf: "refactor", build: "chore", ci: "chore", deps: "chore", doc: "docs", tests: "test" };
-    const k = map[t] || t;
-    if (PERSONAS[k]) return k;
+  const k = conventional(title, REAL);
+  if (k) return k;
+  for (const [t, re] of TYPES) if (re.test(title)) return t;
+  let rest = title;
+  for (let i = 0; i < 2; i++) {
+    const r = rest.replace(AREA, "");
+    if (r === rest) break;
+    rest = r;
+    const c = conventional(rest, AFTER_STRIP);
+    if (c) return c;
   }
-  for (const [k, re] of TYPES) if (re.test(title)) return k;
-  return "other";
+  return VERBS.find(([, re]) => re.test(rest))?.[0] || "other";
 }
 
 // A filled-in template keeps its headings and boxes, so lines compare with tick state and spacing ignored.
@@ -366,7 +393,10 @@ export function buildStory({ viewer, prs: fetched, reviewedCount = 0, local = nu
   const typeCounts = {};
   for (const p of prs) { const t = classify(p.title); typeCounts[t] = (typeCounts[t] || 0) + 1; }
   const types = Object.entries(typeCounts).sort((a, b) => b[1] - a[1]).map(([type, n]) => ({ type, n, pct: Math.round((n / Math.max(1, prs.length)) * 100) }));
-  const topType = types.find((t) => t.type !== "other")?.type || "other";
+  // A persona needs 20% of PRs. The Wildcard is for a year where no title has a type at all.
+  const top = types.find((t) => t.type !== "other");
+  const topType = !top ? "other" : top.n * 5 >= prs.length ? top.type : "balanced";
+  const topReal = top ? top.type : "other";
 
   // Speed.
   const mergeHours = merged.map((p) => (Date.parse(p.mergedAt) - Date.parse(p.createdAt)) / 3600000);
@@ -449,7 +479,7 @@ export function buildStory({ viewer, prs: fetched, reviewedCount = 0, local = nu
     },
     calendar: { daily, openedDaily, closedDaily, today, weeks, best: { date: new Date(start + bestIdx * 86400000).toISOString().slice(0, 10), n: daily[bestIdx] }, streak, activeDays, activeWeeks, weeksSoFar },
     clock: { hours, weekdays, weekend, ...clock },
-    types, persona: { type: topType, ...PERSONAS[topType], pct: types.find((x) => x.type === topType)?.pct ?? 0, floorPct: prs.length ? pct(typeCounts[topType] || 0, prs.length) : 0, kinds: PLURAL[topType] },
+    types, persona: { type: topType, ...PERSONAS[topType], pct: types.find((x) => x.type === topReal)?.pct ?? 0, floorPct: prs.length ? pct(typeCounts[topReal] || 0, prs.length) : 0, kinds: PLURAL[topReal] },
     speed: {
       medianHours: mergeHours.length ? Math.round(median(mergeHours) * 10) / 10 : null,
       medianHoursRaw: median(mergeHours), fastestSeconds,

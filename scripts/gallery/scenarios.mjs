@@ -115,8 +115,10 @@ export const SCENARIOS = [
     id: "light-weekend", name: "Weekend hobbyist", seed: 83, timeZone: "America/Chicago",
     viewer: { login: "tomasz-k", name: "Tomasz Kowal" },
     description: "About 20 PRs to one repo, almost all on Saturdays and Sundays, with a little Claude Code.",
-    exercises: ["a small year that still reads as intentional", "one repo (Homebody)", "weekend traits", "small prompt counts", "a few thousand tokens, a 4-digit headline (laps of a track line)"],
-    prs: { n: 20, year: 2026, utcOffset: -6, weekend: "only", repos: [["tomasz-k/birdfeeder", 1]], signed: [[null, 3], ["claude", 1]], style: [["terse", 1]], hours: [[10, 2], [15, 2], [20, 1]] },
+    exercises: ["a small year that still reads as intentional", "The All-Rounder (no PR type reaches 20%)", "one repo (Homebody)", "weekend traits", "small prompt counts", "a few thousand tokens, a 4-digit headline (laps of a track line)"],
+    prs: { n: 20, year: 2026, utcOffset: -6, weekend: "only", repos: [["tomasz-k/birdfeeder", 1]], signed: [[null, 3], ["claude", 1]], style: [["terse", 1]], hours: [[10, 2], [15, 2], [20, 1]],
+      // Counts read as 3 of each real type: one "test" title ("add tests for {x}") classifies as feat.
+      typeCounts: [["fix", 3], ["feat", 2], ["refactor", 3], ["docs", 3], ["chore", 3], ["test", 4], ["other", 2]] },
     agents: [{ harness: "claude", from: "2026-02-01", transcriptsFrom: "2026-10-30", sessions: 18, prompts: 3, anchorShare: 0.5, vocab: { please: 0.2, thanks: 0.3 }, phrases: { absolutelyRight: 1 }, plain: 6, tokens: [520, 40, 110, 60] }],
   },
   {

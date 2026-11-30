@@ -403,6 +403,27 @@ const pr = (over) => ({
 const reviewBy = (...logins) => ({ totalCount: logins.length, nodes: logins.map((login) => ({ author: login ? { login } : null, state: "APPROVED" })) });
 const build = (prs, now = "2026-04-05T00:00:00Z") => buildStory({ viewer: { login: "me", name: "Me" }, prs, year: 2026, timeZone: "UTC", now: new Date(now) });
 
+// "Handle null" is a fix only through the verb rules, which makes fixes 60% and earns House Style. An All-Rounder
+// never earns a type trait.
+test("rarity reads the persona type from buildStory, so newly classified titles count and The All-Rounder earns no type trait", () => {
+  // One PR a week from 5 Jan, so the 2-point floor (10 PRs over 4 or more weeks) is met.
+  const titled = (ts) => build(ts.map((title, i) => { const at = new Date(Date.UTC(2026, 0, 5 + 7 * i, 10)); return pr({ title, createdAt: at.toISOString(), mergedAt: new Date(+at + 7200000).toISOString() }); }));
+  const house = titled([...Array(5).fill("fix: x"), "Handle null", ...Array(4).fill("wip")]);
+  const allRounder = titled(["fix: a", "feat: b", "docs: c", "chore: d", "refactor: e", "test: f", "wip", "wip", "wip", "wip", "wip"]);
+  assert.deepEqual([rarity(house), rarity(allRounder)], [
+    { tier: 2, name: "Uncommon", score: 5, traits: [
+      { id: "soloAct", name: "Solo Act", points: 2, line: "100% of merges, no human review." },
+      { id: "houseStyle", name: "House Style", points: 2, line: "60% of your PRs were fixes." },
+      { id: "unsigned", name: "Unsigned", points: 1, line: "No agent signatures found." },
+    ] },
+    { tier: 2, name: "Uncommon", score: 4, traits: [
+      { id: "soloAct", name: "Solo Act", points: 2, line: "100% of merges, no human review." },
+      { id: "unsigned", name: "Unsigned", points: 1, line: "No agent signatures found." },
+      { id: "smallBatch", name: "Small Batch", points: 1, line: "11 PRs. Presumably artisanal." },
+    ] },
+  ]);
+});
+
 test("buildStory computes the rarity inputs and the card end to end", () => {
   // One PR every Monday from 5 Jan, two repos, mixed titles, each merge deleting more than it adds, one closed.
   const titles = ["fix: a", "feat: b", "docs: c"];

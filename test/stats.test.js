@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { buildStory, classify, slopScore, workdaysSoFar, redactPrivate } from "../src/stats.js";
 import { classifySkill } from "../src/publishers.js";
+import { TITLES, NOUNS } from "../scripts/gallery/build.mjs";
 
 const repo = (name, isPrivate = false) => ({ nameWithOwner: name, isPrivate });
 const pr = (over) => ({
@@ -16,6 +17,49 @@ test("classify reads conventional prefixes first, then keywords", () => {
     ["fix(api): x", "Add login page", "Revert \"feat: y\"", "Bump lodash", "Rename folder", "wip"].map(classify),
     ["fix", "feat", "revert", "chore", "refactor", "other"],
   );
+});
+
+test("classify reads area prefixes and plain verbs only for a title the prefix and keyword rules leave untyped", () => {
+  const titles = {
+    "[ty] Skip wrapper overloads": "fix", "agentHost: feat: expose commands": "feat", "[ty] editor: show the caret": "feat",
+    "Don't fail the release": "fix", "Don’t fail the release": "fix", "Make sure x is not null": "fix", "Do not panic on empty input": "fix",
+    "Optimize webpack output": "refactor", "Store MIR statements in ThinVec": "refactor", "Rollup of 8 pull requests": "chore",
+    "Release v1.2.0": "chore", "miri subtree update": "chore", "Allow spaces in mixins": "feat",
+    "balanced: tune weights": "other", "Release loader callbacks": "other", "Release 2026 roadmap": "other",
+    "Use-after-free in parser": "other", "Share button for posts": "other", "PEE-123 billing tweaks": "other",
+    "[ty] revert: bad change": "other", "Do not merge: testing": "other", "Don't merge yet": "other",
+    "other: fix crash": "fix", "[ty] Build bound method overloads": "other",
+  };
+  assert.deepEqual(Object.fromEntries(Object.keys(titles).map((t) => [t, classify(t)])), titles);
+});
+
+test("every gallery title made for the other type classifies as other, whatever noun fills it", () => {
+  const titles = TITLES.other.flatMap((t) => NOUNS.map((x) => t.replace("{x}", x)));
+  assert.deepEqual(titles.filter((t) => classify(t) !== "other"), []);
+});
+
+// A story from titles alone, in order. Only the persona block is read.
+const personaOf = (titles) => buildStory({ viewer: { login: "me" }, prs: titles.map((title) => pr({ title })), year: 2026, timeZone: "UTC", now: new Date("2026-04-05T00:00:00Z") }).persona;
+const many = (t, n) => Array(n).fill(t);
+const persona = (type, name, pct, floorPct, kinds) => ({ type, name, line: PERSONAS_LINE[type], pct, floorPct, kinds });
+const PERSONAS_LINE = { fix: "Something broke. You were already on it.", balanced: "No type reached 20%.", other: "Your titles defy classification." };
+
+test("a persona needs 20% of PRs; otherwise The All-Rounder, and The Wildcard only when no title has a type", () => {
+  assert.deepEqual([
+    personaOf([...many("fix: a", 2), ...many("feat: b", 2), ...many("docs: c", 2), ...many("chore: d", 2), "refactor: e", "wip"]),
+    personaOf(["fix: a", "feat: b", "docs: c", "chore: d", "refactor: e", ...many("wip", 5)]),
+    personaOf(many("wip", 3)),
+    personaOf([...many("fix: a", 4), ...many("feat: b", 4), ...many("docs: c", 4), ...many("chore: d", 4), ...many("test: e", 4), "wip"]),
+    personaOf([...many("fix: a", 5), ...many("feat: b", 5), ...many("docs: c", 5), ...many("chore: d", 5), ...many("test: e", 5)]),
+    personaOf(["Handle null", "Show the caret", "wip", "wip"]),
+  ], [
+    persona("fix", "The Fixer", 20, 20, "fixes"),
+    persona("balanced", "The All-Rounder", 10, 10, "fixes"),
+    persona("other", "The Wildcard", 100, 100, "unclassifiable"),
+    persona("balanced", "The All-Rounder", 19, 19, "fixes"),
+    persona("fix", "The Fixer", 20, 20, "fixes"),
+    persona("fix", "The Fixer", 25, 25, "fixes"),
+  ]);
 });
 
 test("slopScore weights AI tells and floors short bodies at 120 words", () => {

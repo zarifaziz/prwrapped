@@ -131,6 +131,33 @@ test("persona share text names the same type as the persona, even when other is 
   assert.deepEqual(page(s).slide("persona").x(), "The Librarian, Standard Issue: Small Batch.");
 });
 
+test("persona slide for The All-Rounder says no PR type reached 20%, and its roast line needs three real types and under half other", () => {
+  const titled = (ts) => ts.map((title) => pr({ title }));
+  const kicker = (built) => page(built).slide("persona").html().match(/<p class="k in">(.*?)<\/p><p class="h xl in" style="--d:1">(.*?)<\/p>/).slice(1);
+  // The persona-bucket lines that fire, and the one line the slide prints with Roast on. The slot's bucket is picked
+  // by a hash of the login, year and slot; the login "you" makes the persona bucket win whenever it has a line.
+  const personaLines = (built) => [...page(built).ev(`ROAST.filter((x) => x.bucket === "persona" && x.when()).map((x) => x.id)`)];
+  const printed = (built) => { const p = page(built); p.ev('roast = true; D.viewer.login = "you"'); return p.slide("persona").html().match(/<p class="h md in rline[^"]*"[^>]*>(?:<[^>]*>)*([^<]*)/)?.[1] ?? null; };
+  const spread = story(titled(["fix: a", "feat: b", "docs: c", "chore: d", "refactor: e", "test: f", "wip", "wip", "wip", "wip", "wip"]));
+  const thin = story(titled(["fix: a", ...Array(9).fill("wip")]));
+  const fixer = story(titled(["fix: a", "fix: b", "feat: c", "wip"]));
+  assert.deepEqual({
+    kickers: [kicker(spread), kicker(thin), kicker(fixer)],
+    share: page(spread).slide("persona").x(),
+    lines: [personaLines(spread), personaLines(thin), personaLines(fixer)],
+    printed: [printed(spread), printed(thin), printed(fixer)],
+  }, {
+    kickers: [
+      ["Your PR personality · no PR type reached 20%", "You are The All-Rounder."],
+      ["Your PR personality · no PR type reached 20%", "You are The All-Rounder."],
+      ["Your PR personality · 50% fixes", "You are The Fixer."],
+    ],
+    share: "The All-Rounder, Standard Issue: Unsigned, Small Batch.",
+    lines: [["persona.balanced"], [], ["persona.fix"]],
+    printed: ["A little of everything. Commitment issues, in code form.", "Standard Issue. The card stock is nice, though.", "50% fixes. The bugs keep finding you."],
+  });
+});
+
 // agents
 
 test("ring label settling returns on a narrow slide where a wide pill beside the ring can never clear it", () => {
