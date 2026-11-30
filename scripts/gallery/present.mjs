@@ -1,5 +1,5 @@
 // Which slides a scenario's sheet shows, row by row, and why each missing slide is missing.
-export const ALL = ["intro", "agents", "prompts", "tokens", "skills", "slop", "bots", "opened", "persona", "biggest", "speed", "clock", "repos", "graveyard", "roast", "summary"];
+export const ALL = ["intro", "agents", "prompts", "tokens", "skills", "slop", "bots", "collab", "opened", "persona", "biggest", "speed", "clock", "repos", "graveyard", "roast", "summary"];
 
 // Why a slide is absent, in the words the sheet prints. The page decides presence; this only explains it.
 export function whyAbsent(id, story) {
@@ -10,6 +10,7 @@ export function whyAbsent(id, story) {
   if (id === "agents") return "no agent in any PR and no agent logs";
   if (id === "slop") return "no typographic tells in the descriptions";
   if (id === "bots") return "no bot comments or reviews";
+  if (id === "collab") return "no named person reviewed two or more PRs";
   if (id === "speed") return "nothing merged, so no time to merge";
   if (id === "biggest") return "nothing merged";
   if (id === "clock") return "no PRs opened";

@@ -4,7 +4,7 @@ import { mkdtempSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { makePage } from "../../src/page.js";
-import { makeHome, makePrs, identicon } from "./build.mjs";
+import { makeHome, makePrs, identicon, reviewedBack } from "./build.mjs";
 
 export async function renderScenario(spec, { keepHome = false, includePrivate = false } = {}) {
   // Resolved like a real home: on macOS the temp folder is behind a symlink, and skill folders are resolved before
@@ -16,7 +16,7 @@ export async function renderScenario(spec, { keepHome = false, includePrivate = 
     makeHome(home, spec, prs);
     const year = spec.year ?? 2026;
     const { story, html, logsError } = await makePage({
-      raw: { viewer, prs, reviewedCount: spec.reviewedCount ?? Math.round(prs.length * 0.6), templates: spec.templates ?? {} },
+      raw: { viewer, prs, reviewedCount: spec.reviewedCount ?? Math.round(prs.length * 0.6), templates: spec.templates ?? {}, reviewedAuthors: spec.reviewedAuthors !== undefined ? spec.reviewedAuthors : reviewedBack(spec) },
       year, timeZone: spec.timeZone, home, env: {}, readLogs: true, includePrivate,
       isPublic: async (id) => !spec.prs.repos.some(([name, , priv]) => name === id && priv),
       avatar: async (url) => identicon(url), now: new Date("2026-11-27T09:00:00Z"),

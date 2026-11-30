@@ -17,10 +17,11 @@ const TEMPLATE = `## What does this PR do?
 const MATT = ["ask-matt", "grill-me", "tdd", "to-spec", "handoff", "diagnosing-bugs"];
 // Strings that sit in the all-five scenario's logs and PRs and must never reach its page. The private repo's folder
 // is the folder canary. message is the most-typed message but holds digits; command is typed with no file behind it;
-// plugin prefixes a skill the agent ran.
+// plugin prefixes a skill the agent ran; app is a review app whose login has no [bot] suffix.
 export const CANARY = {
   prompt: "deploy zebracanary-prompt to the staging cluster tonight", mcp: "canarymcpserver", token: "ghp_CANARYtoken1234567890abcdefXYZ", privateRepo: "kestrel-corp/canaryfolder-cwd",
   message: "kestrel 7731", command: "canarycommand", plugin: "canaryplugin", branch: "canarybranch", bot: "canarybot-kestrel", touched: "canarytouched-inner",
+  app: "acme-review-gate",
 };
 
 export const SCENARIOS = [
@@ -94,7 +95,7 @@ export const SCENARIOS = [
     description: "Claude Code, Codex, OpenCode, Pi and Amp all on one machine. Also carries canary strings that must never reach the page.",
     exercises: ["\"your agents\" for sums over three or more harnesses", "the main harness named for the phrase", "private MCP server, folder, prompt and token canaries", "a private repo", "tens of billions of tokens from four harnesses, an 11-digit headline (Big Bang line)"],
     prs: { n: 260, year: 2026, repos: [["sam-quill/mosaic", 6], ["sam-quill/relay", 4], [CANARY.privateRepo, 3, true]], signed: [["claude", 1], ["codex", 1], ["amp", 1], ["opencode", 1], [null, 3]], style: [["terse", 2], ["slop", 1]],
-      branchPrefix: `${CANARY.branch}/`, bots: [[`${CANARY.bot}[bot]`, 0.5]] },
+      branchPrefix: `${CANARY.branch}/`, bots: [[`${CANARY.bot}[bot]`, 0.5]], apps: [[CANARY.app, 0.3]] },
     agents: [
       { harness: "claude", from: "2026-01-01", transcriptsFrom: "2026-09-15", sessions: 120, prompts: 5, anchorShare: 0.3, vocab: { please: 0.2 }, repeats: [["yes", 3], [CANARY.message, 6], [CANARY.prompt, 1], [CANARY.token, 1]], repeatShare: 0.2,
         phrases: { absolutelyRight: 2 }, subagentRate: 0.3, mcp: [`mcp__${CANARY.mcp}__lookup`], touched: CANARY.touched, skills: [["tdd", 0.2], [`${CANARY.plugin}:release`, 0.2], [CANARY.command, 0.3, "user"]], tokens: [9000000, 1200, 400000, 30000] },
@@ -142,7 +143,7 @@ export const SCENARIOS = [
     description: "About 150 PRs to company repos with a checkbox-heavy template, writes by hand, reviews a lot, never ships on weekends, uses Codex.",
     exercises: ["template text left out of the slop count", "Code Critic and Off Switch traits", "only private repos", "Codex prompts with no signatures", "millions of tokens (days line)"],
     prs: { n: 150, year: 2026, utcOffset: 1, weekend: "never", repos: [["lumen-labs/platform", 6, true], ["lumen-labs/web-app", 4, true], ["lumen-labs/infra", 2, true]], signed: [[null, 1]],
-      style: [["template", 4], ["hand", 1]], template: TEMPLATE, reviewRate: 0.95, reviewers: ["ines-b", "marc-d", "yuki-t"], mergeHours: [3, 90], bots: [["sonarcloud[bot]", 0.4], ["vercel[bot]", 0.5]] },
+      style: [["template", 4], ["hand", 1]], template: TEMPLATE, reviewRate: 0.95, reviewers: ["ines-b", "marc-delacroix-fontaine-beaumont-review", "yuki-t"], mergeHours: [3, 90], bots: [["sonarcloud[bot]", 0.4], ["vercel[bot]", 0.5]] },
     templates: { "lumen-labs/platform": [TEMPLATE], "lumen-labs/web-app": [TEMPLATE], "lumen-labs/infra": [TEMPLATE] }, reviewedCount: 410,
     agents: [{ harness: "codex", from: "2026-01-01", sessions: 140, prompts: 4, anchorShare: 0.5, vocab: { please: 0.3, thanks: 0.3 }, repeats: [["merci", 1], ["continue", 2]], repeatShare: 0.1, phrases: { goodCatch: 1 }, plain: 30, tokens: [14000, 1800, 0, 450] }],
   },

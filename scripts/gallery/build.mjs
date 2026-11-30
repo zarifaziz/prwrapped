@@ -61,10 +61,16 @@ const SIG = {
 const fileList = (groups) => groups.flatMap(([dir, n, add, del]) => Array.from({ length: n }, (_, i) => ({
   path: `${dir}/file${i}.ts`, additions: Math.floor(add / n) + (i === n - 1 ? add % n : 0), deletions: Math.floor(del / n) + (i === n - 1 ? del % n : 0) })));
 
+export const REVIEWERS = ["sam-lee", "priya-n"];
+// Authors typed as GitHub's API types them, so the gallery runs the same person-or-app rule as a fresh fetch.
+const person = (login) => ({ __typename: "User", login }), app = (login) => ({ __typename: "Bot", login });
+// How many of each reviewer's PRs the user reviewed back, made up per scenario so the slide's back line shows.
+export const reviewedBack = (spec) => Object.fromEntries((spec.prs.reviewers || REVIEWERS).map((login, i) => [login, (i * 7 + 3) % 11]));
+
 // spec.prs: { n, year, repos: [[name, weight, private?]], types: [[type, w]], typeCounts: [[type, count]] summing to n
 // (exact counts in that order, in place of types), hours: [[hour, w]], weekend, mergeRate,
 // closeRate, mergeHours: [lo, hi] log-uniform, style: [[style, w]], signed: [[agent, w]], reviewers, bots, months,
-// huge: [{ at, additions, deletions, files, title, repo?, fileGroups? }] }
+// apps: [[login, rate]] (review apps with no [bot] suffix), huge: [{ at, additions, deletions, files, title, repo?, fileGroups? }] }
 export function makePrs(spec, viewer) {
   const r = rng(spec.seed * 7 + 1), p = spec.prs, out = [];
   const months = p.months || [0, 11];
@@ -94,9 +100,9 @@ export function makePrs(spec, viewer) {
     const s = sig ? SIG[sig](r) : {};
     const style = r.weighted(p.style || [["terse", 1]]);
     const add = r.int(...(p.size || [5, 400])), del = Math.floor(add * r.next() * (p.delRatio ?? 0.6));
-    const reviewers = r.chance(p.reviewRate ?? 0.6) ? Array.from({ length: r.int(1, 2) }, () => r.pick(p.reviewers || ["sam-lee", "priya-n"])) : [];
+    const reviewers = r.chance(p.reviewRate ?? 0.6) ? Array.from({ length: r.int(1, 2) }, () => r.pick(p.reviewers || REVIEWERS)) : [];
     const bots = (p.bots || []).flatMap(([login, rate]) => (r.chance(rate) ? Array.from({ length: r.int(1, 3) }, () => login) : []));
-    const humans = r.chance(p.commentRate ?? 0.3) ? Array.from({ length: r.int(1, 4) }, () => r.pick(p.reviewers || ["sam-lee", "priya-n"])) : [];
+    const humans = r.chance(p.commentRate ?? 0.3) ? Array.from({ length: r.int(1, 4) }, () => r.pick(p.reviewers || REVIEWERS)) : [];
     const user = { user: { login: viewer.login } };
     out.push({
       number: i + 1, title, body: body(r, style, p.template) + (s.body || ""), url: `https://github.com/${repo}/pull/${i + 1}`,
@@ -105,9 +111,15 @@ export function makePrs(spec, viewer) {
       headRefName: (s.branch || p.branchPrefix || `${viewer.login.split("-")[0]}/`) + title.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 30),
       repository: { nameWithOwner: repo, isPrivate: !!isPrivate },
       commits: { totalCount: 1, nodes: [{ commit: { message: `${title}${s.commit ? `\n\n${s.commit}` : ""}`, author: user, committer: s.committer ? { user: { login: s.committer } } : user } }] },
-      comments: { totalCount: bots.length + humans.length, nodes: [...bots, ...humans].map((login) => ({ author: { login } })) },
-      reviews: { totalCount: reviewers.length, nodes: reviewers.map((login) => ({ author: { login }, state: "APPROVED" })) },
+      comments: { totalCount: bots.length + humans.length, nodes: [...bots.map(app), ...humans.map(person)].map((author) => ({ author })) },
+      reviews: { totalCount: reviewers.length, nodes: reviewers.map((login) => ({ author: person(login), state: "APPROVED" })) },
     });
+  }
+  // A pass of its own after every other draw, so adding apps to a scenario changes nothing else in it.
+  for (const [login, rate] of p.apps || []) for (const pr of out) {
+    if (!r.chance(rate)) continue;
+    pr.reviews.nodes.push({ author: app(login), state: "COMMENTED" }); pr.reviews.totalCount++;
+    pr.comments.nodes.push({ author: app(login) }); pr.comments.totalCount++;
   }
   for (const h of p.huge || []) Object.assign(out[h.at], { additions: h.additions, deletions: h.deletions, changedFiles: h.files, title: h.title, mergedAt: out[h.at].mergedAt || out[h.at].createdAt, state: "MERGED",
     ...(h.repo && { repository: { nameWithOwner: h.repo, isPrivate: false }, url: `https://github.com/${h.repo}/pull/${h.at + 1}` }),
