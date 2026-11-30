@@ -1,9 +1,8 @@
 // Roast mode: the line table, how a line is picked, where each slide shows it, the closing slide, the toggle, and
-// proof that with the toggle off a year of 20 or more PRs renders exactly as it did before roast mode existed.
+// proof that with the toggle off a year of 20 or more PRs renders exactly as its recorded snapshot.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, writeFileSync, existsSync, rmSync } from "node:fs";
-import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
 import vm, { runInNewContext } from "node:vm";
@@ -21,8 +20,7 @@ import { makeAmpHome } from "./harness/fixtures/amp.js";
 
 const TEMPLATE = readFileSync(new URL("../src/story.html", import.meta.url), "utf8");
 const PAGE_SCRIPT = TEMPLATE.split("<script>").find((s) => s.includes("/*__DATA__*/null")).split("</script>")[0];
-// The commit the roast-off fixture was recorded from. The fixture is only ever written from this template.
-const BASE = "051de143645b4ad63443d1700b1d52972204e5b7";
+// A hash of every slide with Roast off. To record it again, delete the file and run with ROAST_GOLDEN=write.
 const FIXTURE = new URL("./fixtures/roast-off.json", import.meta.url);
 const text = (html) => html.replace(/<[^>]+>/g, " ").replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&gt;/g, ">").replace(/&lt;/g, "<").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
 const sha = (s) => createHash("sha256").update(s).digest("hex").slice(0, 16);
@@ -112,7 +110,7 @@ const hoursAt = (o) => { const h = Array(24).fill(0); for (const [k, v] of Objec
 const NO = { bro: 0, wtf: 0, please: 0, thanks: 0, swears: 0, continue: 0 };
 // Agent logs with every block empty. Each helper below fills one block and dates it, or the page ignores it.
 const L0 = { main: "Codex", used: ["Codex"], sessions: 1, prompts: null, phrase: null, subagents: null, skills: null, tokens: null };
-const P = (words, topRepeat = null) => ({ ...L0, prompts: { total: 99, images: 0, words: { ...NO, ...words }, topRepeat, by: ["Codex"], since: "this year" } });
+const P = (words, topRepeats = []) => ({ ...L0, prompts: { total: 99, images: 0, words: { ...NO, ...words }, topRepeats, by: ["Codex"], since: "this year" } });
 const PH = (text, n) => ({ ...L0, phrase: { text, n, by: "Codex", since: "this year" } });
 const SUB = (n) => ({ ...L0, subagents: { n, by: ["Codex"], since: "this year" } });
 const TK = (o) => ({ ...L0, tokens: { total: 100000, input: 0, output: 5000, cacheRead: 0, cacheWrite: 0, unsplit: 0, by: ["Codex"], since: "this year", starts: [], line: "x", tail: "y", ...o } });
@@ -136,7 +134,7 @@ const open = { mergedAt: null, state: "OPEN" }, closed = { mergedAt: null, state
 const slop = (i) => `Change ${i} is comprehensive \u2014 it adds the thing \u2705 and a follow-up. ${Array(120).fill("word").join(" ")}`;
 const you = { id: "you", owner: "me", mine: true }, matt = { id: "mattpocock/skills", owner: "mattpocock", mine: false };
 const fullLocal = { main: "Claude Code", used: ["Claude Code"], sessions: 40,
-  prompts: { total: 300, images: 4, words: { bro: 3, wtf: 1, please: 12, thanks: 0, swears: 2, continue: 5 }, topRepeat: { text: "yes", count: 40 }, by: ["Claude Code"], since: "this year" },
+  prompts: { total: 300, images: 4, words: { bro: 3, wtf: 1, please: 12, thanks: 0, swears: 2, continue: 5 }, topRepeats: [{ text: "yes", count: 40 }], by: ["Claude Code"], since: "this year" },
   phrase: { text: "You're absolutely right!", n: 9, by: "Claude Code", since: "since 4 Oct" },
   subagents: { n: 12, by: ["Claude Code"], since: "since 4 Oct" },
   skills: { top: [{ name: "ship-it", uses: 9, publisher: you }, { name: "tdd", uses: 4, publisher: matt }], publishers: [{ ...you, skills: 1, uses: 9 }, { ...matt, skills: 1, uses: 4 }], by: ["Claude Code"], since: "since 4 Oct" },
@@ -171,7 +169,7 @@ const STORIES = {
   // logs start mid-year; the chat slide is the agent's line alone; one subagent; tokens with no split from two agents with different start days
   agentOnly: () => story(many(20, (i) => ({ ...at(i) })), { presence: { byRepo: { "me/app": [Date.parse("2026-05-20T08:00:00Z")] }, since: Date.parse("2026-05-20T08:00:00Z") }, local: {
     main: "Codex", used: ["Codex", "Pi"], sessions: 9, skills: null,
-    prompts: { total: 50, images: 0, words: { bro: 0, wtf: 0, please: 0, thanks: 0, swears: 0, continue: 0 }, topRepeat: null, by: ["Codex", "Pi"], since: "since 20 May" },
+    prompts: { total: 50, images: 0, words: { bro: 0, wtf: 0, please: 0, thanks: 0, swears: 0, continue: 0 }, topRepeats: [], by: ["Codex", "Pi"], since: "since 20 May" },
     phrase: { text: "You're right.", n: 4, by: "Codex", since: "since 20 May" }, subagents: { n: 1, by: ["Codex"], since: "since 20 May" },
     tokens: { total: 9000, input: 1000, output: 500, cacheRead: 2000, cacheWrite: 500, unsplit: 5000, by: ["Codex", "Pi"], since: "since 20 May",
       starts: [{ name: "Codex", since: "since 20 May" }, { name: "Pi", since: "since 1 Jul" }], line: "At one token a metre, that is 22 laps of a running track.", tail: "A light jog." } } }),
@@ -191,10 +189,10 @@ const onLoad = () => Object.fromEntries(Object.keys(STORIES).map((name) => [name
 
 // ---------- 7: roast off is byte-identical ----------
 
-test("roast off: every slide of nine 20-PR stories renders as it did before roast mode, in all three privacy modes", () => {
+test("roast off: every slide of nine 20-PR stories renders as recorded, in all three privacy modes", () => {
   const got = onLoad();
   if (process.env.ROAST_GOLDEN === "write") {
-    assert.deepEqual([existsSync(FIXTURE), execFileSync("git", ["show", `${BASE}:src/story.html`], { cwd: new URL("..", import.meta.url), encoding: "utf8" }) === TEMPLATE], [false, true]);
+    assert.deepEqual(existsSync(FIXTURE), false);
     writeFileSync(FIXTURE, JSON.stringify(got, null, 1) + "\n");
   }
   assert.deepEqual(got, JSON.parse(readFileSync(FIXTURE, "utf8")));
@@ -509,10 +507,11 @@ const CASES = [
   ["manners", { "agents.local": P({ please: 9, swears: 9, bro: 1, continue: 1 }) }, {}],
   ["manners", { "agents.local": P({ please: 10, thanks: 1, swears: 10 }) }, {}],
   ["manners", { "agents.local": L0 }, {}],
-  ["repeat", { "agents.local": P({}, { text: "ok", count: 233 }) }, { "repeat.reflex": "\"ok\" x233. Less a prompt, more a reflex.", "repeat.hotkey": "Same message, 233 times. A hotkey was an option." }],
-  ["repeat", { "agents.local": P({}, { text: "yes yes yeah", count: 2 }) }, { "repeat.reflex": "\"yes yes yeah\" x2. Less a prompt, more a reflex." }],
-  ["repeat", { "agents.local": P({}, { text: "do it again ok", count: 20 }) }, { "repeat.hotkey": "Same message, 20 times. A hotkey was an option." }],
-  ["repeat", { "agents.local": P({}, { text: "do it again ok", count: 19 }) }, {}],
+  ["repeat", { "agents.local": P({}, [{ text: "ok", count: 233 }]) }, { "repeat.reflex": "\"ok\" x233. Less a prompt, more a reflex.", "repeat.hotkey": "Same message, 233 times. A hotkey was an option." }],
+  ["repeat", { "agents.local": P({}, [{ text: "yes yes yeah", count: 2 }]) }, { "repeat.reflex": "\"yes yes yeah\" x2. Less a prompt, more a reflex." }],
+  ["repeat", { "agents.local": P({}, [{ text: "do it again ok", count: 20 }]) }, { "repeat.hotkey": "Same message, 20 times. A hotkey was an option." }],
+  ["repeat", { "agents.local": P({}, [{ text: "do it again ok", count: 19 }]) }, {}],
+  ["repeat", { "agents.local": P({}, [{ text: "do it again ok", count: 19 }, { text: "ok", count: 10 }]) }, {}],
   ["repeat", { "agents.local": P({}) }, {}],
   ["phrase", { "agents.local": PH("You're absolutely right!", 2) }, { "phrase.right": "Right 2 times, says Codex. Not a neutral source." }],
   ["phrase", { "agents.local": PH("You're right.", 2) }, { "phrase.right": "Right 2 times, says Codex. Not a neutral source." }],

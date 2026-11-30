@@ -35,7 +35,7 @@ const NO_WORDS = { bro: 0, wtf: 0, please: 0, thanks: 0, swears: 0, continue: 0 
 // The page's agent data as src/agents.js summariseAgents() builds it, for a Claude Code user.
 const local = (over = {}) => ({
   main: "Claude Code", used: ["Claude Code"], sessions: 12,
-  prompts: { total: 900, images: 12, words: { bro: 5, wtf: 2, please: 532, thanks: 7, swears: 0, continue: 1 }, topRepeat: { text: "yes", count: 141 }, by: ["Claude Code"], since: "since 20 May" },
+  prompts: { total: 900, images: 12, words: { bro: 5, wtf: 2, please: 532, thanks: 7, swears: 0, continue: 1 }, topRepeats: [{ text: "yes", count: 141 }], by: ["Claude Code"], since: "since 20 May" },
   phrase: { text: "You're absolutely right!", n: 3, by: "Claude Code", since: "since 4 Oct" },
   subagents: { n: 40, by: ["Claude Code"], since: "since 4 Oct" },
   skills: { top: [{ name: "zz-ship", uses: 10, publisher: you }], publishers: [{ ...you, skills: 1, uses: 10 }], by: ["Claude Code"], since: "since 4 Oct" },
@@ -221,7 +221,7 @@ test("prompts slide dates the history, and tells word counts apart from whole me
     chat: "✳ Claude Code A limited vocabulary.", input: "Reply to Claude Code... ↑",
     bubbles: [
       ["me", "please", "said 532 times", "×532"],
-      ["me", "yes", "your most-sent message", "×141"],
+      ["me", "yes", "the whole message", "×141"],
       ["me", "thanks", "said 7 times", "×7"],
       ["me", "bro", "said 5 times", "×5"],
       ["me", "wtf", "said 2 times", "×2"],
@@ -231,7 +231,7 @@ test("prompts slide dates the history, and tells word counts apart from whole me
 });
 
 test("prompts slide talks to the harnesses the prompts came from, and the phrase names the one it was counted in", () => {
-  const prompts = (by) => ({ ...local().prompts, by, total: 1, images: 0, words: { ...NO_WORDS, please: 1 }, topRepeat: null, since: "this year" });
+  const prompts = (by) => ({ ...local().prompts, by, total: 1, images: 0, words: { ...NO_WORDS, please: 1 }, topRepeats: [], since: "this year" });
   const two = slides(story({ cl: local({ prompts: prompts(["Codex", "OpenCode"]), phrase: { text: "You're right.", n: 4, by: "Codex", since: "this year" } }) })).prompts;
   const many = slides(story({ cl: local({ prompts: prompts(["Codex", "OpenCode", "Pi"]), phrase: null }) })).prompts;
   assert.deepEqual([{ ...promptCopy(two), bubbles: bubbles(two.html()) }, { ...promptCopy(many), bubbles: bubbles(many.html()) }], [{

@@ -616,7 +616,7 @@ function promptBubbles() {
   const w = P.words;
   const mine = [["please", w.please], ["thanks", w.thanks], ["wtf", w.wtf], ["bro", w.bro], ["f***", w.swears, "swear words"]].filter((x) => x[1] > 0)
     .map(([text, n, kind]) => [text, n, `${kind ? `${kind}, ` : ""}said ${n === 1 ? "once" : `${fmt(n)} times`}`]);
-  if (P.topRepeat) mine.push([P.topRepeat.text, P.topRepeat.count, "your most-sent message"]);
+  for (const m of P.topRepeats) mine.push([m.text, m.count, "the whole message"]);
   mine.sort((a, b) => b[1] - a[1]);
   const b = mine.slice(0, 6).map(([text, n, note]) => ["me", text, n, note]);
   if (PH) b.push(["ai", PH.text, PH.n, `${PH.by}${PH.since ? `, ${PH.since}` : ""}`]);
@@ -1209,7 +1209,7 @@ add({ id: "summary", bg: "var(--ink)", fg: "var(--cream)", hold: true,
 // lines and show without the toggle in a year under 20 PRs. Every when() checks the block it reads, because pick()
 // runs every line of a slot and one that throws would stop the player.
 const SMALL = t.opened < 20;
-const WORDS = P?.words, REPEAT = P?.topRepeat, SKILLS = SB?.top || [];
+const WORDS = P?.words, REPEAT = P?.topRepeats[0], SKILLS = SB?.top || [];
 const SP = D.speed, BIG = D.biggest, BOTS = D.bots, VERDICT = D.slop.meter.verdict;
 const HOURS = D.clock.hours, PEAK = HOURS.indexOf(Math.max(...HOURS));
 const hourLabel = (h) => `${h % 12 || 12}${h < 12 ? "am" : "pm"}`;

@@ -125,11 +125,14 @@ For whoever connects these results to the HTML story:
   prompt-injected repo steered the model into writing. Skill, command and subagent names have already passed
   `safeName()`, and MCP tools are already `mcp`; any other name from a log goes through `safeName()` before it
   is printed. Every name must still be HTML-escaped on the page.
-- The one message shown on a slide (the most-repeated short message) is picked in Node by `topRepeat()` in
+- The up to three messages shown on a slide (the most-repeated short messages; the first sent at least twice,
+  the others at least five times) are picked in Node by `topRepeats()` in
   `src/agents.js`, after leaving out `!` and `#` input and after redaction. Redaction drops a message, it does not edit it: a message is left out
   if it is longer than 40 characters, holds anything but letters, spaces, apostrophes and `, . ! ?` (so no
   digit or other symbol), or contains anything that looks like a secret or token (`sk-...`, `ghp_...`, a long
-  run of letters), an email address, a URL or a file path. If no message passes, the page does not show the slide or any placeholder for it.
+  run of letters), an email address, a URL or a file path. A message that is only a word the slide already counts
+  (`please`, `thanks`, `wtf`, `bro`) or that holds a swear is also left out. If no message passes, the slide
+  shows its other bubbles without one.
 - Count names (tools, skills, commands, agents, harnesses) in a `Map`, never a plain object: `constructor`
   or `__proto__` can be a name in a log.
 - Print `coverage` dates, never a fixed window such as "30 days".

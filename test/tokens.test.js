@@ -183,7 +183,7 @@ test("a kind of token with a count of 0 gets no segment and no row", () => {
 test("the slide sits between the prompts and skills slides, and is left out without a count or a start day", () => {
   const you = { id: "you", owner: "me", mine: true }, by = ["Claude Code"], since = "since 28 Oct";
   const more = {
-    prompts: { total: 5, images: 0, words: { bro: 0, wtf: 0, please: 2, thanks: 0, swears: 0, continue: 0 }, topRepeat: null, by, since },
+    prompts: { total: 5, images: 0, words: { bro: 0, wtf: 0, please: 2, thanks: 0, swears: 0, continue: 0 }, topRepeats: [], by, since },
     skills: { top: [{ name: "tdd", uses: 1, publisher: you }], publishers: [{ ...you, skills: 1, uses: 1 }], by, since },
   };
   const ids = (tokens) => slides(tokens, 2026, more).map((s) => s.id);

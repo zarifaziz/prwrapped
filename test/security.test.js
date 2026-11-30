@@ -6,7 +6,7 @@ import fs, { mkdirSync, realpathSync, symlinkSync, writeFileSync } from "node:fs
 import { syncBuiltinESMExports } from "node:module";
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
-import { summariseAgents, buildSkillBoard, topRepeat, safeMessage, readWindow } from "../src/agents.js";
+import { summariseAgents, buildSkillBoard, topRepeats, safeMessage, readWindow } from "../src/agents.js";
 import { publisherOf, safeFolder, onDisk, shownName, classifySkill } from "../src/publishers.js";
 import { presenceFrom, reposForFolder } from "../src/presence.js";
 import { program } from "../src/program.js";
@@ -191,8 +191,8 @@ test("long adversarial prompts cost linear time in the message and word counts",
   const r = result("codex", "Codex", { sessions: [session("s1", { start: T(AT), end: T(AT) })], prompts: texts.map((x) => prompt(AT, "s1", null, x)) });
   const out = await summariseAgents([r], { year: 2026, login: "me" });
   const ms = Number(process.hrtime.bigint() - start) / 1e6;
-  assert.deepEqual({ fast: ms < 2000, words: out.prompts.words, top: out.prompts.topRepeat, alone: topRepeat([".".repeat(n) + "x"]) }, {
-    fast: true, words: { bro: 0, wtf: 0, please: 0, thanks: 0, swears: 0, continue: 4 }, top: { text: "yes", count: 2 }, alone: null,
+  assert.deepEqual({ fast: ms < 2000, words: out.prompts.words, top: out.prompts.topRepeats, alone: topRepeats([".".repeat(n) + "x"]) }, {
+    fast: true, words: { bro: 0, wtf: 0, please: 0, thanks: 0, swears: 0, continue: 4 }, top: [{ text: "yes", count: 2 }], alone: [],
   });
 });
 

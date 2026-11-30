@@ -6,7 +6,7 @@ import { readFileSync, rmSync, mkdirSync, realpathSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import { runInNewContext } from "node:vm";
-import { readAgents, summariseAgents, topRepeat } from "../src/agents.js";
+import { readAgents, summariseAgents, topRepeats } from "../src/agents.js";
 import { buildStory, localDate, yearStart } from "../src/stats.js";
 import { presenceFrom } from "../src/presence.js";
 import { makePage } from "../src/page.js";
@@ -47,7 +47,7 @@ const agents = async (h, year = 2026, timeZone = "UTC") => (await readAgents({ h
 const you = { id: "you", owner: "me", mine: true };
 const NO_WORDS = { bro: 0, wtf: 0, please: 0, thanks: 0, swears: 0, continue: 0 };
 const skill = (name, uses) => ({ name, uses, publisher: you });
-const prompts = (total, images, by, since) => ({ total, images, words: NO_WORDS, topRepeat: null, by, since });
+const prompts = (total, images, by, since) => ({ total, images, words: NO_WORDS, topRepeats: [], by, since });
 // counts: [input, output, cacheRead, cacheWrite, unsplit], which add up to the total. starts: each agent's own
 // first day, in the order of by.
 const tokens = ([input, output, cacheRead, cacheWrite, unsplit], by, since, laps, starts = [since]) => ({
@@ -390,16 +390,39 @@ test("an unexpected error while reading agent logs leaves the GitHub half of the
   assert.deepEqual(broken, { ...(await page(false, async () => false)), logsError: "TypeError" });
 });
 
-// ---------- the one printed message ----------
+// ---------- the printed messages ----------
 
-test("the most-repeated message leaves out shell and memory input and anything that could be private", () => {
+test("the most-repeated messages leave out shell and memory input, anything that could be private, and what the slide already counts", () => {
   const many = (s, n) => Array(n).fill(s);
+  const m = (text, count) => ({ text, count });
   assert.deepEqual([
-    topRepeat([...many("Yes.", 3), ...many("yes", 2), "no"]),
-    topRepeat([...many("!git push", 9), ...many("# use pnpm", 9), ...many("ok", 2)]),
-    topRepeat([...many("ghp_abcdefghij1234567890", 5), ...many("mail me at a@b.co", 5), ...many("see https://x.dev", 5), ...many("open src/app.ts", 5), ...many("call 04123456789", 5), ...many("a".repeat(41), 5), ...many("look at [Image #1]", 5)]),
-    topRepeat(["only once"]),
-  ], [{ text: "yes", count: 5 }, { text: "ok", count: 2 }, null, null]);
+    topRepeats([...many("Yes.", 3), ...many("yes", 2), "no"]),
+    topRepeats([...many("!git push", 9), ...many("# use pnpm", 9), ...many("ok", 2)]),
+    topRepeats([...many("ghp_abcdefghij1234567890", 5), ...many("mail me at a@b.co", 5), ...many("see https://x.dev", 5), ...many("open src/app.ts", 5), ...many("call 04123456789", 5), ...many("a".repeat(41), 5), ...many("look at [Image #1]", 5)]),
+    topRepeats(["only once"]),
+    topRepeats([...many("a", 9), ...many("b", 5), ...many("c", 4)]),
+    topRepeats([...many("a", 4), ...many("b", 4)]),
+    topRepeats([...many("d", 5), ...many("c", 5), ...many("b", 5), ...many("a", 9)]),
+    topRepeats([...many("thanks", 9), ...many("Thank you!", 8), ...many("Thanks,", 8), ...many("pls", 7), ...many("wtf", 6), ...many("bro", 6), ...many("fuck this", 9),
+      ...many("well shit", 9), ...many("thanks bro", 6), ...many("yes please", 5), ...many("continue", 5)]),
+    topRepeats([...many("ok,", 3), ...many("ok", 2)]),
+    topRepeats(many("thanks ,", 9)),
+    topRepeats([...many("ok .", 3), ...many("ok ,", 2)]),
+    topRepeats([...many("thank  you", 5), ...many("yes  please", 3), ...many("yes please", 2)]),
+  ], [
+    [m("yes", 5)],
+    [m("ok", 2)],
+    [],
+    [],
+    [m("a", 9), m("b", 5)],
+    [m("a", 4)],
+    [m("a", 9), m("b", 5), m("c", 5)],
+    [m("thanks bro", 6), m("continue", 5), m("yes please", 5)],
+    [m("ok", 5)],
+    [],
+    [m("ok", 5)],
+    [m("yes please", 5)],
+  ]);
 });
 
 // ---------- nothing private reaches the page ----------

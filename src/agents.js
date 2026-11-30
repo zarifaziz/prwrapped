@@ -1,6 +1,6 @@
 // Turns what the harness adapters read into the few aggregates the slides print. Prompt text, sessions, folders,
-// skill paths and tool names stay here: the page gets counts, dates, names that passed safeName(), at most one
-// short vetted message, and the token slide's set comparison line.
+// skill paths and tool names stay here: the page gets counts, dates, names that passed safeName(), at most three
+// short vetted messages, and the token slide's set comparison line.
 import { readAll } from "./harness/index.js";
 import { TOKEN_FIELDS } from "./harness/common.js";
 import { analogy } from "./tokens.js";
@@ -35,19 +35,28 @@ const ALLOWED = /^[\p{L}\p{M} '’,.!?]+$/u;
 const UNSAFE = [/\b(sk|pk|rk)-[\w-]{6,}|\bgh[pousr]_\w{6,}|github_pat_|\bxox[abprs]-|\bAKIA[0-9A-Z]{8,}/i, /[A-Za-z0-9_+=-]{20,}/, /(?=[A-Za-z0-9_-]*\d)(?=[A-Za-z0-9_-]*[A-Za-z])[A-Za-z0-9_-]{12,}/, /\S@\S/, /:\/\/|\bwww\.|\b[\w-]+\.(com|net|org|io|dev|ai|app|co|sh|me|xyz)\b/i, /[\\/~]/, /\d{7,}/, /\[image/i];
 export const safeMessage = (s) => s.length > 0 && s.length <= 40 && ALLOWED.test(s) && !UNSAFE.some((re) => re.test(s));
 
-// Typed text normalised so "Yes", "yes." and " yes" are one message. Shell (!) and memory (#) input never counts.
-export function topRepeat(texts) {
+// A message the slide already shows as a word bubble ("thanks", "pls") would sit beside it twice, and the slide
+// masks swears that a message would print spelled out. Both checks run only on text safeMessage() passed.
+const bare = (w) => new RegExp(`^(?:${w.re.source})$`, "i");
+const ONLY_A_WORD = PROMPT_WORDS.filter((w) => ["please", "thanks", "wtf", "bro"].includes(w.key)).map(bare);
+const SWEAR = new RegExp(PROMPT_WORDS.find((w) => w.key === "swears").re.source, "i");
+
+// Typed text normalised so "Yes", "yes." and " yes" are one message, and a run of whitespace (tabs, line breaks) counts as one space.
+// Shell (!) and memory (#) input never counts.
+// Up to three, most sent first: the first needs 2 sends, the others 5, because a prompt resent after an interrupt
+// or a crash is sent twice and is often specific.
+export function topRepeats(texts) {
   const repeats = new Map();
   for (const text of texts) {
     if (/^\s*[!#]/.test(text)) continue;
-    // Trailing punctuation is cut by a loop: /[.!?]+$/ backtracks quadratically on a long run of dots.
-    let norm = text.trim().toLowerCase(), end = norm.length;
-    while (end > 0 && ".!?".includes(norm[end - 1])) end--;
+    // Trailing punctuation is cut by a loop: /[ .!?,]+$/ backtracks quadratically on a long run of dots.
+    let norm = text.trim().toLowerCase().replace(/\s+/g, " "), end = norm.length;
+    while (end > 0 && " .!?,".includes(norm[end - 1])) end--;
     norm = norm.slice(0, end);
-    if (safeMessage(norm)) inc(repeats, norm);
+    if (safeMessage(norm) && !ONLY_A_WORD.some((re) => re.test(norm)) && !SWEAR.test(norm)) inc(repeats, norm);
   }
-  const best = [...repeats].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))[0];
-  return best && best[1] >= 2 ? { text: best[0], count: best[1] } : null;
+  const ranked = [...repeats].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).map(([text, count]) => ({ text, count }));
+  return ranked.filter((m, i) => m.count >= (i ? 5 : 2)).slice(0, 3);
 }
 
 // Rows that show the same name for the same publisher become one, most used first.
@@ -102,7 +111,7 @@ export async function summariseAgents(results, { year, timeZone = "UTC", login =
   const trimmed = all.map((p) => p.text.trim());
   const words = Object.fromEntries(PROMPT_WORDS.map((w) => [w.key, trimmed.reduce((n, t) => n + count(t, w.re), 0)]));
   const prompts = all.length ? {
-    total: all.length, images: all.reduce((n, p) => n + p.images, 0), words, topRepeat: topRepeat(all.map((p) => p.text)),
+    total: all.length, images: all.reduce((n, p) => n + p.images, 0), words, topRepeats: topRepeats(all.map((p) => p.text)),
     by: typed.map((h) => h.name), since: since(typed.map((h) => h.r.coverage.promptsSince ?? Math.min(...h.prompts.map((p) => p.t)))),
   } : null;
 

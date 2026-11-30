@@ -13,13 +13,13 @@ const stub = () => new Proxy(function () {}, {
   set: () => true,
 });
 const NO_WORDS = { bro: 0, wtf: 0, please: 0, thanks: 0, swears: 0, continue: 0 };
-function page({ words = {}, topRepeat = null, absolutelyRight = 0, total = 40 } = {}) {
+function page({ words = {}, topRepeats = [], absolutelyRight = 0, total = 40 } = {}) {
   const built = buildStory({ viewer: { login: "me", name: "Me" }, prs: [], year: 2026, timeZone: "UTC", now: new Date("2026-04-05T00:00:00Z") });
   const D = { ...redactPrivate(built), redacted: true };
   D.viewer.avatar = null;
   D.agents.local = {
     main: "Claude Code", used: ["Claude Code"], sessions: 1, subagents: null, skills: null,
-    prompts: { total, images: 3, words: { ...NO_WORDS, ...words }, topRepeat, by: ["Claude Code"], since: "since 20 May" },
+    prompts: { total, images: 3, words: { ...NO_WORDS, ...words }, topRepeats, by: ["Claude Code"], since: "since 20 May" },
     phrase: absolutelyRight ? { text: "You're absolutely right!", n: absolutelyRight, by: "Claude Code", since: "since 7 Oct" } : null,
   };
   const code = PAGE_SCRIPT.replace("/*__DATA__*/null", () => JSON.stringify(D)).replace("/*__ASSETS__*/{}", "{}") + ";globalThis.__eval = (s) => eval(s);";
@@ -38,8 +38,8 @@ const chatOf = (html) => html.match(/<div class="chat">(.*?)<\/div>\s*<div class
 const bubbles = (html) => [...chatOf(html).matchAll(/<div class="bub (me|ai)" style="--d:(\d+)"><span class="x">([^<]*)<\/span>([^<]*)<small>([^<]*)<\/small><\/div>/g)].map((m) => m.slice(1));
 const me = (order, text, n, note = `said ${n} times`) => ["me", String(order), `×${n}`, text, note];
 const ai = (order, n) => ["ai", String(order), `×${n}`, "You&#39;re absolutely right!", "Claude Code, since 7 Oct"];
-const SIX = { words: { please: 536, thanks: 94, wtf: 77, bro: 13, swears: 1109 }, topRepeat: { text: "yes", count: 212 } };
-const SIX_ROWS = [me(2, "f***", "1,109", "swear words, said 1,109 times"), me(3, "please", "536"), me(4, "yes", "212", "your most-sent message"), me(5, "thanks", "94"), me(6, "wtf", "77"), me(7, "bro", "13")];
+const SIX = { words: { please: 536, thanks: 94, wtf: 77, bro: 13, swears: 1109 }, topRepeats: [{ text: "yes", count: 212 }] };
+const SIX_ROWS = [me(2, "f***", "1,109", "swear words, said 1,109 times"), me(3, "please", "536"), me(4, "yes", "212", "the whole message"), me(5, "thanks", "94"), me(6, "wtf", "77"), me(7, "bro", "13")];
 
 test("prompts slide is left out when there is no bubble to show", () => {
   assert.deepEqual(page({}).ids.includes("prompts"), false);
@@ -62,7 +62,7 @@ test("prompts slide with no user bubble shows the agent's bubble alone, headed a
 test("prompts slide with one user bubble, with and without the agent's", () => {
   assert.deepEqual(bubbles(page({ words: { wtf: 77 } }).slide.html()), [me(2, "wtf", "77")]);
   assert.deepEqual(bubbles(page({ words: { wtf: 77 }, absolutelyRight: 1234567 }).slide.html()), [me(2, "wtf", "77"), ai(3, "1,234,567")]);
-  assert.deepEqual(bubbles(page({ topRepeat: { text: "ok", count: 1 } }).slide.html()), [me(2, "ok", "1", "your most-sent message")]);
+  assert.deepEqual(bubbles(page({ topRepeats: [{ text: "ok", count: 1 }] }).slide.html()), [me(2, "ok", "1", "the whole message")]);
 });
 
 test("prompts slide with six user bubbles sorts them by count and puts the agent's last", () => {
@@ -71,13 +71,20 @@ test("prompts slide with six user bubbles sorts them by count and puts the agent
 });
 
 test("prompts slide skips words that were never said and keeps table order on a tie", () => {
-  assert.deepEqual(bubbles(page({ words: { bro: 5, please: 5, thanks: 0 }, topRepeat: { text: "go", count: 5 } }).slide.html()), [me(2, "please", "5"), me(3, "bro", "5"), me(4, "go", "5", "your most-sent message")]);
+  assert.deepEqual(bubbles(page({ words: { bro: 5, please: 5, thanks: 0 }, topRepeats: [{ text: "go", count: 5 }] }).slide.html()), [me(2, "please", "5"), me(3, "bro", "5"), me(4, "go", "5", "the whole message")]);
+});
+
+test("prompts slide with three messages among the words sorts all of them by count, words before messages on a tie", () => {
+  const msgs = [{ text: "yes", count: 145 }, { text: "ok", count: 58 }, { text: "go on then", count: 58 }];
+  assert.deepEqual(bubbles(page({ words: { please: 300, wtf: 58, bro: 2 }, topRepeats: msgs }).slide.html()), [
+    me(2, "please", "300"), me(3, "yes", "145", "the whole message"), me(4, "wtf", "58"), me(5, "ok", "58", "the whole message"), me(6, "go on then", "58", "the whole message"), me(7, "bro", "2"),
+  ]);
 });
 
 test("prompts slide chat markup, complete, with the most-sent message escaped", () => {
-  const html = page({ topRepeat: { text: `<b>&"'`, count: 9999 }, absolutelyRight: 2 }).slide.html();
+  const html = page({ topRepeats: [{ text: `<b>&"'`, count: 9999 }], absolutelyRight: 2 }).slide.html();
   assert.deepEqual(chatOf(html), [
-    `<div class="bub me" style="--d:2"><span class="x">×9,999</span>&lt;b&gt;&amp;&quot;&#39;<small>your most-sent message</small></div>`,
+    `<div class="bub me" style="--d:2"><span class="x">×9,999</span>&lt;b&gt;&amp;&quot;&#39;<small>the whole message</small></div>`,
     `<div class="bub ai" style="--d:3"><span class="x">×2</span>You&#39;re absolutely right!<small>Claude Code, since 7 Oct</small></div>`,
   ].join(""));
 });
