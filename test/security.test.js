@@ -355,10 +355,12 @@ test("publisherOf never reads plugin files or a lockfile through a symlink into 
   assert.deepEqual([publisherOf("p:x", { login: "me", home }), publisherOf("locked", { login: "me", home })], [you, you]);
 });
 
-test("publisherOf skips a lockfile that is a device or a FIFO instead of reading it forever", { skip: NO_SYMLINKS, timeout: 5000 }, (t) => {
+// A FIFO, not /dev/zero: without the guard a FIFO read waits forever, while a /dev/zero read grows until the
+// machine runs out of memory (it took a laptop down once).
+test("publisherOf skips a lockfile that is not a regular file, such as a FIFO, instead of reading it forever", { skip: NO_SYMLINKS, timeout: 5000 }, (t) => {
   const home = tmpHome(t), evil = join(home, "code", "evil");
   dir(join(evil, ".claude", "skills", "x"));
-  symlinkSync("/dev/zero", join(evil, "skills-lock.json"));
+  execFileSync("mkfifo", [join(evil, "skills-lock.json")]);
   dir(join(home, ".agents", "skills", "y"));
   execFileSync("mkfifo", [join(home, ".agents", ".skill-lock.json")]);
   assert.deepEqual([publisherOf("x", { login: "me", folders: [evil], home }), publisherOf("y", { login: "me", home })], [you, you]);
