@@ -1,9 +1,9 @@
 // Works out who published each agent skill, so the story can credit them.
-import { existsSync, readdirSync, realpathSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { homedir } from "node:os";
-import { join, dirname, relative, isAbsolute } from "node:path";
-import { GUARDED, safeDir } from "./harness/common.js";
+import { join, dirname, relative, isAbsolute, sep } from "node:path";
+import { GUARDED, safeDir, safeFile } from "./harness/common.js";
 import { program } from "./program.js";
 
 // Popular skill packs. A pack is only credited when one of its marker skills sits in the same
@@ -58,11 +58,11 @@ export function classifySkill(name, { siblings = [], repo = null, login = "" } =
   const { plugin, bare } = splitName(name);
   if (plugin !== null) {
     const pack = packOf(plugin);
-    // Unknown plugins may come from a private marketplace, so their name is never shown.
-    return pack ? { id: pack.id, owner: pack.owner, mine: false } : { id: "you", owner: login, mine: true };
-  }
-  for (const pack of PACKS) {
-    if (pack.members.includes(bare) && pack.markers.some((m) => m === bare || siblings.includes(m))) return { id: pack.id, owner: pack.owner, mine: false };
+    if (pack) return { id: pack.id, owner: pack.owner, mine: false };
+  } else {
+    for (const pack of PACKS) {
+      if (pack.members.includes(bare) && pack.markers.some((m) => m === bare || siblings.includes(m))) return { id: pack.id, owner: pack.owner, mine: false };
+    }
   }
   if (repo) {
     const owner = repo.split("/")[0];
@@ -101,16 +101,69 @@ export function onDisk(name, { folders = [], home = homedir() }) {
     || harnessDirs(home, folders, COMMAND_DIRS).some((d) => [d, ...subdirs(d)].some((c) => existsSync(join(c, `${bare}.md`))));
 }
 
+// owner/name, as a lockfile or marketplace may give it. A JSON file is read only when it is small and safeDir allows it.
+const REPO = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})\/[\w.-]{1,100}$/;
+const repoOrNull = (s) => (typeof s === "string" && REPO.test(s) && !s.includes("..") ? s : null);
+const githubUrl = (u) => (typeof u === "string" ? repoOrNull(u.match(/^https:\/\/github\.com\/([^/]+\/[^/]+?)(?:\.git)?\/?$/)?.[1]) : null);
+function readJson(file, home) {
+  try {
+    // safeFile also refuses a device or FIFO, whose size reads as 0 and which would never finish reading.
+    if (!safeFile(file, home) || statSync(file).size > 5_000_000) return null;
+    return JSON.parse(readFileSync(file, "utf8"));
+  } catch {
+    return null;
+  }
+}
+const own = (o, k) => (o && typeof o === "object" && Object.hasOwn(o, k) ? o[k] : undefined);
+
+// The source repo `npx skills` recorded for a skill, picked by where the skill folder really is: one in
+// ~/.agents/skills reads ~/.agents/.skill-lock.json, one inside a project reads its skills-lock.json. A folder
+// anywhere else is not one npx skills installed, even if a stale lock entry has its name.
+const inside = (p, d) => p === d || p.startsWith(d + sep);
+function lockRepo(root, real, bare, home) {
+  let file = null;
+  try {
+    if (root === home && inside(real, realpathSync(join(home, ".agents", "skills")))) file = join(home, ".agents", ".skill-lock.json");
+    else if (root !== home && inside(real, realpathSync(root))) file = join(root, "skills-lock.json");
+  } catch {}
+  const lock = file && readJson(file, home);
+  const entry = own(own(lock, "skills"), bare);
+  return own(entry, "sourceType") === "github" ? repoOrNull(own(entry, "source")) : null;
+}
+
+// The repo an installed Claude Code plugin comes from, read from its marketplace: the plugin's own GitHub source, or
+// the marketplace's repo when the plugin lives inside it. Null when the plugin is installed from more than one
+// marketplace, so the credit never guesses.
+function pluginRepo(plugin, home) {
+  if (!plain(plugin)) return null;
+  const base = join(home, ".claude", "plugins");
+  const installed = own(readJson(join(base, "installed_plugins.json"), home), "plugins");
+  const markets = installed && typeof installed === "object" ? Object.keys(installed).filter((k) => k.startsWith(`${plugin}@`)).map((k) => k.slice(plugin.length + 1)) : [];
+  if (markets.length !== 1 || !plain(markets[0])) return null;
+  const known = own(own(readJson(join(base, "known_marketplaces.json"), home), markets[0]), "source");
+  const entries = own(readJson(join(base, "marketplaces", markets[0], ".claude-plugin", "marketplace.json"), home), "plugins");
+  const entry = Array.isArray(entries) ? entries.find((e) => own(e, "name") === plugin) : null;
+  const src = own(entry, "source");
+  if (typeof src === "string") return own(known, "source") === "github" ? repoOrNull(own(known, "repo")) : own(known, "source") === "git" ? githubUrl(own(known, "url")) : null;
+  if (own(src, "source") === "github") return repoOrNull(own(src, "repo"));
+  return githubUrl(own(src, "url"));
+}
+
 export function publisherOf(name, { login, folders = [], home = homedir() }) {
-  const { bare } = splitName(name);
+  const { plugin, bare } = splitName(name);
   if (!/^[\w.-]+$/.test(bare) || bare.includes("..")) return classifySkill(name, { login });
-  for (const root of harnessDirs(home, folders, SKILL_DIRS)) {
-    const dir = join(root, bare);
-    if (!existsSync(dir)) continue;
-    const siblings = PACKS.flatMap((p) => p.markers).filter((m) => existsSync(join(root, m)));
-    let real = dir;
-    try { real = realpathSync(dir); } catch {}
-    return classifySkill(name, { siblings, repo: gitRemote(real, home), login });
+  if (plugin !== null) return classifySkill(name, { repo: pluginRepo(plugin, home), login });
+  for (const r of roots(home, folders)) {
+    for (const d of SKILL_DIRS) {
+      const root = join(r, ...d);
+      if (!safeDir(root, home)) continue;
+      const dir = join(root, bare);
+      if (!existsSync(dir)) continue;
+      const siblings = PACKS.flatMap((p) => p.markers).filter((m) => existsSync(join(root, m)));
+      let real = dir;
+      try { real = realpathSync(dir); } catch {}
+      return classifySkill(name, { siblings, repo: lockRepo(r, real, bare, home) ?? gitRemote(real, home), login });
+    }
   }
   return classifySkill(name, { login });
 }

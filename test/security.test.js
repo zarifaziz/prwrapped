@@ -258,3 +258,124 @@ test("where the run starts does not change which program is found: home, the roo
   const want = [join(home, ".local", "bin", "gh"), "/usr/bin/git"];
   assert.deepEqual([from(home), from("/"), deleted()], [want, want, want]);
 });
+
+// ---------- publishers from lockfiles and plugin marketplaces ----------
+
+const json = (path, value) => file(path, JSON.stringify(value));
+const lockEntry = (source, sourceType = "github") => ({ source, sourceType, skillPath: "skills/x/SKILL.md" });
+const credit = (repoId) => ({ id: repoId, owner: repoId.split("/")[0], mine: false });
+
+test("publisherOf credits a skill to the repo npx skills recorded: the home lock for home skills, the project lock for project skills", (t) => {
+  const home = tmpHome(t), app = join(home, "code", "app"), mine = join(home, "code", "mine");
+  json(join(home, ".agents", ".skill-lock.json"), { version: 1, skills: {
+    diagnose: lockEntry("mattpocock/skills"), "from-git": lockEntry("acme/from-git", "local"), bad: lockEntry("acme/.."), "proj-only": lockEntry("acme/home-copy") } });
+  for (const s of ["diagnose", "from-git", "bad", "plain", "constructor"]) dir(join(home, ".agents", "skills", s));
+  dir(join(home, ".agents", "skills", "ownlock"));
+  json(join(app, "skills-lock.json"), { skills: { "proj-only": lockEntry("acme/agent-kit"), ownlock: lockEntry("me/dotskills") } });
+  dir(join(app, ".claude", "skills", "proj-only"));
+  repo(mine, "acme/tools");
+  json(join(mine, "skills-lock.json"), { skills: { tidy: lockEntry("vercel-labs/agent-skills") } });
+  dir(join(mine, ".agents", "skills", "tidy"));
+  const pub = (name) => publisherOf(name, { login: "me", folders: [app, mine], home });
+  assert.deepEqual(Object.fromEntries(["diagnose", "from-git", "bad", "plain", "constructor", "proj-only", "ownlock", "tidy"].map((n) => [n, pub(n)])), {
+    diagnose: credit("mattpocock/skills"),
+    "from-git": you,
+    bad: you,
+    plain: you,
+    constructor: you,
+    "proj-only": credit("acme/agent-kit"),
+    ownlock: you,
+    tidy: credit("vercel-labs/agent-skills"),
+  });
+});
+
+// One installed plugin per entry: [plugin, marketplace, the plugin's source in marketplace.json].
+function plugins(home, installed, { known = {}, extra = [] } = {}) {
+  const base = join(home, ".claude", "plugins");
+  json(join(base, "installed_plugins.json"), { version: 2, plugins: Object.fromEntries([...installed, ...extra].map(([p, m]) => [`${p}@${m}`, [{ scope: "user" }]])) });
+  json(join(base, "known_marketplaces.json"), known);
+  const byMarket = {};
+  for (const [p, m, source] of installed) (byMarket[m] ??= []).push({ name: p, source });
+  for (const [m, list] of Object.entries(byMarket)) json(join(base, "marketplaces", m, ".claude-plugin", "marketplace.json"), { name: m, plugins: list });
+}
+
+test("publisherOf credits an unknown plugin to its source repo, or to its marketplace's repo when it lives inside it", (t) => {
+  const home = tmpHome(t);
+  plugins(home, [
+    ["plannotator", "plannotator", "./apps/hook"],
+    ["adlc", "official", { source: "url", url: "https://github.com/SalesforceAIResearch/agentforce-adlc.git", sha: "0" }],
+    ["api-sec", "official", { source: "git-subdir", url: "https://github.com/42Crunch-AI/claude-plugins.git", path: "plugins/api", ref: "v1" }],
+    ["gh-src", "official", { source: "github", repo: "acme/gh-plugin" }],
+    ["inner", "official", "./plugins/inner"],
+    ["gitlab", "official", { source: "url", url: "https://gitlab.com/acme/x.git" }],
+    ["npm-cmd", "official", { source: "npm", command: "x" }],
+    ["self", "official", { source: "github", repo: "me/my-plugin" }],
+    ["twice", "official", { source: "github", repo: "acme/twice" }],
+    ["local-mkt", "local", "./p"],
+  ], {
+    known: { plannotator: { source: { source: "github", repo: "backnotprop/plannotator" } }, official: { source: { source: "git", url: "https://example.com/m.git" } }, local: { source: { source: "directory", repo: "acme/local" } } },
+    extra: [["twice", "other"], ["missing", "official"]],
+  });
+  const names = ["plannotator:plan", "adlc:build", "api-sec:scan", "gh-src:go", "inner:x", "gitlab:x", "npm-cmd:x", "self:x", "twice:x", "local-mkt:x", "missing:x", "notinstalled:x", "constructor:x"];
+  assert.deepEqual(Object.fromEntries(names.map((n) => [n, publisherOf(n, { login: "me", home })])), {
+    "plannotator:plan": credit("backnotprop/plannotator"),
+    "adlc:build": credit("SalesforceAIResearch/agentforce-adlc"),
+    "api-sec:scan": credit("42Crunch-AI/claude-plugins"),
+    "gh-src:go": credit("acme/gh-plugin"),
+    "inner:x": you,
+    "gitlab:x": you,
+    "npm-cmd:x": you,
+    "self:x": { id: "you", owner: "me", mine: true },
+    "twice:x": you,
+    "local-mkt:x": you,
+    "missing:x": you,
+    "notinstalled:x": you,
+    "constructor:x": you,
+  });
+});
+
+test("a plugin or lockfile credit reaches the board only when isPublic says the repo is public, and the plugin's name stays hidden", async (t) => {
+  const home = tmpHome(t);
+  plugins(home, [["pub-plugin", "m", { source: "github", repo: "acme/open" }], ["priv-plugin", "m", { source: "github", repo: "acme/closed" }]]);
+  json(join(home, ".agents", ".skill-lock.json"), { skills: { locked: lockEntry("acme/secret-skills") } });
+  dir(join(home, ".agents", "skills", "locked"));
+  const checked = [];
+  const top = await board(claude({ calls: [["pub-plugin:open", 2], ["priv-plugin:closed", 1], ["locked", 1]] }), { home, isPublic: async (id) => { checked.push(id); return id === "acme/open"; } });
+  assert.deepEqual([top, checked.sort()], [[row("open", 2, credit("acme/open")), row("closed", 1), row("locked", 1)], ["acme/closed", "acme/open", "acme/secret-skills"]]);
+});
+
+test("publisherOf never reads plugin files or a lockfile through a symlink into a guarded folder", { skip: NO_SYMLINKS }, (t) => {
+  const home = tmpHome(t), docs = join(home, "Documents");
+  plugins(docs, [["p", "m", { source: "github", repo: "acme/p" }]]);
+  dir(join(home, ".claude"));
+  symlinkSync(join(docs, ".claude", "plugins"), join(home, ".claude", "plugins"), "dir");
+  dir(join(home, ".agents", "skills", "locked"));
+  json(join(docs, "lock.json"), { skills: { locked: lockEntry("acme/locked") } });
+  symlinkSync(join(docs, "lock.json"), join(home, ".agents", ".skill-lock.json"));
+  assert.deepEqual([publisherOf("p:x", { login: "me", home }), publisherOf("locked", { login: "me", home })], [you, you]);
+});
+
+test("publisherOf skips a lockfile that is a device or a FIFO instead of reading it forever", { skip: NO_SYMLINKS, timeout: 5000 }, (t) => {
+  const home = tmpHome(t), evil = join(home, "code", "evil");
+  dir(join(evil, ".claude", "skills", "x"));
+  symlinkSync("/dev/zero", join(evil, "skills-lock.json"));
+  dir(join(home, ".agents", "skills", "y"));
+  execFileSync("mkfifo", [join(home, ".agents", ".skill-lock.json")]);
+  assert.deepEqual([publisherOf("x", { login: "me", folders: [evil], home }), publisherOf("y", { login: "me", home })], [you, you]);
+});
+
+test("publisherOf reads the home lock only for a skill that really lives in ~/.agents/skills, so a stale entry credits nothing", { skip: NO_SYMLINKS }, (t) => {
+  const home = tmpHome(t);
+  json(join(home, ".agents", ".skill-lock.json"), { skills: { stale: lockEntry("acme/stale"), linked: lockEntry("acme/linked") } });
+  dir(join(home, ".claude", "skills", "stale"));
+  dir(join(home, ".agents", "skills", "linked"));
+  symlinkSync(join(home, ".agents", "skills", "linked"), join(home, ".claude", "skills", "linked"));
+  assert.deepEqual([publisherOf("stale", { login: "me", home }), publisherOf("linked", { login: "me", home })], [you, credit("acme/linked")]);
+});
+
+test("a plugin inside its marketplace is credited when the marketplace was added by a GitHub git URL", (t) => {
+  const home = tmpHome(t);
+  plugins(home, [["inner", "m", "./plugins/inner"], ["far", "n", "./x"]], { known: {
+    m: { source: { source: "git", url: "https://github.com/acme/market.git" } }, n: { source: { source: "git", url: "https://gitlab.com/acme/market.git" } } } });
+  assert.deepEqual([publisherOf("inner:x", { login: "me", home }), publisherOf("far:x", { login: "me", home })], [credit("acme/market"), you]);
+});

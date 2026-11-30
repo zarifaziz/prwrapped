@@ -179,9 +179,12 @@ The second rule catches the PRs agents wrote after you turned their signatures o
 
 The skills slide credits each skill to whoever published it:
 
-- plugin skills (`superpowers:brainstorming`) go to the plugin's publisher;
+- plugin skills (`superpowers:brainstorming`) go to the plugin's publisher. Other Claude Code plugins go to the GitHub repo their marketplace lists for them (`~/.claude/plugins/installed_plugins.json`, `known_marketplaces.json` and the marketplace's `marketplace.json`);
 - known packs are recognised by their signature skills: [mattpocock/skills](https://github.com/mattpocock/skills), [obra/superpowers](https://github.com/obra/superpowers) and [anthropics/skills](https://github.com/anthropics/skills);
-- other skills are followed to the git repo they live in, and credited by name only if that repo is public.
+- skills installed with `npx skills` go to the GitHub repo its lockfile records: `~/.agents/.skill-lock.json` for skills in your home folder, a project's `skills-lock.json` for skills in that project;
+- other skills are followed to the git repo they live in.
+
+A skill is credited to a repo by name only if that repo is public; otherwise it shows as yours. The name of a plugin that is not a known pack is never shown, unless its public repo carries that name.
 
 Publish a skill pack and want it recognised? Add it to `PACKS` in [`src/publishers.js`](src/publishers.js) and open a PR.
 
