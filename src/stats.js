@@ -8,6 +8,12 @@ import { SIGNATURES } from "./harness/index.js";
 const KNOWN_BOTS = /^(coderabbitai|copilot|copilot-pull-request-reviewer|github-actions|sonarcloud|codecov|vercel|netlify|graphite-app|cursor|claude|devin-ai-integration|sourcery-ai|greptile-apps|ellipsis-dev|qodo-merge-pro|renovate|dependabot|chatgpt-codex-connector|gemini-code-assist|linear)(\[bot\])?$/i;
 // GraphQL returns some app logins without the [bot] suffix, so the known list counts on its own.
 export const isBot = (login) => /\[bot\]$/i.test(login) || KNOWN_BOTS.test(login);
+// A review or comment author is a person or an app. No author is a deleted account. A Mannequin (a real person in a
+// repo imported from another host) and an enterprise account are people who are never named. A User can still be a
+// machine account, which isBot catches by name. Data fetched without __typename falls back to isBot alone.
+const NAMELESS = new Set(["Mannequin", "EnterpriseUserAccount"]);
+const isPerson = (a) => !a || (a.__typename ? (a.__typename === "User" ? !isBot(a.login) : NAMELESS.has(a.__typename)) : !isBot(a.login));
+const LOGIN = /^[A-Za-z0-9](?:[A-Za-z0-9_-]{0,38})$/;
 
 // Under half a percent rounds to 0 (or to 100 at the top end), which would hide whoever did show up.
 export function botShare(bots, humans) {
@@ -334,7 +340,7 @@ export function redactPrivate(story) {
   return s;
 }
 
-export function buildStory({ viewer, prs: fetched, reviewedCount = 0, local = null, presence = null, templates = {}, year, timeZone = "UTC", now = new Date() }) {
+export function buildStory({ viewer, prs: fetched, reviewedCount = 0, reviewedAuthors = null, local = null, presence = null, templates = {}, year, timeZone = "UTC", now = new Date() }) {
   const prs = fetched.filter((p) => inYear(p, year, timeZone));
   const workdays = workdaysSoFar(year, now);
   const merged = prs.filter((p) => p.mergedAt);
@@ -403,7 +409,8 @@ export function buildStory({ viewer, prs: fetched, reviewedCount = 0, local = nu
   const byMergeTime = merged.map((p, i) => ({ p, h: mergeHours[i] })).sort((a, b) => a.h - b.h);
   const fastestSeconds = merged.length ? Math.min(...merged.map((p) => (Date.parse(p.mergedAt) - Date.parse(p.createdAt)) / 1000)) : null;
   // Any review node counts, whatever its state. One with no author (a deleted account) counts as a person's.
-  const humanReviewed = (p) => (p.reviews?.nodes || []).some((r) => !r.author || (r.author.login !== viewer.login && !isBot(r.author.login)));
+  const humanReview = (r) => !r.author || (r.author.login !== viewer.login && isPerson(r.author));
+  const humanReviewed = (p) => (p.reviews?.nodes || []).some(humanReview);
   const reviewedBy = (p) => (humanReviewed(p) ? "person" : (p.reviews?.nodes || []).some((r) => r.author.login !== viewer.login) ? "bot" : null);
   const pick = (x) => x && { title: x.p.title, hours: Math.round(x.h * 100) / 100, reviewedBy: reviewedBy(x.p), repo: repoLabel(x.p), url: x.p.url };
 
@@ -425,12 +432,13 @@ export function buildStory({ viewer, prs: fetched, reviewedCount = 0, local = nu
   // Agents in the PRs.
   const agentCounts = {};
   let agentPrs = 0, signedPrs = 0, inLoopOnly = 0;
+  const withAgent = new Set();
   for (const p of prs) {
     const a = agentOf(p);
     if (a) { signedPrs++; agentCounts[a] = (agentCounts[a] || 0) + 1; }
     const loop = !a && agentInLoop(p, presence);
     if (loop) inLoopOnly++;
-    if (a || loop) agentPrs++;
+    if (a || loop) { agentPrs++; withAgent.add(p); }
   }
   const signers = Object.entries(agentCounts).sort((a, b) => b[1] - a[1]).map(([agent, n]) => ({ agent, n }));
   // The slide labels every segment, so signers past the top three share one.
@@ -456,10 +464,29 @@ export function buildStory({ viewer, prs: fetched, reviewedCount = 0, local = nu
     for (const c of [...(p.comments?.nodes || []), ...(p.reviews?.nodes || [])]) {
       const login = c.author?.login || "ghost";
       if (login === viewer.login) continue;
-      if (isBot(login)) { botComments++; const k = KNOWN_BOTS.test(login) ? login.replace(/\[bot\]$/, "") : "a custom bot"; botCounts[k] = (botCounts[k] || 0) + 1; }
+      if (!isPerson(c.author)) { botComments++; const k = KNOWN_BOTS.test(login) ? login.replace(/\[bot\]$/, "") : "a custom bot"; botCounts[k] = (botCounts[k] || 0) + 1; }
       else humanComments++;
     }
   }
+
+  // Who reviewed the user's PRs. Only a typed User is named, so old data cannot name an app isBot misses.
+  const reviewers = Object.create(null);
+  let collabPrs = 0, collabAgentPrs = 0, unnamed = false;
+  for (const p of prs) {
+    if (!humanReviewed(p)) continue;
+    collabPrs++;
+    if (withAgent.has(p)) collabAgentPrs++;
+    const named = new Set();
+    for (const r of p.reviews.nodes) {
+      if (!humanReview(r)) continue;
+      if (r.author?.__typename === "User" && typeof r.author.login === "string" && LOGIN.test(r.author.login)) named.add(r.author.login);
+      else unnamed = true;
+    }
+    for (const login of named) reviewers[login] = (reviewers[login] || 0) + 1;
+  }
+  const backOf = (login) => (reviewedAuthors && Object.hasOwn(reviewedAuthors, login) ? reviewedAuthors[login] : 0);
+  const topReviewers = Object.entries(reviewers).sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).slice(0, 3).map(([login, n]) => ({ login, n, back: backOf(login) }));
+
   const mostDiscussed = [...prs].sort((a, b) => (b.comments?.totalCount || 0) + (b.reviews?.totalCount || 0) - ((a.comments?.totalCount || 0) + (a.reviews?.totalCount || 0)))[0];
 
   const reverts = prs.filter((p) => /^revert\b/i.test(p.title));
@@ -501,6 +528,7 @@ export function buildStory({ viewer, prs: fetched, reviewedCount = 0, local = nu
     },
     slop: { emDashes, descWords, tells, meter: slopMeter(tells, descWords) },
     bots: { comments: botComments, humanComments, share: botShare(botComments, humanComments), top: Object.entries(botCounts).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([login, n]) => ({ login, n })) },
+    collab: { people: Object.keys(reviewers).length, prs: collabPrs, agentPrs: collabAgentPrs, backKnown: reviewedAuthors != null, unnamed, top: topReviewers },
     mostDiscussed: mostDiscussed && { title: mostDiscussed.title, comments: (mostDiscussed.comments?.totalCount || 0) + (mostDiscussed.reviews?.totalCount || 0), repo: repoLabel(mostDiscussed), url: mostDiscussed.url },
     graveyard: { closed: closed.length, reverts: reverts.length, revertTitles: reverts.slice(0, 3).map((p) => ({ title: p.title, repo: repoLabel(p) })) },
   };

@@ -11,7 +11,7 @@ import { storyLinks } from "./links.js";
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const ASSETS = ["intro-bg", "clock-bg", "grave-bg", "agents-bg", "bots-bg", "speed-bg", "skills-bg"];
 
-// raw: { viewer, prs, reviewedCount, templates } as fetchGitHub returns it. isPublic(repoId) and avatar(url) are
+// raw: { viewer, prs, reviewedCount, templates, reviewedAuthors } as fetchGitHub returns it. isPublic(repoId) and avatar(url) are
 // async and never throw; avatar returns a data URI or null. logsError is the name of the error that stopped the
 // agent logs being read, or null.
 export async function makePage({ raw, year, timeZone, home, env, readLogs = true, includePrivate = false, isPublic, avatar, now = new Date() }) {
@@ -35,6 +35,9 @@ export async function makePage({ raw, year, timeZone, home, env, readLogs = true
   for (const p of story.agents.local?.skills?.publishers || []) {
     if (!p.mine && p.owner) p.avatar = await avatar(`https://github.com/${p.owner}.png`);
   }
+  // Only reviewers the page will name are looked up, all at once so an offline run waits one timeout.
+  const reviewers = story.collab.top;
+  if (reviewers[0]?.n >= 2) await Promise.all(reviewers.map(async (r) => { r.avatar = await avatar(`https://github.com/${r.login}.png`); }));
   return { story, html: inline(story), logsError };
 }
 

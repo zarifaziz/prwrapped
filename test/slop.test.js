@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { buildStory, userText, templateLines, wordCount, slopMeter, TELLS, SLOP_THRESHOLDS, SLOP_MIN_WORDS, REPEAT_MIN_PRS } from "../src/stats.js";
-import { fetchTemplates, fetchGitHub } from "../src/github.js";
+import { fetchTemplates, fetchGitHub, reviewedAuthors } from "../src/github.js";
 
 const lines = (...ls) => ls.join("\n");
 const repo = (name) => ({ nameWithOwner: name, isPrivate: false });
@@ -193,7 +193,80 @@ test("fetchGitHub searches PRs a day either side of the UTC year and counts revi
     month("2026-07-01", "2026-07-31"), month("2026-08-01", "2026-08-31"), month("2026-09-01", "2026-09-30"),
     month("2026-10-01", "2026-10-31"), month("2026-11-01", "2026-11-30"), month("2026-12-01", "2027-01-01"),
     "reviewed-by:me -author:me is:pr created:2025-12-31T13:00:00Z..2026-12-31T12:59:59Z",
+    "reviewed-by:me -author:me is:pr created:2025-12-31T13:00:00Z..2026-12-31T12:59:59Z",
   ]);
+});
+
+// ---------- authors of the PRs the user reviewed ----------
+
+const RANGE = "2025-12-31T13:00:00Z..2026-12-31T12:59:59Z";
+// One page of the paging search. An author is a User login, null for a null node, or an author object as given.
+const authorsPage = (authors, total, next = null) => ({ json: { data: { search: { issueCount: total, pageInfo: { hasNextPage: !!next, endCursor: next },
+  nodes: authors.map((a) => (a === null ? null : { author: typeof a === "string" ? { __typename: "User", login: a } : a })) } } } });
+const broken = { status: 502, json: {} };
+// Serves pages in turn, keyed by the cursor asked for; a page given as [n, page] fails n times first.
+const pager = (pages) => {
+  const failed = {}, asked = [];
+  return { asked, reply: (q, v) => {
+    asked.push(v.after);
+    const got = pages[v.after ?? "first"];
+    if (Array.isArray(got)) { failed[v.after] = (failed[v.after] || 0) + 1; return failed[v.after] <= got[0] ? broken : got[1]; }
+    return got;
+  } };
+};
+const authorsOf = async (pages) => {
+  const p = pager(pages);
+  const { out } = await withGitHub(p.reply, () => reviewedAuthors("t", "me", RANGE, { wait: 0 }));
+  return { out: out && { proto: Object.getPrototypeOf(out), ...out }, asked: p.asked };
+};
+const counts = (o) => ({ proto: null, ...o });
+
+test("reviewedAuthors pages the search until hasNextPage is false, counts Users only, and keeps a login such as constructor as a plain key", async () => {
+  assert.deepEqual(await authorsOf({
+    first: authorsPage(["alice", "bob", "alice", { __typename: "Bot", login: "acme-gate" }], 6, "c1"),
+    c1: authorsPage(["constructor", { __typename: "Organization", login: "acme" }], 6),
+  }), { out: counts({ alice: 2, bob: 1, constructor: 1 }), asked: [null, "c1"] });
+});
+
+test("reviewedAuthors leaves out a User whose login is null or missing, and still counts the PR as seen", async () => {
+  assert.deepEqual(await authorsOf({ first: authorsPage(["alice", { __typename: "User", login: null }, { __typename: "User" }], 3) }),
+    { out: counts({ alice: 1 }), asked: [null] });
+});
+
+test("reviewedAuthors stops after 10 pages, the search's 1,000-result cap", async () => {
+  const pages = Object.fromEntries(Array.from({ length: 11 }, (_, i) => [i ? `c${i}` : "first", authorsPage(Array(100).fill("alice"), 1000, `c${i + 1}`)]));
+  assert.deepEqual(await authorsOf(pages), { out: counts({ alice: 1000 }), asked: [null, "c1", "c2", "c3", "c4", "c5", "c6", "c7", "c8", "c9"] });
+});
+
+test("reviewedAuthors gives null past 1,000 results, after a page fails twice, and when nodes come back null", async () => {
+  assert.deepEqual([
+    await authorsOf({ first: authorsPage(["alice"], 1001, "c1") }),
+    await authorsOf({ first: authorsPage(["alice"], 2, "c1"), c1: [2, authorsPage(["bob"], 2)] }),
+    await authorsOf({ first: authorsPage(["alice", null], 2) }),
+  ], [
+    { out: null, asked: [null] },
+    { out: null, asked: [null, "c1", "c1"] },
+    { out: null, asked: [null] },
+  ]);
+});
+
+test("reviewedAuthors tries a failed page once more, and an answer the second time gives the full counts", async () => {
+  assert.deepEqual(await authorsOf({ first: [1, authorsPage(["alice"], 2, "c1")], c1: [1, authorsPage(["bob"], 2)] }),
+    { out: counts({ alice: 1, bob: 1 }), asked: [null, null, "c1", "c1"] });
+});
+
+test("fetchGitHub returns the same PRs, review count and templates when the reviewed-authors search fails, with no back counts", async () => {
+  const pull = { ...pr("", "me/app"), number: 1, url: "https://github.com/me/app/pull/1", createdAt: "2026-03-02T10:00:00Z", mergedAt: null };
+  const run = (authors) => withGitHub((q, v) => {
+    if (q.includes("root:")) return { json: { data: { r0: { root: tree(["pull_request_template.md", "blob"]), docs: null, gh: null } } } };
+    if (q.includes("f0:")) return { json: { data: { f0: { object: { text: "## Why" } } } } };
+    if (!v.q) return { json: { data: { viewer: { login: "me", name: "Me", avatarUrl: "x" } } } };
+    if (v.q.startsWith("reviewed-by")) return q.includes("first: 100") ? authors : { json: { data: { search: { issueCount: 7 } } } };
+    const nodes = v.q.endsWith("2026-03-01..2026-03-31") ? [pull] : [];
+    return { json: { data: { search: { issueCount: nodes.length, pageInfo: { hasNextPage: false, endCursor: null }, nodes } } } };
+  }, () => fetchGitHub("t", 2026, () => {}, "UTC")).then(({ out }) => ({ ...out, reviewedAuthors: out.reviewedAuthors && { ...out.reviewedAuthors } }));
+  const want = (reviewedAuthors) => ({ viewer: { login: "me", name: "Me", avatarUrl: "x" }, prs: [pull], reviewedCount: 7, templates: { "me/app": ["## Why"] }, reviewedAuthors });
+  assert.deepEqual([await run(broken), await run(authorsPage(["alice"], 1))], [want(null), want({ alice: 1 })]);
 });
 
 test("fetchGitHub reads file lists for merged PRs in the user's own year only and returns them on the PRs", async () => {

@@ -429,7 +429,7 @@ test("the most-repeated messages leave out shell and memory input, anything that
 
 test("the all-five scenario's page holds none of its logs' private strings, and roast mode adds none", async () => {
   const spec = SCENARIOS.find((s) => s.id === "all-five");
-  const { html, story: st, home: h } = await renderScenario(spec, { keepHome: true });
+  const { html, story: st, home: h, prs } = await renderScenario(spec, { keepHome: true });
   const { story: shown } = await renderScenario(spec, { includePrivate: true });
   // The folder canary must reach the adapters' touched pairs, or its absence from the page proves nothing.
   let planted;
@@ -438,13 +438,16 @@ test("the all-five scenario's page holds none of its logs' private strings, and 
     planted = touched.some((x) => x.dir.includes(CANARY.touched));
   } finally { rmSync(h, { recursive: true, force: true }); }
   const canaries = [CANARY.prompt, "zebracanary", CANARY.mcp, CANARY.token, CANARY.privateRepo, "canaryfolder", h, "/code/", "SKILL.md", "gpt-5.5", "claude-opus-5",
-    CANARY.message, CANARY.command, CANARY.plugin, CANARY.branch, CANARY.bot, CANARY.touched];
+    CANARY.message, CANARY.command, CANARY.plugin, CANARY.branch, CANARY.bot, CANARY.touched, CANARY.app];
+  // The app reviewer must be in the PRs, typed as GitHub types it, or its absence from the page proves nothing.
+  const app = prs.flatMap((p) => [...p.reviews.nodes, ...p.comments.nodes]).filter((x) => x.author.login === CANARY.app).map((x) => x.author.__typename);
   const found = (s) => canaries.filter((c) => s.includes(c));
   const leaks = found(html), roastLeaks = found(rendered(st, { roast: true }));
   // A page with private names in its data prints none of them while Private is hidden, with or without roast.
   const privateHidden = found(rendered(shown, { hidePrivate: true })), roastLeaksPrivateHidden = found(rendered(shown, { roast: true, hidePrivate: true }));
   // The agent half must be on the page, or a page with no agent data at all would pass.
-  assert.deepEqual([planted, st.agents.local?.used, st.agents.local?.prompts?.total, leaks, roastLeaks, privateHidden, roastLeaksPrivateHidden], [true, ["Claude Code", "Codex", "OpenCode", "Pi", "Amp"], 987, [], [], [], []]);
+  assert.deepEqual([planted, [...new Set(app)], app.length > 0, st.collab.top.length > 0, st.agents.local?.used, st.agents.local?.prompts?.total, leaks, roastLeaks, privateHidden, roastLeaksPrivateHidden],
+    [true, ["Bot"], true, true, ["Claude Code", "Codex", "OpenCode", "Pi", "Amp"], 987, [], [], [], []]);
 });
 
 test("the gallery's fake home is a resolved path, as a real home is, so skill folders map to their repos", async () => {
@@ -465,4 +468,18 @@ test("a file path from a PR's file list reaches no page, redacted or not, and a 
 
 test("the page data carries no PR description quotes", () => {
   assert.deepEqual(Object.keys(story(null, [pr({ body: "This PR introduces a comprehensive and robust change. ".repeat(10) })]).slop), ["emDashes", "descWords", "tells", "meter"]);
+});
+
+// Two slides once both defined `.face` at the top level and broke each other's layout.
+test("no class in story.html has two top-level CSS rules", () => {
+  const css = TEMPLATE.slice(TEMPLATE.indexOf("<style>") + "<style>".length, TEMPLATE.indexOf("</style>")).replace(/\/\*[\s\S]*?\*\//g, "");
+  const tops = [];
+  let depth = 0, sel = "";
+  for (const ch of css) {
+    if (ch === "{") { if (depth === 0) tops.push(sel.trim()); sel = ""; depth++; }
+    else if (ch === "}") { depth--; sel = ""; }
+    else if (depth === 0) sel += ch;
+  }
+  const classes = tops.filter((s) => /^\.[a-zA-Z][\w-]*$/.test(s));
+  assert.deepEqual(classes.filter((c, i) => classes.indexOf(c) !== i), []);
 });

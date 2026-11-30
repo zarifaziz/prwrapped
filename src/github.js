@@ -42,8 +42,8 @@ const PR_FIELDS = `
     number title body url createdAt mergedAt closedAt state additions deletions changedFiles headRefName
     repository { nameWithOwner isPrivate }
     commits(first: 10) { totalCount nodes { commit { message author { user { login } } committer { user { login } } } } }
-    comments(first: 40) { totalCount nodes { author { login } } }
-    reviews(first: 20) { totalCount nodes { author { login } state } }
+    comments(first: 40) { totalCount nodes { author { __typename login } } }
+    reviews(first: 20) { totalCount nodes { author { __typename login } state } }
   }`;
 
 const SEARCH = `query($q: String!, $after: String) {
@@ -76,6 +76,38 @@ async function searchRange(token, login, from, to, onPage) {
     onPage(page.nodes.length);
   }
   return out;
+}
+
+const AUTHORS = `query($q: String!, $after: String) {
+  search(query: $q, type: ISSUE, first: 100, after: $after) {
+    issueCount
+    pageInfo { hasNextPage endCursor }
+    nodes { ... on PullRequest { author { __typename login } } }
+  }
+}`;
+
+// How many PRs by each user the viewer reviewed in range, or null when the list may be incomplete: past the search's
+// 1,000-result cap, after a page fails twice, or with fewer PRs back than the search counted (orgs with SAML
+// enforcement return null nodes). Never throws, and never backs off for long: a secondary rate limit is likely here.
+export async function reviewedAuthors(token, login, range, { wait = 2000 } = {}) {
+  const q = `reviewed-by:${login} -author:${login} is:pr created:${range}`;
+  const ask = (after) => gql(token, AUTHORS, { q, after }, 0, { retry: false }).then((d) => d.search);
+  const page = (after) => ask(after).catch(() => new Promise((r) => setTimeout(r, wait)).then(() => ask(after))).catch(() => null);
+  const out = Object.create(null);
+  let seen = 0, total = null, after = null;
+  for (let i = 0; i < 10; i++) {
+    const s = await page(after);
+    if (!Array.isArray(s?.nodes) || !Number.isInteger(s.issueCount)) return null;
+    total ??= s.issueCount;
+    if (total > 1000) return null;
+    for (const n of s.nodes) {
+      if (n) seen++;
+      if (n?.author?.__typename === "User" && typeof n.author.login === "string") out[n.author.login] = (out[n.author.login] || 0) + 1;
+    }
+    if (!s.pageInfo?.hasNextPage) break;
+    after = s.pageInfo.endCursor;
+  }
+  return seen < total ? null : out;
 }
 
 const TEMPLATE_FILE = /^pull_request_template\.md$/i;
@@ -172,14 +204,17 @@ export async function fetchGitHub(token, year, onProgress = () => {}, timeZone =
     const chunk = await Promise.all(months.slice(i, i + 3).map(([a, b]) => searchRange(token, viewer.login, a, b, tick)));
     prs.push(...chunk.flat());
   }
+  const range = `${at(yearStart(year, timeZone))}..${at(yearStart(year + 1, timeZone) - 1000)}`;
   const reviewed = await gql(
     token,
     `query($q: String!) { search(query: $q, type: ISSUE, first: 1) { issueCount } }`,
-    { q: `reviewed-by:${viewer.login} -author:${viewer.login} is:pr created:${at(yearStart(year, timeZone))}..${at(yearStart(year + 1, timeZone) - 1000)}` },
+    { q: `reviewed-by:${viewer.login} -author:${viewer.login} is:pr created:${range}` },
   );
   const seen = new Set();
   const unique = prs.filter((p) => p && p.url && !seen.has(p.url) && seen.add(p.url));
   await fetchBiggestFiles(token, unique.filter((p) => p.mergedAt && inYear(p, year, timeZone)));
   const templates = await fetchTemplates(token, [...new Set(unique.map((p) => p.repository.nameWithOwner))]);
-  return { viewer, prs: unique, reviewedCount: reviewed.search.issueCount, templates };
+  // Last, so its pages cannot rate-limit the file-list reads, which stop at their first error.
+  const authors = await reviewedAuthors(token, viewer.login, range);
+  return { viewer, prs: unique, reviewedCount: reviewed.search.issueCount, templates, reviewedAuthors: authors };
 }

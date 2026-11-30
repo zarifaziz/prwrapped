@@ -139,16 +139,20 @@ const fullLocal = { main: "Claude Code", used: ["Claude Code"], sessions: 40,
   subagents: { n: 12, by: ["Claude Code"], since: "since 4 Oct" },
   skills: { top: [{ name: "ship-it", uses: 9, publisher: you }, { name: "tdd", uses: 4, publisher: matt }], publishers: [{ ...you, skills: 1, uses: 9 }, { ...matt, skills: 1, uses: 4 }], by: ["Claude Code"], since: "since 4 Oct" },
   tokens: { total: 5000000, input: 100000, output: 40000, cacheRead: 4700000, cacheWrite: 160000, unsplit: 0, by: ["Claude Code"], since: "since 4 Oct", starts: [{ name: "Claude Code", since: "since 4 Oct" }], line: "Read out at one token a second, that takes 57 full days.", tail: "No sleeping." } };
+// The full story's PRs, with review and comment authors made by by().
+const fullPrs = (by) => [
+  ...many(6, (i) => ({ ...at(i), headRefName: "codex/x", body: slop(i), comments: by("coderabbitai[bot]", "alice"), reviews: by("alice") })),
+  ...many(8, (i) => ({ ...at(i + 6, 15, 30), body: slop(i + 6), comments: by("coderabbitai[bot]", "coderabbitai[bot]") })),
+  ...many(5, (i) => ({ ...at(i + 14, 22, 1), repository: secret, body: slop(i + 14), reviews: by("alice") })),
+  pr({ ...at(20), repository: secret, title: "feat: the big one", reviews: by("alice"), filesComplete: true, additions: 500, deletions: 10, changedFiles: 2,
+    files: [{ path: "src/a.ts", additions: 400, deletions: 10 }, { path: "pnpm-lock.yaml", additions: 100, deletions: 0 }] }),
+  pr({ ...at(21), ...closed, title: "Revert \"feat: add thing\"" }), pr({ ...at(22), ...closed }), pr({ ...at(23), ...open }), pr({ ...at(24), ...open }),
+];
+// Authors as a fresh fetch types them: a [bot] login is a Bot, any other a User.
+const typedBy = (...logins) => ({ totalCount: logins.length, nodes: logins.map((login) => ({ author: { __typename: /\[bot\]$/.test(login) ? "Bot" : "User", login }, state: "APPROVED" })) });
 const STORIES = {
   // every slide; agents under 100%; a Clanker verdict; bots and people; a private repo holding the biggest PR, which leaves a lockfile out; a revert
-  full: () => story([
-    ...many(6, (i) => ({ ...at(i), headRefName: "codex/x", body: slop(i), comments: by("coderabbitai[bot]", "alice"), reviews: by("alice") })),
-    ...many(8, (i) => ({ ...at(i + 6, 15, 30), body: slop(i + 6), comments: by("coderabbitai[bot]", "coderabbitai[bot]") })),
-    ...many(5, (i) => ({ ...at(i + 14, 22, 1), repository: secret, body: slop(i + 14), reviews: by("alice") })),
-    pr({ ...at(20), repository: secret, title: "feat: the big one", reviews: by("alice"), filesComplete: true, additions: 500, deletions: 10, changedFiles: 2,
-      files: [{ path: "src/a.ts", additions: 400, deletions: 10 }, { path: "pnpm-lock.yaml", additions: 100, deletions: 0 }] }),
-    pr({ ...at(21), ...closed, title: "Revert \"feat: add thing\"" }), pr({ ...at(22), ...closed }), pr({ ...at(23), ...open }), pr({ ...at(24), ...open }),
-  ], { local: fullLocal }),
+  full: () => story(fullPrs(by), { local: fullLocal }),
   // every PR signed, so no agents pill; no logs; no tells; no bots; one public repo; biggest unreviewed with 200 files; nothing closed
   allAgent: () => story(many(20, (i) => ({ ...at(i), headRefName: "codex/x", additions: 10 + i, changedFiles: i === 19 ? 200 : 1 }))),
   // no agent; a tell but too few words for a verdict; only bots comment; biggest read by a bot only; 10 repos; 3 closed, no revert
@@ -198,6 +202,14 @@ test("roast off: every slide of nine 20-PR stories renders as recorded, in all t
   assert.deepEqual(got, JSON.parse(readFileSync(FIXTURE, "utf8")));
 });
 
+test("the full story with typed review authors gains the reviewers slide after bots, with the same text in every privacy mode", () => {
+  const typed = story(fullPrs(typedBy), { local: fullLocal });
+  const look = ([D, hidePrivate]) => { const S = slides(D, { hidePrivate }).S, i = S.findIndex((x) => x.id === "collab"); return [S[i - 1]?.id, i >= 0 && text(S[i].html()), i >= 0 && S[i].x()]; };
+  const want = ["bots", "Who reviewed you · 1 person The people who reviewed your PRs. alice 12 of your PRs 12 of your PRs got a human review, 6 of them with an AI agent in the loop. @me · PR Wrapped 2026 npx prwrapped",
+    "My top reviewer this year: alice (12 PRs). Thank you."];
+  assert.deepEqual(Object.values(MODES).map((m) => look(m(structuredClone(typed)))), [want, want, want]);
+});
+
 // ---------- the line table ----------
 
 // Values from the page's own realm, made plain so deepEqual compares them by value.
@@ -243,6 +255,7 @@ const TABLE = (r2) => [
   ["bots.only", "bots.pill", "bots", 4, false, false],
   ["bots.more", "bots.pill", "bots", 0, false, false],
   ["bots.one", "bots.pill", "bots", 0, false, false],
+  ["collab.loop", "collab.sub", "collab", 0, false, false],
   ["speed.sweep", "speed.sub", "speed", 3, true, false],
   ["speed.range", "speed.pill", "speed", 3, false, false],
   ["speed.slow", "speed.pill", "speed", 3, false, false],
@@ -333,6 +346,7 @@ const EXTREME = {
   "bots.only": {b: 999999},
   "bots.more": {b: 999999, h: 999998},
   "bots.one": {n: 9999999},
+  "collab.loop": {},
   "speed.sweep": {d: "365 days"},
   "speed.range": {f: "<1 min", s: "365 days"},
   "speed.slow": {d: "365 days"},
@@ -416,6 +430,7 @@ const AT_EXTREME = {
   "bots.only": "999,999 comments and reviews, all from bots. A quiet office.",
   "bots.more": "Comments: bots 999,999, people 999,998. They are organised.",
   "bots.one": "One bot left 9,999,999 comments. It has more to say.",
+  "collab.loop": "Agents were in the loop on most. A human still looked.",
   "speed.sweep": "Median, fastest and slowest: 365 days. A clean sweep.",
   "speed.range": "Fastest <1 min. Slowest 365 days. Same account, apparently.",
   "speed.slow": "Slowest merge: 365 days. Carbon dating was considered.",
@@ -564,6 +579,10 @@ const CASES = [
   ["bots", { "bots.comments": 25, "bots.humanComments": 30, "bots.top": [{ login: "coderabbitai", n: 19 }] }, {}],
   ["bots", { "bots.comments": 25, "bots.humanComments": 30, "bots.top": [{ login: "a custom bot", n: 20 }] }, {}],
   ["bots", { "bots.comments": 4, "bots.humanComments": 5, "bots.top": [{ login: "vercel", n: 4 }] }, {}],
+  ["collab", { "collab.prs": 5, "collab.agentPrs": 3 }, { "collab.loop": "Agents were in the loop on most. A human still looked." }],
+  ["collab", { "collab.prs": 4, "collab.agentPrs": 2 }, {}],
+  ["collab", { "collab.prs": 5, "collab.agentPrs": 2 }, {}],
+  ["collab", { collab: undefined }, {}],
   ["speed", sp(2, { hours: 0.17, seconds: 612, by: "person" }, { hours: 24, by: "person" }), { "speed.range": "Fastest 10 min. Slowest 24 h. Same account, apparently." }],
   ["speed", sp(2, { hours: 0.25, seconds: 900, by: "person" }, { hours: 24, by: "person" }), {}],
   ["speed", sp(2, { hours: 0.1, seconds: 360, by: "person" }, { hours: 23, by: "person" }), {}],
@@ -1013,7 +1032,7 @@ test("the gallery sheet lists the roast slide as present only when the roast pas
   const shots = (...ids) => Object.fromEntries(ids.map((id) => [id, {}]));
   const story = { agents: { local: null } }, slides = shots("intro", "agents", "opened", "summary");
   const absent = [["prompts", "no agent logs"], ["tokens", "no agent logs"], ["skills", "no agent logs"], ["slop", "no typographic tells in the descriptions"], ["bots", "no bot comments or reviews"],
-    ["persona", "left out by the page"], ["biggest", "nothing merged"], ["speed", "nothing merged, so no time to merge"], ["clock", "no PRs opened"], ["repos", "left out by the page"], ["graveyard", "no PR closed without merging"]];
+    ["collab", "no named person reviewed two or more PRs"], ["persona", "left out by the page"], ["biggest", "nothing merged"], ["speed", "nothing merged, so no time to merge"], ["clock", "no PRs opened"], ["repos", "left out by the page"], ["graveyard", "no PR closed without merging"]];
   assert.deepEqual([
     slideRows({ desk: slides, phone: slides, deskRoast: shots("agents", "opened", "roast"), phoneRoast: shots("agents", "roast") }, story),
     slideRows({ desk: slides, phone: slides, deskRoast: shots("opened"), phoneRoast: shots("opened") }, story),
@@ -1028,4 +1047,16 @@ test("the gallery sheet lists the roast slide as present only when the roast pas
     rows: [["Desktop player", "desk", ["intro", "agents", "opened", "summary"]], ["Phone, 360 wide", "phone", ["intro", "agents", "opened", "summary"]],
       ["Desktop, roast on", "deskRoast", ["opened"]], ["Phone, roast on", "phoneRoast", ["opened"]]],
   }]);
+});
+
+test("the reviewers slide takes its roast line under the body, and a story with no reviewers renders with roast on", () => {
+  const D = story([pr({ headRefName: "codex/x", reviews: typedBy("alice") }), pr({ url: "https://github.com/me/app/pull/2", headRefName: "codex/x", reviews: typedBy("alice") })], { local: L0 });
+  const body = (roast) => grab(byId(D, { roast }).s.collab, COPY_B);
+  const none = base(); delete none.collab;
+  const all = (S) => S.map((x) => [x.html(), x.x()]).length;
+  assert.deepEqual([slotMap(D, true)["collab.sub"], slotMap(D)["collab.sub"] ?? null, body(true), body(false), all(slides(none, { roast: true }).S) > 0, fired(none, "collab")], [
+    "Agents were in the loop on most. A human still looked.", null,
+    "2 of your PRs got a human review, 2 of them with an AI agent in the loop. Agents were in the loop on most. A human still looked.",
+    "2 of your PRs got a human review, 2 of them with an AI agent in the loop.", true, {},
+  ]);
 });

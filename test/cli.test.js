@@ -23,10 +23,10 @@ const home = (t) => realpathSync(tmpHome(t));
 
 // Runs the CLI on a fresh fake home holding raw.json. setup(home) adds files first; fetchBody is what every fetch
 // answers with, or null for a fetch that fails; fetchJs replaces the fake fetch with this function source; open
-// leaves out --no-open.
-function run(t, args, { env = {}, setup = () => {}, fetchBody = null, fetchJs = null, open = false } = {}) {
+// leaves out --no-open; raw replaces the saved data.
+function run(t, args, { env = {}, setup = () => {}, fetchBody = null, fetchJs = null, open = false, raw = null } = {}) {
   const h = home(t), json = join(h, "raw.json");
-  writeFileSync(json, JSON.stringify({ viewer: { login: "me", name: "Me", avatarUrl: "x" }, prs: [pr(2025)], reviewedCount: 0, templates: {} }));
+  writeFileSync(json, JSON.stringify(raw ?? { viewer: { login: "me", name: "Me", avatarUrl: "x" }, prs: [pr(2025)], reviewedCount: 0, templates: {} }));
   setup(h);
   const fake = `data:text/javascript,globalThis.fetch=${fetchJs ?? `async()=>${fetchBody === null ? "{throw new Error('offline')}" : `new Response(${JSON.stringify(fetchBody)},{status:200})`}`}`;
   const r = spawnSync(process.execPath, ["--import", fake, BIN, "--from-json", json, ...(open ? [] : ["--no-open"]), ...args.map((a) => a.replaceAll("$HOME", h))], {
@@ -99,4 +99,13 @@ test("gh auth token is given up on after a timeout, so a hung gh cannot stall th
   const code = `import { getToken } from ${JSON.stringify(new URL("../src/github.js", import.meta.url).href)}; const t0 = Date.now(); const tok = getToken(); console.log(JSON.stringify({ tok, quick: Date.now() - t0 < 20000 }));`;
   const r = spawnSync(process.execPath, ["--input-type=module", "-e", code], { encoding: "utf8", timeout: 50000, env: { PATH: bin } });
   assert.deepEqual(JSON.parse(r.stdout), { tok: null, quick: true });
+});
+
+test("raw.local.json keeps the reviewed-authors counts, and a --from-json re-render shows them on the reviewers slide", (t) => {
+  const reviewed = (n) => ({ ...pr(2025), number: n, url: `https://github.com/me/app/pull/${n}`, reviews: { totalCount: 1, nodes: [{ author: { __typename: "User", login: "alice" }, state: "APPROVED" }] } });
+  const raw = { viewer: { login: "me", name: "Me", avatarUrl: "x" }, prs: [reviewed(1), reviewed(2)], reviewedCount: 4, templates: {}, reviewedAuthors: { alice: 4 } };
+  const r = run(t, ["--year", "2025", "--no-agents", "--out", "$HOME/out"], { raw });
+  const saved = JSON.parse(readFileSync(join(r.home, "out", "raw.local.json"), "utf8"));
+  const html = readFileSync(join(r.home, "out", "index.html"), "utf8");
+  assert.deepEqual([r.code, r.out, saved.reviewedAuthors, html.includes('"reviewedAuthors"'), html.includes('"back":4')], [0, "2 PRs merged in 2025. Your story: ~/out/index.html", { alice: 4 }, false, true]);
 });

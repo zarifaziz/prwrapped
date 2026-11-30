@@ -79,7 +79,7 @@ async function main() {
   const readLogs = !flag("--no-agents");
   if (readLogs) say("Reading your coding-agent logs on this machine...");
   const { story, html, logsError } = await makePage({
-    raw: { viewer: raw.viewer, prs: raw.prs, reviewedCount: raw.reviewedCount, templates: raw.templates }, year,
+    raw: { viewer: raw.viewer, prs: raw.prs, reviewedCount: raw.reviewedCount, templates: raw.templates, reviewedAuthors: raw.reviewedAuthors }, year,
     timeZone, home: homedir(), env: process.env, readLogs,
     includePrivate: flag("--include-private"), isPublic: (id) => isPublicRepo(token, id), avatar: avatarDataUri,
   });
@@ -88,7 +88,7 @@ async function main() {
   // --out can name a repo's own folder, whose .gitignore is the user's.
   if (!existsSync(join(outDir, ".gitignore"))) writeFileSync(join(outDir, ".gitignore"), "*\n");
   // Raw data stays next to the story so a re-render does not need to hit GitHub again. Owner-only permissions.
-  writeFileSync(join(outDir, "raw.local.json"), JSON.stringify({ viewer: raw.viewer, prs: raw.prs, reviewedCount: raw.reviewedCount, templates: raw.templates }), { mode: 0o600 });
+  writeFileSync(join(outDir, "raw.local.json"), JSON.stringify({ viewer: raw.viewer, prs: raw.prs, reviewedCount: raw.reviewedCount, templates: raw.templates, reviewedAuthors: raw.reviewedAuthors }), { mode: 0o600 });
   chmodSync(join(outDir, "raw.local.json"), 0o600);
   const file = join(outDir, "index.html");
   writeFileSync(file, html);
