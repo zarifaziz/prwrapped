@@ -2,6 +2,9 @@
 
 **Your year in pull requests and AI coding agents, as a story you can share.**
 
+<img width="701" height="880" alt="CleanShot 2026-12-05 at 9 07 41 AM" src="https://github.com/user-attachments/assets/525f069a-c38d-4454-910f-db1bd979a085" />
+<img width="706" height="882" alt="CleanShot 2026-12-05 at 9 07 51 AM" src="https://github.com/user-attachments/assets/6572a87e-331d-4f14-bb59-a15228dcc8a2" />
+
 ```sh
 npx prwrapped
 ```
